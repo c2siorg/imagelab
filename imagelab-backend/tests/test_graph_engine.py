@@ -386,3 +386,20 @@ def test_kmeans_grayscale_output_type_is_bgr_for_downstream_conversion():
     steps = compile_graph(graph, input_channels=1)
 
     assert [step.type for step in steps] == ["basic_readimage", "segmentation_kmeans", "imageconversions_bgrtohsv"]
+
+
+def test_meanshift_grayscale_output_type_is_bgr_for_downstream_conversion():
+    graph = PipelineGraph.model_validate(
+        {
+            "nodes": [
+                {"id": "read", "type": "basic_readimage"},
+                {"id": "meanshift", "type": "segmentation_meanshift"},
+                {"id": "hsv", "type": "imageconversions_bgrtohsv"},
+            ],
+            "edges": [{"from": "read", "to": "meanshift"}, {"from": "meanshift", "to": "hsv"}],
+        }
+    )
+
+    steps = compile_graph(graph, input_channels=1)
+
+    assert [step.type for step in steps] == ["basic_readimage", "segmentation_meanshift", "imageconversions_bgrtohsv"]
