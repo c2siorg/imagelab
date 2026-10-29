@@ -53,6 +53,7 @@ const OPERATOR_OUTPUT_CHANNELS: Record<string, number> = {
   imageconversions_bgrtohsv: 3,
   imageconversions_bgrtolab: 3,
   imageconversions_bgrtoycrcb: 3,
+  imageconversions_colormaps: 3,
   filtering_cannyedge: 3,
   segmentation_watershed: 3,
   transformation_distance: 1,

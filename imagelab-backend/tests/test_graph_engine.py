@@ -428,3 +428,24 @@ def test_bgr_color_conversions_drop_alpha_in_channel_flow(conversion_type, inver
     steps = compile_graph(graph, input_channels=4)
 
     assert [step.type for step in steps] == ["basic_readimage", conversion_type, inverse_type]
+
+
+def test_colormap_grayscale_output_type_is_bgr_for_downstream_conversion():
+    graph = PipelineGraph.model_validate(
+        {
+            "nodes": [
+                {"id": "read", "type": "basic_readimage"},
+                {"id": "colormap", "type": "imageconversions_colormaps"},
+                {"id": "hsv", "type": "imageconversions_bgrtohsv"},
+            ],
+            "edges": [{"from": "read", "to": "colormap"}, {"from": "colormap", "to": "hsv"}],
+        }
+    )
+
+    steps = compile_graph(graph, input_channels=1)
+
+    assert [step.type for step in steps] == [
+        "basic_readimage",
+        "imageconversions_colormaps",
+        "imageconversions_bgrtohsv",
+    ]
