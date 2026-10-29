@@ -369,3 +369,20 @@ def test_gabor_grayscale_output_type_is_bgr_for_downstream_conversion():
     steps = compile_graph(graph, input_channels=1)
 
     assert [step.type for step in steps] == ["basic_readimage", "filtering_gaborfilter", "imageconversions_bgrtohsv"]
+
+
+def test_kmeans_grayscale_output_type_is_bgr_for_downstream_conversion():
+    graph = PipelineGraph.model_validate(
+        {
+            "nodes": [
+                {"id": "read", "type": "basic_readimage"},
+                {"id": "kmeans", "type": "segmentation_kmeans"},
+                {"id": "hsv", "type": "imageconversions_bgrtohsv"},
+            ],
+            "edges": [{"from": "read", "to": "kmeans"}, {"from": "kmeans", "to": "hsv"}],
+        }
+    )
+
+    steps = compile_graph(graph, input_channels=1)
+
+    assert [step.type for step in steps] == ["basic_readimage", "segmentation_kmeans", "imageconversions_bgrtohsv"]
