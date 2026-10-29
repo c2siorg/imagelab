@@ -403,3 +403,28 @@ def test_meanshift_grayscale_output_type_is_bgr_for_downstream_conversion():
     steps = compile_graph(graph, input_channels=1)
 
     assert [step.type for step in steps] == ["basic_readimage", "segmentation_meanshift", "imageconversions_bgrtohsv"]
+
+
+@pytest.mark.parametrize(
+    ("conversion_type", "inverse_type"),
+    [
+        ("imageconversions_bgrtohsv", "imageconversions_hsvtobgr"),
+        ("imageconversions_bgrtolab", "imageconversions_labtobgr"),
+        ("imageconversions_bgrtoycrcb", "imageconversions_ycrcbtobgr"),
+    ],
+)
+def test_bgr_color_conversions_drop_alpha_in_channel_flow(conversion_type, inverse_type):
+    graph = PipelineGraph.model_validate(
+        {
+            "nodes": [
+                {"id": "read", "type": "basic_readimage"},
+                {"id": "convert", "type": conversion_type},
+                {"id": "inverse", "type": inverse_type},
+            ],
+            "edges": [{"from": "read", "to": "convert"}, {"from": "convert", "to": "inverse"}],
+        }
+    )
+
+    steps = compile_graph(graph, input_channels=4)
+
+    assert [step.type for step in steps] == ["basic_readimage", conversion_type, inverse_type]
