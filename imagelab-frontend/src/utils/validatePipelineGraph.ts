@@ -296,6 +296,7 @@ export function validatePipelineGraph(
       } else if (
         nodeType === "detection_cornerdetection" ||
         nodeType === "detection_orb" ||
+        nodeType === "detection_blobdetection" ||
         nodeType === "segmentation_connectedcomponents"
       ) {
         outputs[nodeId] = primary === 4 ? 4 : 3;
