@@ -108,6 +108,7 @@ OPERATOR_NAMES: dict[str, str] = {
     "augmentation_saltpeppernoise": "Salt & Pepper Noise",
     "augmentation_sepiafilter": "Sepia Filter",
     "augmentation_vignette": "Vignette Filter",
+    "detection_blobdetection": "Simple Blob Detection",
     "detection_cornerdetection": "Corner Detection (Shi-Tomasi / Harris)",
     "detection_orb": "ORB Feature Detection",
     "detection_eyedetection": "Eye Detection (Haar Cascade)",
