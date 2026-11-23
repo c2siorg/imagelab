@@ -68,6 +68,7 @@ export const categories: CategoryInfo[] = [
       { type: "augmentation_sepiafilter", label: "Sepia Filter" },
       { type: "augmentation_vignette", label: "Vignette Filter" },
       { type: "augmentation_motionblur", label: "Motion Blur" },
+      { type: "augmentation_cutout", label: "Cutout" },
     ],
   },
   {
