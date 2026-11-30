@@ -10,6 +10,7 @@ import { imagelabTheme, imagelabThemeDark } from "../blocks/theme";
 import { SINGLETON_BLOCK_TYPES } from "../utils/blockLimits";
 import { markWorkspaceTearingDown } from "../blocks/extensions/readImageExtension";
 import { migrateWorkspaceJson } from "../utils/workspaceMigrations";
+import { resetReadImageLabels } from "../utils/workspaceLoad";
 import { loadPersistedImageState } from "./imagePersistence";
 import {
   clearPersistedWorkspace,
@@ -127,6 +128,10 @@ export function useBlocklyWorkspace({
       usePipelineStore
         .getState()
         .setOriginalImage(persistedImage.image, persistedImage.format, persistedImage.filename);
+    } else {
+      // The filename label is saved with the workspace, but an image that was too
+      // large to persist is not, so don't show the name of an image that is gone.
+      resetReadImageLabels(ws);
     }
 
     ws.addChangeListener((event: Blockly.Events.Abstract) => {

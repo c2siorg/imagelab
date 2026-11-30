@@ -1,13 +1,14 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import * as Blockly from "blockly";
 import { useBlocklyWorkspace } from "../../src/hooks/useBlocklyWorkspace";
 import { usePipelineStore } from "../../src/store/pipelineStore";
 import type { StepResult } from "../../src/store/pipelineStore";
 import { imagelabTheme, imagelabThemeDark } from "../../src/blocks/theme";
+import { saveImageState } from "../../src/hooks/imagePersistence";
 
 // Blockly.inject needs real SVG layout, which jsdom does not provide. Replace it
 // with a fake workspace so the hook's own change listener can be driven directly.
@@ -183,5 +184,54 @@ describe("useBlocklyWorkspace theme and read-only changes", () => {
     hook.rerender({ isDark: false, readOnly: true });
 
     expect(usePipelineStore.getState().originalImage).toBeNull();
+  });
+});
+
+describe("useBlocklyWorkspace Read Image label after reload", () => {
+  beforeAll(() => {
+    Blockly.common.defineBlocksWithJsonArray([
+      {
+        type: "basic_readimage",
+        message0: "Read image %1",
+        args0: [{ type: "field_label_serializable", name: "filename_label", text: "No image" }],
+      },
+    ]);
+  });
+
+  beforeEach(() => {
+    localStorage.clear();
+    usePipelineStore.getState().clearImage();
+  });
+
+  /** Restores a workspace whose Read Image block still shows a saved filename. */
+  function restoreReadImageBlock(filename: string) {
+    const ws = new Blockly.Workspace();
+    const block = ws.newBlock("basic_readimage");
+    block.setFieldValue(filename, "filename_label");
+    vi.mocked(Blockly.inject).mockReturnValue(ws as unknown as Blockly.WorkspaceSvg);
+    renderHook(() => {
+      const result = useBlocklyWorkspace();
+      if (!result.containerRef.current) {
+        (result.containerRef as { current: HTMLDivElement }).current =
+          document.createElement("div");
+      }
+      return result;
+    });
+    return block;
+  }
+
+  it("shows 'No image' when the saved image was too large to restore", () => {
+    const block = restoreReadImageBlock("big.png");
+
+    expect(block.getFieldValue("filename_label")).toBe("No image");
+  });
+
+  it("keeps the filename when the saved image is restored", () => {
+    saveImageState({ image: "AAAA", format: "png", filename: "photo.png" });
+
+    const block = restoreReadImageBlock("photo.png");
+
+    expect(block.getFieldValue("filename_label")).toBe("photo.png");
+    expect(usePipelineStore.getState().originalImage).toBe("AAAA");
   });
 });

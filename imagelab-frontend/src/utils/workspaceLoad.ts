@@ -16,6 +16,11 @@ export function loadWorkspaceState(workspace: Blockly.WorkspaceSvg, state: Works
     throw loadErr;
   }
 
+  resetReadImageLabels(workspace);
+}
+
+/** Shows "No image" on every Read Image block, for when no image is loaded. */
+export function resetReadImageLabels(workspace: Blockly.Workspace): void {
   workspace.getBlocksByType(READ_IMAGE_BLOCK_TYPE, false).forEach((block) => {
     block.getField(FILENAME_LABEL_FIELD)?.setValue("No image");
   });
