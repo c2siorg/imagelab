@@ -417,6 +417,9 @@ def test_exported_operators_match_the_app():
         ("detection_eyedetection", {}),
         ("transformation_distance", {"type": "DIST_L2"}),
         ("transformation_distance", {"type": "DIST_C", "maskSize": 3}),
+        ("geometric_reflectimage", {"type": "X"}),
+        ("geometric_reflectimage", {"type": "Y"}),
+        ("geometric_reflectimage", {"type": "Both"}),
     ]
     bgr = np.random.default_rng(1).integers(0, 256, (40, 48, 3), dtype=np.uint8)
     cv2.circle(bgr, (24, 20), 10, (255, 255, 255), -1)
