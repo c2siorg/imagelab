@@ -9,7 +9,7 @@ dependencies = [
     "alembic>=1.14",
     "psycopg2-binary>=2.9",
     "pydantic-settings>=2.0",
-    "opencv-python-headless>=4.10",
+    "opencv-python-headless>=4.10,<5",
     "numpy>=2.0",
     "python-multipart>=0.0.32",
 ]
