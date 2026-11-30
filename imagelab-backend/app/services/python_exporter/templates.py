@@ -43,7 +43,7 @@ INTERPOLATION_MAP = {
 FLIP_MAP = {
     "X": 0,  # Vertical flip (around x-axis)
     "Y": 1,  # Horizontal flip (around y-axis)
-    "BOTH": -1,  # Both axes
+    "Both": -1,  # Both axes (same value the block and ReflectImage use)
 }
 
 BORDER_TYPE_MAP = {
