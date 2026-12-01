@@ -100,3 +100,15 @@ class TestApplyBordersExporter:
         exec("\n".join(code), scope)
         out = scope["img"]
         assert out.shape == (38, 38, 1)
+
+    @pytest.mark.parametrize("border_type", ["CONSTANT", "REFLECT", "REPLICATE", "WRAP"])
+    def test_exporter_matches_operator(self, color_image, border_type):
+        import cv2
+
+        from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+        params = {"borderTop": 3, "borderBottom": 1, "borderLeft": 4, "borderRight": 2, "border_type": border_type}
+        code, _ = OPERATOR_TEMPLATES["thresholding_applyborders"](params, "img")
+        scope = {"cv2": cv2, "np": np, "img": color_image.copy()}
+        exec("\n".join(code), scope)
+        np.testing.assert_array_equal(scope["img"], ApplyBorders(params=params).compute(color_image))
