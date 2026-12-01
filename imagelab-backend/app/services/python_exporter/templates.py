@@ -1260,9 +1260,19 @@ def _perspectivetransform(params: dict, var: str) -> tuple[list[str], bool]:
 # ── Thresholding ──────────────────────────────────────────────────────────────
 @register("thresholding_applythreshold")
 def _threshold(params: dict, var: str) -> tuple[list[str], bool]:
-    thresh = safe_float(params.get("thresholdValue", 0.0), 0.0)
-    max_val = safe_float(params.get("maxValue", 255.0), 255.0)
-    return [f"_, {var} = cv2.threshold({var}, {thresh}, {max_val}, cv2.THRESH_BINARY)"], False
+    thresh = max(0.0, min(255.0, safe_float(params.get("thresholdValue", 0.0), 0.0)))
+    max_val = max(0.0, min(255.0, safe_float(params.get("maxValue", 255.0), 255.0)))
+    code = [
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _, _bgr_dst = cv2.threshold({var}[:, :, :3], {thresh}, {max_val}, cv2.THRESH_BINARY)",
+        f"    {var} = np.dstack((_bgr_dst, {var}[:, :, 3]))",
+        "else:",
+        f"    _had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"    _, {var} = cv2.threshold({var}, {thresh}, {max_val}, cv2.THRESH_BINARY)",
+        f"    if _had_singleton and {var}.ndim == 2:",
+        f"        {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 @register("thresholding_adaptivethreshold")
