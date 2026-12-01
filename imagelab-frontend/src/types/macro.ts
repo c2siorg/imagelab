@@ -39,15 +39,6 @@ export interface MacroDefinition {
   pipeline_json?: MacroPipelineJson;
 }
 
-export interface MacroItem {
-  id: string;
-  name: string;
-  owner_id?: string | null;
-  is_macro: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
 /** The graph JSON returned by the macro API. */
 export interface MacroPipelineJson {
   nodes?: GraphNode[];

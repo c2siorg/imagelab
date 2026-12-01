@@ -1,9 +1,7 @@
 import { useState } from "react";
-import { LandingScreen } from "./components/LandingScreen";
+import { LandingScreen, STORAGE_KEY } from "./components/LandingScreen";
 import Layout from "./components/Layout";
 import { getShareTokenFromUrl } from "./utils/shareUrl";
-
-const STORAGE_KEY = "imagelab:skipLanding";
 
 function getShouldShowLanding(): boolean {
   if (getShareTokenFromUrl()) {

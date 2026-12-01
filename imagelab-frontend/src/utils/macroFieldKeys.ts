@@ -14,22 +14,6 @@ export function formatExposedFieldKey(blockId: string, paramName: string): strin
 }
 
 /**
- * Parses an exposed parameter field key back into its components.
- * Safely handles parameter names that may contain underscores or double-underscores.
- * @param fieldKey - The field key to parse (expected format: `${blockId}__${paramName}`)
- * @returns An object with blockId and paramName, or null if the key is invalid
- */
-export function parseExposedFieldKey(
-  fieldKey: string,
-): { blockId: string; paramName: string } | null {
-  const parts = fieldKey.split("__");
-  if (parts.length < 2) return null;
-  const blockId = parts[0];
-  const paramName = parts.slice(1).join("__");
-  return { blockId, paramName };
-}
-
-/**
  * Cleans any legacy prefixes from field labels (e.g., Blockly's internal `|PB=` prefix).
  * Ensures human-readable labels don't leak internal serialization details.
  * @param label - The label to clean

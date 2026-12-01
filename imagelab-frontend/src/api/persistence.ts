@@ -121,17 +121,6 @@ export async function listVersions(pipelineId: string): Promise<VersionSummary[]
   return response.json();
 }
 
-export async function getVersion(
-  pipelineId: string,
-  versionNumber: number,
-): Promise<PipelineVersion> {
-  const response = await fetch(`${API_URL}/api/pipelines/${pipelineId}/versions/${versionNumber}`);
-  if (!response.ok) {
-    throw new Error("Failed to fetch version");
-  }
-  return response.json();
-}
-
 export async function restoreVersion(
   pipelineId: string,
   versionNumber: number,

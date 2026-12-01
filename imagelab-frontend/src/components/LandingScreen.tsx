@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import styles from "./LandingScreen.module.css";
 
-const STORAGE_KEY = "imagelab:skipLanding";
+export const STORAGE_KEY = "imagelab:skipLanding";
 
 const COLORS = {
   primary: "#6366f1",

@@ -372,11 +372,8 @@ export default function StepResultsPane({ workspace }: StepResultsPaneProps) {
     const prevBlockId = prevSelectedBlockIdRef.current;
     if (prevBlockId) {
       const prevBlock = workspace.getBlockById(prevBlockId);
-      if (
-        prevBlock &&
-        typeof (prevBlock as unknown as { unselect?: () => void }).unselect === "function"
-      ) {
-        (prevBlock as unknown as { unselect: () => void }).unselect();
+      if (prevBlock && typeof prevBlock.unselect === "function") {
+        prevBlock.unselect();
       }
     }
     workspace.highlightBlock(null);
@@ -385,20 +382,20 @@ export default function StepResultsPane({ workspace }: StepResultsPaneProps) {
 
     // Resolve target block using exact ID, macro_stack traversal, or colon splitting
     if (step.block_id) {
-      targetBlock = workspace.getBlockById(step.block_id) as Blockly.BlockSvg | null;
+      targetBlock = workspace.getBlockById(step.block_id);
     }
 
     if (!targetBlock && step.macro_stack && step.macro_stack.length > 0) {
       for (let i = step.macro_stack.length - 1; i >= 0; i--) {
         const frameId = step.macro_stack[i].id;
-        targetBlock = workspace.getBlockById(frameId) as Blockly.BlockSvg | null;
+        targetBlock = workspace.getBlockById(frameId);
         if (targetBlock) break;
       }
     }
 
     if (!targetBlock && step.block_id && step.block_id.includes(":")) {
       const candidateId = step.block_id.split(":")[0];
-      targetBlock = workspace.getBlockById(candidateId) as Blockly.BlockSvg | null;
+      targetBlock = workspace.getBlockById(candidateId);
     }
 
     if (targetBlock) {
@@ -407,8 +404,8 @@ export default function StepResultsPane({ workspace }: StepResultsPaneProps) {
 
       if (Blockly.common && typeof Blockly.common.setSelected === "function") {
         Blockly.common.setSelected(targetBlock);
-      } else if (typeof (targetBlock as unknown as { select?: () => void }).select === "function") {
-        (targetBlock as unknown as { select: () => void }).select();
+      } else if (typeof targetBlock.select === "function") {
+        targetBlock.select();
       }
 
       workspace.highlightBlock(targetBlock.id);
