@@ -112,14 +112,14 @@ Operator categories: `arithmetic`, `augmentation`, `basic`, `blurring`, `convers
 **Source layout** (`src/`):
 - `App.tsx`, `main.tsx`, `index.css` — Root
 - `blockly-setup.ts` — Blockly workspace configuration and registration
-- `api/pipeline.ts` — Axios-less HTTP client for `POST /api/pipeline/execute`
+- `api/` — `fetch`-based clients: `pipeline.ts` (executions, step inspect, Python export), `batch.ts` (batch jobs), `persistence.ts` (saved pipelines, versions, shares), `macros.ts` (macro CRUD)
 - `blocks/` — Block definitions (one file per operator category), `categories.ts`, `theme.ts`, `extensions/`
 - `components/` — UI: Navbar, Layout, Toolbar, Sidebar, Preview, modals (camera capture, keyboard shortcuts, share pipeline), LandingScreen, ErrorBoundary, InfoPane
-- `hooks/` — `useBlocklyWorkspace`, `usePipeline`, `useBlockPreviews`, `useDarkMode`, `useKeyboardShortcuts`, `useSidebarDrag`, `imagePersistence`, `workspacePersistence`
-- `store/pipelineStore.ts` — Single Zustand store for pipeline state, execution state, and results
+- `hooks/` — workspace and UI hooks (`useBlocklyWorkspace`, `useBlockPreviews`, `useStepInspection`, `useClipboardPaste`, `useWorkspaceDrop`, `useKeyboardShortcuts`, ...), plus `usePipeline` (graph extraction helpers), `imagePersistence` and `workspacePersistence`
+- `store/` — Zustand stores: `pipelineStore.ts` (pipeline, execution state and results) and `useMacroStore.ts` (macros)
 - `types/pipeline.ts` — TypeScript types mirroring the backend models
 - `data/operatorDocs.ts` — Inline operator documentation
-- `utils/` — `blockLimits`, `canvas`, `imageData`
+- `utils/` — pure helpers: image data and diffs, graph validation (`validatePipelineGraph`), macro graph extraction and guards, workspace load/migrations, share URLs, pipeline files
 
 **Workspace persistence:** The Blockly workspace and the input image are persisted to `localStorage` via `hooks/workspacePersistence.ts` and `hooks/imagePersistence.ts`.
 
@@ -143,7 +143,7 @@ Operator categories: `arithmetic`, `augmentation`, `basic`, `blurring`, `convers
 
 ## Gotchas
 
-- The pipeline endpoint (`POST /api/pipeline/execute`) uses sync `def`, not `async def`. This is intentional. OpenCV operations are CPU-bound and FastAPI dispatches `def` handlers to a thread pool via `anyio.to_thread.run_sync`, which keeps the event loop responsive. Do not convert to `async def` unless `execute_pipeline()` itself becomes fully async. The reasoning is documented inline in `app/routers/pipeline.py`.
+- The pipeline endpoint (`POST /api/v1/pipeline/executions`) uses sync `def`, not `async def`. This is intentional. OpenCV operations are CPU-bound and FastAPI dispatches `def` handlers to a thread pool via `anyio.to_thread.run_sync`, which keeps the event loop responsive. Do not convert to `async def` unless `execute_pipeline()` itself becomes fully async. The reasoning is documented inline in `app/routers/pipeline.py`.
 - Certain operator types are intentionally skipped during execution. The `NOOP_TYPES` set in `pipeline_executor.py` includes `basic_readimage`, `basic_writeimage`, `border_for_all`, `border_each_side`. These are placeholders in the block UI that do not correspond to runtime operations.
 - The operator registry is initialized at module import time and is never mutated afterward, which is what makes the executor safe to call concurrently from FastAPI's thread pool.
 - Alembic migrations run automatically on startup in the FastAPI lifespan. On failure, the app logs a warning and starts without database features rather than crashing, so a missing PostgreSQL connection will not block the pipeline endpoint.
