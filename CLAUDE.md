@@ -112,10 +112,10 @@ Operator categories: `arithmetic`, `augmentation`, `basic`, `blurring`, `convers
 **Source layout** (`src/`):
 - `App.tsx`, `main.tsx`, `index.css` — Root
 - `blockly-setup.ts` — Blockly workspace configuration and registration
-- `api/` — `fetch`-based clients: `pipeline.ts` (executions, step inspect, Python export), `batch.ts` (batch jobs), `persistence.ts` (saved pipelines, versions, shares), `macros.ts` (macro CRUD)
+- `api/` — `fetch`-based clients sharing `client.ts` (`API_URL`, `formatApiError`): `pipeline.ts` (executions, step inspect, Python export), `batch.ts` (batch jobs), `persistence.ts` (saved pipelines, versions, shares), `macros.ts` (macro CRUD)
 - `blocks/` — Block definitions (one file per operator category), `categories.ts`, `theme.ts`, `extensions/`
 - `components/` — UI: Navbar, Layout, Toolbar, Sidebar, Preview, modals (camera capture, keyboard shortcuts, share pipeline), LandingScreen, ErrorBoundary, InfoPane
-- `hooks/` — workspace and UI hooks (`useBlocklyWorkspace`, `useBlockPreviews`, `useStepInspection`, `useClipboardPaste`, `useWorkspaceDrop`, `useKeyboardShortcuts`, ...), plus `usePipeline` (graph extraction helpers), `imagePersistence` and `workspacePersistence`
+- `hooks/` — workspace and UI hooks (`usePipelineRun`, the one run path for Toolbar and Refresh; `useBlocklyWorkspace`, `useBlockPreviews`, `useStepInspection`, `useClipboardPaste`, `useWorkspaceDrop`, `useKeyboardShortcuts`, ...), plus `usePipeline` (graph extraction helpers), `imagePersistence` and `workspacePersistence`
 - `store/` — Zustand stores: `pipelineStore.ts` (pipeline, execution state and results) and `useMacroStore.ts` (macros)
 - `types/pipeline.ts` — TypeScript types mirroring the backend models
 - `data/operatorDocs.ts` — Inline operator documentation
