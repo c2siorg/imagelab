@@ -266,14 +266,16 @@ def _emit_steps(
                 comparator = ">"
             threshold = safe_float(step.params.get("threshold", 0.0), 0.0)
 
-            if metric_name == "mean_brightness":
-                val_expr = f"float(cv2.mean({var_name})[0])"
-            elif metric_name == "width":
+            gray_line = None
+            if metric_name == "width":
                 val_expr = f"float({var_name}.shape[1])"
             elif metric_name == "height":
                 val_expr = f"float({var_name}.shape[0])"
             else:
-                val_expr = f"float(cv2.mean({var_name})[0])"
+                # mean_brightness: cv2.mean on a color image would only give the blue channel here.
+                is_gray = f"{var_name}.ndim == 2 or {var_name}.shape[2] == 1"
+                gray_line = f"_gray = {var_name} if {is_gray} else cv2.cvtColor({var_name}, cv2.COLOR_BGR2GRAY)"
+                val_expr = "float(cv2.mean(_gray)[0])"
 
             cond_expr = f"{val_expr} {comparator} {threshold}"
 
@@ -281,6 +283,8 @@ def _emit_steps(
             else_steps = [_coerce_step(s) for s in branches.get("else", [])]
 
             lines.append(f"{indent}# Step {idx}: Conditional Branch ({metric_name} {comparator} {threshold})")
+            if gray_line:
+                lines.append(f"{indent}{gray_line}")
             lines.append(f"{indent}if {cond_expr}:")
 
             then_lines, then_np, then_unsupported, var_counter = _emit_steps(

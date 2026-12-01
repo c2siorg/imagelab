@@ -80,7 +80,7 @@ def test_macro_if_else_code_generation():
     )
     code, unsupported = export_pipeline_to_python([step], "If Else Pipeline")
     assert unsupported == []
-    assert "if float(cv2.mean(image)[0]) > 128.0:" in code
+    assert "if float(cv2.mean(_gray)[0]) > 128.0:" in code
     assert "cv2.bitwise_not(image)" in code
     assert "cv2.medianBlur" in code
     ast.parse(code)
