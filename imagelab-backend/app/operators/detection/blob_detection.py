@@ -70,7 +70,9 @@ class BlobDetection(BaseOperator):
         detector_params = cv2.SimpleBlobDetector_Params()
         detector_params.minThreshold = float(min_threshold)
         detector_params.maxThreshold = float(max_threshold)
-        detector_params.thresholdStep = 10.0
+        # SimpleBlobDetector keeps a blob only if it shows up at minRepeatability (2)
+        # threshold levels, so the step must leave at least two levels in a narrow range.
+        detector_params.thresholdStep = min(10.0, (max_threshold - min_threshold) / 2.0)
 
         detector_params.filterByColor = False
 
