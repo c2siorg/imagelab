@@ -1129,3 +1129,16 @@ def test_exported_bit_plane_slicing_clamps_out_of_range_bit(bit, clamped):
     expected = OPERATOR_REGISTRY["imageconversions_bitplaneslicing"]({"bit": clamped}).compute(image.copy())
     code, _ = export_pipeline_to_python([PipelineStep(type="imageconversions_bitplaneslicing", params={"bit": bit})])
     np.testing.assert_array_equal(_run_exported_pipeline(code, image.copy()), expected)
+
+
+@pytest.mark.parametrize("flip_type", ["X", "Y", "Both"])
+def test_exported_reflect_preserves_single_channel_3d(flip_type):
+    """Exported ReflectImage preserves (H, W, 1) shape matching the operator."""
+    hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+    params = {"type": flip_type}
+    expected = OPERATOR_REGISTRY["geometric_reflectimage"](params).compute(hw1.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="geometric_reflectimage", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (12, 16, 1)
+    np.testing.assert_array_equal(result, expected)
