@@ -401,7 +401,13 @@ def _blur(params: dict, var: str) -> tuple[list[str], bool]:
     h = safe_int(params.get("heightSize", 3), 3)
     px = safe_int(params.get("pointX", -1), -1)
     py = safe_int(params.get("pointY", -1), -1)
-    return [f"{var} = cv2.blur({var}, ({w}, {h}), anchor=({px}, {py}))"], False
+    code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.blur({var}, ({w}, {h}), anchor=({px}, {py}))",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 @register("blurring_applygaussianblur")
@@ -411,7 +417,13 @@ def _gaussian_blur(params: dict, var: str) -> tuple[list[str], bool]:
     # GaussianBlur requires odd kernel dimensions
     w = w if w % 2 != 0 else w + 1
     h = h if h % 2 != 0 else h + 1
-    return [f"{var} = cv2.GaussianBlur({var}, ({w}, {h}), 0)"], False
+    code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.GaussianBlur({var}, ({w}, {h}), 0)",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 @register("blurring_applymedianblur")
