@@ -21,6 +21,12 @@ class TestMedianBlurValidInput:
         result = MedianBlur({"kernelSize": size}).compute(image)
         assert result.shape == image.shape
 
+    def test_single_channel_3d_preserves_shape(self):
+        hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+        result = MedianBlur({"kernelSize": 3}).compute(hw1)
+        assert result.shape == (12, 16, 1)
+        assert result.dtype == np.uint8
+
 
 class TestMedianBlurInvalidInput:
     @pytest.mark.parametrize("bad_size", [2, 4, 6, 100])
