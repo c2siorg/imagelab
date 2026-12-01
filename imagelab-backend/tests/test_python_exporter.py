@@ -1129,3 +1129,18 @@ def test_exported_bit_plane_slicing_clamps_out_of_range_bit(bit, clamped):
     expected = OPERATOR_REGISTRY["imageconversions_bitplaneslicing"]({"bit": clamped}).compute(image.copy())
     code, _ = export_pipeline_to_python([PipelineStep(type="imageconversions_bitplaneslicing", params={"bit": bit})])
     np.testing.assert_array_equal(_run_exported_pipeline(code, image.copy()), expected)
+
+
+@pytest.mark.parametrize("border_type", ["CONSTANT", "REPLICATE", "REFLECT", "WRAP", "REFLECT_101"])
+def test_exported_apply_borders_matches_operator(border_type):
+    """Exported ApplyBorders script matches the operator for every border type, especially REFLECT."""
+    image = np.zeros((10, 10, 3), dtype=np.uint8)
+    image[:, 0] = [0, 0, 255]  # 1px red line on the left edge
+    params = {"borderType": border_type, "thickness": 5}
+    expected = OPERATOR_REGISTRY["thresholding_applyborders"](params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python(
+        [PipelineStep(type="thresholding_applyborders", params=params)],
+        "ApplyBorders",
+    )
+    assert unsupported == []
+    np.testing.assert_array_equal(_run_exported_pipeline(code, image.copy()), expected)
