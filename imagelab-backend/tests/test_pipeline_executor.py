@@ -5,8 +5,10 @@ import pytest
 
 from app.exceptions import PipelineExecutionError
 from app.models.pipeline import PipelineRequest, PipelineStep
+from app.operators.conversions.invert_image import InvertImage
 from app.services import pipeline_executor
-from app.services.pipeline_executor import encode_image_bytes, execute_pipeline
+from app.services.pipeline_executor import encode_image_bytes, execute_pipeline, execute_pipeline_array
+from app.services.python_exporter import export_pipeline_to_python
 from app.utils.image import decode_base64_image
 
 
@@ -262,6 +264,44 @@ def test_macro_if_else_execution_branch_routing(make_request):
     assert res_black.success is True
     out_black = decode_base64_image(res_black.image)
     assert out_black.ndim == 3 and out_black.shape[2] == 3
+
+
+@pytest.mark.parametrize("channels", [3, 4])
+@pytest.mark.parametrize(
+    ("bgr", "is_bright"),
+    [
+        ((0, 255, 255), True),  # yellow: gray 226, blue 0
+        ((0, 255, 0), True),  # green: gray 150, blue 0
+        ((255, 0, 0), False),  # blue: gray 29, blue 255
+        ((0, 0, 255), False),  # red: gray 76, blue 0
+    ],
+)
+def test_mean_brightness_uses_all_color_channels(bgr, is_bright, channels):
+    """The If block measures gray level, not just the blue channel, in the app and in exported scripts."""
+    image = np.full((8, 8, channels), (*bgr, 255)[:channels], dtype=np.uint8)
+    step = PipelineStep(
+        type="macro_if_else",
+        params={"metric": "mean_brightness", "comparator": ">", "threshold": 128},
+        branches={
+            "then": [PipelineStep(type="imageconversions_invertimage")],
+            "else": [],
+        },
+    )
+    expected = InvertImage({}).compute(image) if is_bright else image
+
+    np.testing.assert_array_equal(execute_pipeline_array(image, [step]), expected)
+
+    code, _ = export_pipeline_to_python([step])
+    script: dict = {}
+    exec(code, script)
+    np.testing.assert_array_equal(script["run_pipeline"](image.copy()), expected)
+
+
+@pytest.mark.parametrize("shape", [(8, 8), (8, 8, 1)])
+def test_mean_brightness_on_grayscale(shape):
+    params = {"metric": "mean_brightness", "comparator": ">", "threshold": 128}
+    assert pipeline_executor._evaluate_condition(np.full(shape, 200, dtype=np.uint8), params)
+    assert not pipeline_executor._evaluate_condition(np.full(shape, 50, dtype=np.uint8), params)
 
 
 @pytest.mark.parametrize(
