@@ -25,6 +25,7 @@ export const blurringBlocks = [
     previousStatement: null,
     nextStatement: null,
     style: "blurring_style",
+    extensions: ["odd_kernel_validator"],
     tooltip:
       "Applies Gaussian blur (width and height must be odd) - Uses a Gaussian function to blur the image, giving more weight to closer pixels. The kernel size (width and height) must be odd numbers (e.g., 1, 3, 5) to ensure a central pixel. This results in a smoother blur compared to a simple box blur.",
   },
