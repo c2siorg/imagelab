@@ -305,6 +305,12 @@ class TestPyramidUp:
         result = PyramidUp({}).compute(color_image)
         assert result.dtype == np.uint8
 
+    def test_single_channel_3d_preserves_shape(self):
+        hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+        result = PyramidUp({}).compute(hw1)
+        assert result.shape == (24, 32, 1)
+        assert result.dtype == np.uint8
+
 
 # PyramidDown
 
@@ -322,6 +328,12 @@ class TestPyramidDown:
 
     def test_output_is_uint8(self, color_image):
         result = PyramidDown({}).compute(color_image)
+        assert result.dtype == np.uint8
+
+    def test_single_channel_3d_preserves_shape(self):
+        hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+        result = PyramidDown({}).compute(hw1)
+        assert result.shape == (6, 8, 1)
         assert result.dtype == np.uint8
 
 
