@@ -19,7 +19,13 @@ from app.models.pipeline import (
 )
 from app.operators.arithmetic.add_weighted import ArithmeticAddWeighted
 from app.operators.registry import get_operator
-from app.utils.image import FORMAT_ALIASES, MAX_IMAGE_MEMORY_BYTES, decode_base64_image, encode_image_base64
+from app.utils.image import (
+    FORMAT_ALIASES,
+    MAX_IMAGE_MEMORY_BYTES,
+    decode_base64_image,
+    encode_image_base64,
+    harmonize_image_channels,
+)
 
 NOOP_TYPES = {"basic_readimage", "basic_writeimage", "border_for_all", "border_each_side"}
 THUMBNAIL_MAX_SIZE = 128
@@ -43,14 +49,13 @@ def _evaluate_condition(image: np.ndarray, params: dict) -> bool:
     comparator = str(params.get("comparator") or params.get("operator") or ">")
     threshold = float(params.get("threshold", 0))
 
-    if metric_name == "mean_brightness":
-        val = float(cv2.mean(image)[0])
-    elif metric_name == "width":
+    if metric_name == "width":
         val = float(image.shape[1])
     elif metric_name == "height":
         val = float(image.shape[0])
     else:
-        val = float(cv2.mean(image)[0])
+        # mean_brightness: cv2.mean on a color image would only give the blue channel here.
+        val = float(cv2.mean(harmonize_image_channels(image, 1))[0])
 
     if comparator == ">":
         return val > threshold
