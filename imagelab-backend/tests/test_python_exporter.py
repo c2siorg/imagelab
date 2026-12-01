@@ -1129,3 +1129,19 @@ def test_exported_bit_plane_slicing_clamps_out_of_range_bit(bit, clamped):
     expected = OPERATOR_REGISTRY["imageconversions_bitplaneslicing"]({"bit": clamped}).compute(image.copy())
     code, _ = export_pipeline_to_python([PipelineStep(type="imageconversions_bitplaneslicing", params={"bit": bit})])
     np.testing.assert_array_equal(_run_exported_pipeline(code, image.copy()), expected)
+
+
+@pytest.mark.parametrize(
+    "image",
+    [np.full((12, 16, 1), 128, dtype=np.uint8), _bgra_image()],
+    ids=["hw1", "bgra"],
+)
+def test_exported_apply_threshold_matches_operator(image):
+    """Exported ApplyThreshold preserves (H, W, 1) dims and BGRA alpha."""
+    params = {"thresholdValue": 127, "maxValue": 255}
+    expected = OPERATOR_REGISTRY["thresholding_applythreshold"](params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="thresholding_applythreshold", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
