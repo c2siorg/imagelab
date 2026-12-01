@@ -59,6 +59,23 @@ const OPERATOR_OUTPUT_CHANNELS: Record<string, number> = {
   transformation_distance: 1,
 };
 
+// Operators that draw in color: a grayscale input comes out as BGR, other inputs keep their
+// channel count. Matches backend GRAY_TO_BGR_OPERATORS.
+const GRAY_TO_BGR_OPERATORS = new Set([
+  "filtering_houghlines",
+  "filtering_houghcircles",
+  "filtering_lsd",
+  "filtering_contourdetection",
+  "drawingoperations_drawline",
+  "drawingoperations_drawarrowline",
+  "drawingoperations_drawcircle",
+  "drawingoperations_drawellipse",
+  "drawingoperations_drawrectangle",
+  "drawingoperations_drawtext",
+  "detection_smiledetection",
+  "augmentation_sepiafilter",
+]);
+
 // Control flow operators with branch requirements
 const CONTROL_BRANCHES: Record<string, string[]> = {
   macro_blend: ["left", "right"],
@@ -300,11 +317,7 @@ export function validatePipelineGraph(
         nodeType === "segmentation_connectedcomponents"
       ) {
         outputs[nodeId] = primary === 4 ? 4 : 3;
-      } else if (
-        nodeType === "filtering_houghlines" ||
-        nodeType === "filtering_houghcircles" ||
-        nodeType === "filtering_lsd"
-      ) {
+      } else if (GRAY_TO_BGR_OPERATORS.has(nodeType)) {
         outputs[nodeId] = primary === 1 ? 3 : primary;
       } else {
         outputs[nodeId] = OPERATOR_OUTPUT_CHANNELS[nodeType] ?? primary;
