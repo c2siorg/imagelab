@@ -667,6 +667,40 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Document skew angle and printed table border segment extraction.",
     ],
   },
+  filtering_emboss: {
+    name: "Emboss Filter",
+    description:
+      "Applies a directional 3x3 emboss convolution kernel to produce a raised 3D bas-relief effect along intensity gradients, shifting flat areas to a configurable midtone bias.",
+    parameters: [
+      {
+        name: "Direction",
+        description:
+          "Compass direction of the simulated light source (N, NE, E, SE, S, SW, W, NW). Default: SE.",
+      },
+      {
+        name: "Strength",
+        description:
+          "Multiplier for directional gradient contrast. Range: 0.1 to 5.0. Default: 1.0.",
+      },
+      {
+        name: "Bias",
+        description:
+          "Constant offset added to the convolved response so flat regions render at a neutral tone (typically 128). Range: 0 to 255.",
+      },
+      {
+        name: "Grayscale",
+        description:
+          "Converts color inputs to grayscale before embossing for a classic monochrome stone/metal relief look.",
+      },
+    ],
+    formula:
+      "I_{out}(x, y) = \\text{clip}\\big((I * K_{dir, s})(x, y) + \\text{bias},\\; 0,\\; 255\\big)",
+    useCases: [
+      "Highlighting surface textures, engravings, and directional edges.",
+      "Creating stylized bas-relief previews and tactile UI textures.",
+      "Accenting subtle intensity transitions in scientific or industrial inspection imagery.",
+    ],
+  },
 
   // --- Thresholding ---
   thresholding_adaptivethreshold: {

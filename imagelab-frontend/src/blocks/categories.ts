@@ -116,6 +116,7 @@ export const categories: CategoryInfo[] = [
       { type: "filtering_nlmdenoising", label: "NLM Denoising" },
       { type: "filtering_stylization", label: "Stylization" },
       { type: "filtering_edgepreserving", label: "Edge-Preserving Filter" },
+      { type: "filtering_emboss", label: "Emboss Filter" },
       { type: "filtering_lsd", label: "Line Segment Detector" },
     ],
   },
