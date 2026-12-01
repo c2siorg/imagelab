@@ -55,7 +55,8 @@ FLIP_MAP = {
 BORDER_TYPE_MAP = {
     "CONSTANT": "cv2.BORDER_CONSTANT",
     "REPLICATE": "cv2.BORDER_REPLICATE",
-    "REFLECT": "cv2.BORDER_REFLECT",
+    # ApplyBorders maps the block's "REFLECT" to BORDER_REFLECT_101, so the script must too.
+    "REFLECT": "cv2.BORDER_REFLECT_101",
     "WRAP": "cv2.BORDER_WRAP",
     "REFLECT_101": "cv2.BORDER_REFLECT_101",
 }
