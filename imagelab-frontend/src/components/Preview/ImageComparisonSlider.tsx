@@ -36,6 +36,18 @@ import {
 export type ComparisonMode = "split" | "side_by_side" | "heatmap" | "hold";
 export type SplitOrientation = "vertical" | "horizontal";
 
+const MODE_BUTTONS: { mode: ComparisonMode; label: string; title: string; Icon: typeof Eye }[] = [
+  {
+    mode: "split",
+    label: "Split",
+    title: "Split wipe curtain slider",
+    Icon: SplitSquareHorizontal,
+  },
+  { mode: "side_by_side", label: "2-Up", title: "Side-by-side 2-up dual view", Icon: Columns },
+  { mode: "heatmap", label: "Diff", title: "Difference heatmap", Icon: Flame },
+  { mode: "hold", label: "Hold", title: "Hold to view before (Shortcut: \\)", Icon: Eye },
+];
+
 export interface ImageComparisonSliderProps {
   originalSrc: string;
   processedSrc: string;
@@ -184,67 +196,26 @@ export default function ImageComparisonSlider({
       <div className="h-8 px-2 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between flex-shrink-0 text-xs">
         {/* Mode Selector Tabs */}
         <div className="flex items-center gap-0.5 bg-gray-100 dark:bg-gray-700 p-0.5 rounded border border-gray-200 dark:border-gray-600">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("split");
-              setIsBlinking(false);
-            }}
-            className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-              mode === "split"
-                ? "bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-xs"
-                : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-            title="Split wipe curtain slider"
-          >
-            <SplitSquareHorizontal size={11} />
-            Split
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("side_by_side");
-              setIsBlinking(false);
-            }}
-            className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-              mode === "side_by_side"
-                ? "bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-xs"
-                : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-            title="Side-by-side 2-up dual view"
-          >
-            <Columns size={11} />
-            2-Up
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("heatmap");
-              setIsBlinking(false);
-            }}
-            className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-              mode === "heatmap"
-                ? "bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-xs"
-                : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-            title="Difference heatmap"
-          >
-            <Flame size={11} />
-            Diff
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode("hold")}
-            className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
-              mode === "hold"
-                ? "bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-xs"
-                : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-            }`}
-            title="Hold to view before (Shortcut: \)"
-          >
-            <Eye size={11} />
-            Hold
-          </button>
+          {MODE_BUTTONS.map(({ mode: buttonMode, label, title, Icon }) => (
+            <button
+              key={buttonMode}
+              type="button"
+              onClick={() => {
+                setMode(buttonMode);
+                // Re-selecting Hold keeps its blink running
+                if (buttonMode !== "hold") setIsBlinking(false);
+              }}
+              className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium transition-colors cursor-pointer ${
+                mode === buttonMode
+                  ? "bg-white dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 shadow-xs"
+                  : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+              }`}
+              title={title}
+            >
+              <Icon size={11} />
+              {label}
+            </button>
+          ))}
         </div>
 
         {/* Mode-Specific Secondary Controls */}

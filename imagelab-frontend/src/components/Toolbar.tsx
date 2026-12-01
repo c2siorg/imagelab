@@ -21,12 +21,13 @@ import {
   X,
 } from "lucide-react";
 import { usePipelineStore } from "../store/pipelineStore";
-import { executePipeline, exportPipelineAsPython, PipelineApiError } from "../api/pipeline";
+import { exportPipelineAsPython } from "../api/pipeline";
 import { extractExecutableGraph } from "../hooks/usePipeline";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
-import { useStepInspection } from "../hooks/useStepInspection";
+import { usePipelineRun } from "../hooks/usePipelineRun";
 import { getSelectedBlocks, getBlocksBetween } from "../utils/extractMacroGraph";
 import { loadWorkspaceState } from "../utils/workspaceLoad";
+import { downloadHref } from "../utils/download";
 import {
   buildPipelineFile,
   parsePipelineFile,
@@ -44,7 +45,6 @@ import BatchProcessingModal from "./BatchProcessingModal";
 import CreateMacroModal from "./modals/CreateMacroModal";
 import ConfirmDialog from "./ConfirmDialog";
 import ValidationWarningModal from "./ValidationWarningModal";
-import { validatePipelineGraph, type ValidationWarning } from "../utils/validatePipelineGraph";
 
 /** Three-phase selection state for 2-click macro range picking. */
 type SelectionPhase = "idle" | "selecting" | "waitingForEnd";
@@ -64,19 +64,8 @@ export default function Toolbar({ workspace }: ToolbarProps) {
     imageFormat,
     processedImage,
     isExecuting,
-    setProcessedImage,
-    setExecutionId,
-    setStepResults,
-    setActiveStep,
-    setActiveStepImage,
-    setActiveStepAnalysis,
-    setActiveStepHistogram,
     workspaceDirty,
-    setWorkspaceDirty,
-    setExecuting,
     setError,
-    setTiming,
-    setPipelineStepCount,
     reset,
     blockCount,
     uniqueBlockTypes,
@@ -99,11 +88,7 @@ export default function Toolbar({ workspace }: ToolbarProps) {
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [showCreateMacroModal, setShowCreateMacroModal] = useState(false);
   const [showNewWorkspaceConfirm, setShowNewWorkspaceConfirm] = useState(false);
-  const [showValidationWarningModal, setShowValidationWarningModal] = useState(false);
-  const [validationWarnings, setValidationWarnings] = useState<ValidationWarning[]>([]);
-  const [pendingGraph, setPendingGraph] = useState<ReturnType<
-    typeof extractExecutableGraph
-  > | null>(null);
+  const { run: handleRun, validationModalProps } = usePipelineRun(workspace);
 
   // ── Pipeline file import ───────────────────────────────────────────────────
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -127,8 +112,6 @@ export default function Toolbar({ workspace }: ToolbarProps) {
     setRangeBlocks([]);
     setRangeError(null);
   }, []);
-
-  const inspectStep = useStepInspection();
 
   // ── Fallback workspace selection listener (active only in idle mode) ───────
   useEffect(() => {
@@ -224,25 +207,22 @@ export default function Toolbar({ workspace }: ToolbarProps) {
     if (workspace) {
       workspace.clear();
     }
-    setPendingGraph(null);
+    validationModalProps.onCancel(); // drop any graph held for the validation prompt
     setShowNewWorkspaceConfirm(false);
   };
 
   const handleDownload = () => {
     if (!processedImage) return;
-    const link = document.createElement("a");
-    link.href = `data:image/${imageFormat};base64,${processedImage}`;
-    link.download = `processed.${imageFormat}`;
-    link.click();
+    downloadHref(`data:image/${imageFormat};base64,${processedImage}`, `processed.${imageFormat}`);
   };
 
   const handleExport = () => {
     if (!workspace) return;
     const file = buildPipelineFile(workspace, currentPipelineName);
-    const link = document.createElement("a");
-    link.href = `data:application/json;charset=utf-8,${encodeURIComponent(serializePipelineFile(file))}`;
-    link.download = pipelineFileName(file.name);
-    link.click();
+    downloadHref(
+      `data:application/json;charset=utf-8,${encodeURIComponent(serializePipelineFile(file))}`,
+      pipelineFileName(file.name),
+    );
   };
 
   const handleExportPython = async () => {
@@ -262,10 +242,10 @@ export default function Toolbar({ workspace }: ToolbarProps) {
         );
       }
 
-      const link = document.createElement("a");
-      link.href = `data:text/x-python;charset=utf-8,${encodeURIComponent(result.code)}`;
-      link.download = result.filename || "pipeline.py";
-      link.click();
+      downloadHref(
+        `data:text/x-python;charset=utf-8,${encodeURIComponent(result.code)}`,
+        result.filename || "pipeline.py",
+      );
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       setError(`Failed to export Python script: ${reason}`);
@@ -321,101 +301,6 @@ export default function Toolbar({ workspace }: ToolbarProps) {
   };
   const handleRedo = () => {
     if (!isReadOnly) workspace?.undo(true);
-  };
-
-  const handleRun = async () => {
-    if (!workspace || !originalImage) return;
-
-    const graph = extractExecutableGraph(workspace);
-    if (graph.nodes.length === 0) {
-      setError('No pipeline found. Add a "Read Image" block and connect operations.');
-      return;
-    }
-
-    // Validate pipeline graph before execution
-    const validationResult = validatePipelineGraph(graph, 3);
-
-    if (!validationResult.valid && validationResult.warnings.length > 0) {
-      // Show validation warning modal
-      setPendingGraph(graph);
-      setValidationWarnings(validationResult.warnings);
-      setShowValidationWarningModal(true);
-      return;
-    }
-
-    setPendingGraph(null);
-    // Proceed with execution
-    executeGraphPipeline(graph);
-  };
-
-  const executeGraphPipeline = async (graph: ReturnType<typeof extractExecutableGraph>) => {
-    if (!originalImage) return;
-
-    setExecuting(true);
-    setPipelineStepCount(graph.nodes.length);
-    setError(null);
-    setTiming(null);
-    setExecutionId(null);
-    setStepResults([]);
-    setActiveStep(null);
-    setActiveStepImage(null);
-    setActiveStepAnalysis(null);
-    setActiveStepHistogram(null);
-
-    try {
-      const response = await executePipeline({
-        image: originalImage,
-        image_format: imageFormat,
-        graph,
-      });
-
-      setTiming(response.timings ?? null);
-      setExecutionId(response.execution_id ?? null);
-      setStepResults(response.step_results ?? []);
-
-      if (response.success && response.image) {
-        setProcessedImage(response.image);
-        const lastStep = response.step_results?.filter((step) => step.success).at(-1);
-        if (lastStep) {
-          await inspectStep(lastStep, { clearAnalysis: false });
-        } else {
-          setActiveStep(null);
-        }
-        setWorkspaceDirty(false);
-      } else {
-        setError(response.error || "Pipeline execution failed", response.step);
-        const lastStep = response.step_results?.filter((step) => step.success).at(-1);
-        if (lastStep) {
-          await inspectStep(lastStep, { clearAnalysis: false });
-        }
-      }
-    } catch (err) {
-      if (err instanceof PipelineApiError) {
-        setError(`Step execution failed in ${err.detail.step_type}: ${err.detail.message}`);
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Network error");
-      }
-      setTiming(null);
-    } finally {
-      setExecuting(false);
-    }
-  };
-
-  const handleRunAnyway = () => {
-    setShowValidationWarningModal(false);
-    const graphToExecute = pendingGraph || (workspace ? extractExecutableGraph(workspace) : null);
-    setPendingGraph(null);
-    if (graphToExecute) {
-      executeGraphPipeline(graphToExecute);
-    }
-  };
-
-  const handleCancelValidation = () => {
-    setShowValidationWarningModal(false);
-    setValidationWarnings([]);
-    setPendingGraph(null);
   };
 
   // Shift+? opens the shortcuts modal
@@ -809,12 +694,7 @@ export default function Toolbar({ workspace }: ToolbarProps) {
         />
       )}
 
-      <ValidationWarningModal
-        isOpen={showValidationWarningModal}
-        warnings={validationWarnings}
-        onRunAnyway={handleRunAnyway}
-        onCancel={handleCancelValidation}
-      />
+      <ValidationWarningModal {...validationModalProps} />
 
       <ConfirmDialog
         isOpen={showNewWorkspaceConfirm}

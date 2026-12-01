@@ -26,6 +26,12 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+/** Reads a blob as bare base64 (the data URL without its `data:...;base64,` prefix). */
+export async function blobToBase64(blob: Blob): Promise<string> {
+  const [, base64 = ""] = (await blobToDataUrl(blob)).split(",", 2);
+  return base64;
+}
+
 const SUPPORTED_IMAGE_FORMATS = new Set(["png", "jpg", "jpeg", "webp", "bmp", "tiff", "tif"]);
 
 export function getImageFormatFromMimeType(type: string | undefined): string {

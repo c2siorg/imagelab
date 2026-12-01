@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import type { RefObject } from "react";
 import { usePipelineStore } from "../store/pipelineStore";
-import { getImageFormatFromMimeType } from "../utils/imageData";
+import { blobToBase64, getImageFormatFromMimeType } from "../utils/imageData";
 
 interface UseWorkspaceDropOptions {
   /** Ref to the drop zone container element matching DropOverlay's bounds */
@@ -71,21 +71,11 @@ export function useWorkspaceDrop({
       }
 
       const format = getImageFormatFromMimeType(imageFile.type);
-      const reader = new FileReader();
-
-      reader.onload = () => {
-        const dataUrl = reader.result as string;
-        const base64 = dataUrl.split(",")[1];
-        if (base64) {
-          setOriginalImage(base64, format, imageFile.name);
-        }
-      };
-
-      reader.onerror = () => {
-        console.error("Failed to read dropped image file");
-      };
-
-      reader.readAsDataURL(imageFile);
+      blobToBase64(imageFile)
+        .then((base64) => {
+          if (base64) setOriginalImage(base64, format, imageFile.name);
+        })
+        .catch(() => console.error("Failed to read dropped image file"));
     };
 
     target.addEventListener("dragenter", handleDragEnter);

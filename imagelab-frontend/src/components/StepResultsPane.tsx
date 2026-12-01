@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Blockly from "blockly";
 import { ChevronDown, ChevronRight, ImageDown, Loader2, RefreshCw } from "lucide-react";
-import { executePipeline, PipelineApiError } from "../api/pipeline";
-import { extractExecutableGraph } from "../hooks/usePipeline";
+import { usePipelineRun } from "../hooks/usePipelineRun";
 import { useStepInspection } from "../hooks/useStepInspection";
 import { usePipelineStore } from "../store/pipelineStore";
 import { useMacroStore } from "../store/useMacroStore";
 import type { StepResult, MacroStackFrame } from "../types/pipeline";
 import ImageModal from "./Preview/ImageModal";
+import ValidationWarningModal from "./ValidationWarningModal";
 
 interface StepResultsPaneProps {
   workspace: Blockly.WorkspaceSvg | null;
@@ -200,17 +200,6 @@ export default function StepResultsPane({ workspace }: StepResultsPaneProps) {
     isInspectingStep,
     isExecuting,
     workspaceDirty,
-    setProcessedImage,
-    setExecutionId,
-    setStepResults,
-    setActiveStep,
-    setActiveStepImage,
-    setActiveStepAnalysis,
-    setActiveStepHistogram,
-    setExecuting,
-    setError,
-    setTiming,
-    setWorkspaceDirty,
   } = usePipelineStore();
   const { macros } = useMacroStore();
   const cardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -219,6 +208,7 @@ export default function StepResultsPane({ workspace }: StepResultsPaneProps) {
   const [modalImageSrc, setModalImageSrc] = useState<string | null>(null);
   const [collapsedMacros, setCollapsedMacros] = useState<Set<string>>(new Set());
   const inspectStep = useStepInspection();
+  const { run: handleRefresh, validationModalProps } = usePipelineRun(workspace);
 
   const finalStep = useMemo(
     () => [...stepResults].reverse().find((step) => step.success),
@@ -286,6 +276,7 @@ export default function StepResultsPane({ workspace }: StepResultsPaneProps) {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- merges newly active macros into collapse state the user also toggles
     setCollapsedMacros((prev) => {
       const next = new Set(prev);
       for (const id of activeMacroBlockIds) {
@@ -446,63 +437,6 @@ export default function StepResultsPane({ workspace }: StepResultsPaneProps) {
     void handleStepDoubleClick(step);
   };
 
-  const handleRefresh = async () => {
-    if (!workspace || !originalImage) return;
-
-    const graph = extractExecutableGraph(workspace);
-    if (graph.nodes.length === 0) {
-      setError('No pipeline found. Add a "Read Image" block and connect operations.');
-      return;
-    }
-
-    setExecuting(true);
-    setError(null);
-    setTiming(null);
-    setActiveStepImage(null);
-    setActiveStepAnalysis(null);
-    setActiveStepHistogram(null);
-
-    try {
-      const response = await executePipeline({
-        image: originalImage,
-        image_format: imageFormat,
-        graph,
-      });
-
-      setTiming(response.timings ?? null);
-      setExecutionId(response.execution_id ?? null);
-      setStepResults(response.step_results ?? []);
-
-      if (response.success && response.image) {
-        setProcessedImage(response.image);
-        const lastStep = response.step_results?.filter((step) => step.success).at(-1);
-        if (lastStep) {
-          await inspectStep(lastStep, { clearAnalysis: false });
-        } else {
-          setActiveStep(null);
-        }
-        setWorkspaceDirty(false);
-      } else {
-        setError(response.error || "Pipeline execution failed", response.step);
-        const lastStep = response.step_results?.filter((step) => step.success).at(-1);
-        if (lastStep) {
-          await inspectStep(lastStep, { clearAnalysis: false });
-        }
-      }
-    } catch (err) {
-      if (err instanceof PipelineApiError) {
-        setError(`Step execution failed in ${err.detail.step_type}: ${err.detail.message}`);
-      } else if (err instanceof Error) {
-        setError(err.message);
-      } else {
-        setError("Network error");
-      }
-      setTiming(null);
-    } finally {
-      setExecuting(false);
-    }
-  };
-
   if (stepResults.length === 0) {
     return (
       <div className="h-full flex items-center justify-center text-xs text-gray-400 dark:text-gray-500 bg-white dark:bg-gray-800">
@@ -635,6 +569,8 @@ export default function StepResultsPane({ workspace }: StepResultsPaneProps) {
           onClose={() => setModalImageSrc(null)}
         />
       )}
+
+      <ValidationWarningModal {...validationModalProps} />
     </div>
   );
 }

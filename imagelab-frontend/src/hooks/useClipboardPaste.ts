@@ -1,6 +1,6 @@
 import { useEffect, useCallback } from "react";
 import { usePipelineStore } from "../store/pipelineStore";
-import { getImageFormatFromMimeType } from "../utils/imageData";
+import { blobToBase64, getImageFormatFromMimeType } from "../utils/imageData";
 
 interface UseClipboardPasteOptions {
   enabled?: boolean;
@@ -40,24 +40,16 @@ export function useClipboardPaste({ enabled = true }: UseClipboardPasteOptions =
           if (!blob) continue;
 
           const format = getImageFormatFromMimeType(blob.type);
-          const reader = new FileReader();
-
-          reader.onload = () => {
-            const dataUrl = reader.result as string;
-            const base64 = dataUrl.split(",")[1];
-            if (base64) {
-              // Generate a descriptive filename for pasted images
-              const timestamp = new Date().toISOString().split("T")[0];
-              const filename = `pasted-image-${timestamp}.${format}`;
-              setOriginalImage(base64, format, filename);
-            }
-          };
-
-          reader.onerror = () => {
-            console.error("Failed to read pasted image");
-          };
-
-          reader.readAsDataURL(blob);
+          blobToBase64(blob)
+            .then((base64) => {
+              if (base64) {
+                // Generate a descriptive filename for pasted images
+                const timestamp = new Date().toISOString().split("T")[0];
+                const filename = `pasted-image-${timestamp}.${format}`;
+                setOriginalImage(base64, format, filename);
+              }
+            })
+            .catch(() => console.error("Failed to read pasted image"));
           break; // Only process the first image
         }
       }

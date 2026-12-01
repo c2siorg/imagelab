@@ -1,7 +1,6 @@
 import type { BatchJobResponse, BatchJobSummary } from "../types/batch";
 import type { PipelineGraph } from "../types/macro";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4100";
+import { API_URL, formatApiError } from "./client";
 
 export async function createBatchJob(
   files: File[],
@@ -22,7 +21,9 @@ export async function createBatchJob(
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.detail || `Failed to create batch job: ${response.status}`);
+    throw new Error(
+      formatApiError(errData.detail, `Failed to create batch job: ${response.status}`),
+    );
   }
 
   return response.json();

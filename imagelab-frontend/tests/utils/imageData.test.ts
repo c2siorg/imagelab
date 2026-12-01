@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BlobReadError, blobToDataUrl, getImageFormatFromMimeType } from "../../src/utils/imageData";
+import {
+  BlobReadError,
+  blobToBase64,
+  blobToDataUrl,
+  getImageFormatFromMimeType,
+} from "../../src/utils/imageData";
 
 function createFileReaderEvent(type: string): ProgressEvent<FileReader> {
   return new ProgressEvent(type) as ProgressEvent<FileReader>;
@@ -47,6 +52,12 @@ describe("blobToDataUrl", () => {
     vi.stubGlobal("FileReader", MockFileReader);
 
     await expect(blobToDataUrl(new Blob(["test"]))).resolves.toBe("data:image/png;base64,ZmFrZQ==");
+  });
+
+  it("blobToBase64 strips the data URL prefix", async () => {
+    vi.stubGlobal("FileReader", MockFileReader);
+
+    await expect(blobToBase64(new Blob(["test"]))).resolves.toBe("ZmFrZQ==");
   });
 
   it("rejects when FileReader returns a non-string result", async () => {

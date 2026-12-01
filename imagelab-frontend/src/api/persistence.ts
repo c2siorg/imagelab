@@ -1,7 +1,6 @@
 import type { WorkspaceJson } from "../types/blocklyWorkspace";
 import type { PersistedPipelineJson } from "../types/pipeline";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4100";
+import { API_URL, formatApiError } from "./client";
 
 export interface Pipeline {
   id: string;
@@ -39,16 +38,6 @@ export interface SharedPipeline {
 }
 
 // API functions
-function formatApiError(detail: unknown, fallback: string): string {
-  if (typeof detail === "string") return detail;
-  if (Array.isArray(detail)) {
-    return detail
-      .map((e) => (typeof e === "object" && e && "msg" in e ? String(e.msg) : String(e)))
-      .join("; ");
-  }
-  return fallback;
-}
-
 export async function createPipeline(payload: {
   name: string;
   workspace_json: WorkspaceJson;
@@ -158,7 +147,7 @@ export async function lookupShareToken(token: string): Promise<SharedPipeline> {
   const response = await fetch(`${API_URL}/api/share/${token}`);
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || "Invalid or expired share link");
+    throw new Error(formatApiError(errorData.detail, "Invalid or expired share link"));
   }
   return response.json();
 }
@@ -174,7 +163,7 @@ export async function cloneShareToken(
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.detail || "Failed to clone shared pipeline");
+    throw new Error(formatApiError(errorData.detail, "Failed to clone shared pipeline"));
   }
   return response.json();
 }

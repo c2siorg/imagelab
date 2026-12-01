@@ -5,8 +5,7 @@ import type {
   PipelineResponse,
   StepInspectResponse,
 } from "../types/pipeline";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4100";
+import { API_URL } from "./client";
 
 export interface PipelineExecutionError {
   step_id: string;

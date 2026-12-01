@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { createBatchJob, getBatchJobStatus, getBatchJobDownloadUrl } from "../api/batch";
 import type { PipelineGraph } from "../types/macro";
+import { downloadHref } from "../utils/download";
 import type { BatchJobSummary } from "../types/batch";
 
 interface BatchProcessingModalProps {
@@ -22,13 +23,16 @@ interface BatchProcessingModalProps {
 const formatSize = (bytes: number) => {
   if (bytes === 0) return "0 Bytes";
   const k = 1024;
-  const sizes = ["Bytes", "KB", "MB"];
+  const sizes = ["Bytes", "KB", "MB", "GB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 };
 
 const SUPPORTED_IMAGE_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tiff"];
 const SUPPORTED_VIDEO_EXTENSIONS = [".avi", ".m4v", ".mkv", ".mov", ".mp4", ".webm"];
+const ACCEPTED_EXTENSIONS = [...SUPPORTED_IMAGE_EXTENSIONS, ...SUPPORTED_VIDEO_EXTENSIONS].join(
+  ",",
+);
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024; // 500 MB
 const MAX_BATCH_BYTES = 1024 * 1024 * 1024; // 1 GB
 
@@ -216,12 +220,7 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
       }
       const blob = await response.blob();
       const downloadUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = downloadUrl;
-      link.download = `batch_results_${jobId.substring(0, 8)}.zip`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      downloadHref(downloadUrl, `batch_results_${jobId.substring(0, 8)}.zip`);
       window.URL.revokeObjectURL(downloadUrl);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to download batch results ZIP");
@@ -326,7 +325,7 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept=".png,.jpg,.jpeg,.webp,.bmp,.tiff,.avi,.m4v,.mkv,.mov,.mp4,.webm"
+                  accept={ACCEPTED_EXTENSIONS}
                   onChange={handleFileChange}
                   className="hidden"
                 />
