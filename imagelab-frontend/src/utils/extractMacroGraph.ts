@@ -133,6 +133,21 @@ const CONTROL_BRANCH_NAME: Record<string, Record<string, string>> = {
   macro_if_else: { IF_BRANCH: "then", ELSE_BRANCH: "else" },
 };
 
+/** Copy the fields of an attached value block (e.g. border settings) into its parent's params. */
+function collectValueBlockParams(valueBlock: Blockly.Block, params: Record<string, unknown>): void {
+  if (!Array.isArray(valueBlock.inputList)) return;
+  valueBlock.inputList.forEach((input) => {
+    if (!Array.isArray(input.fieldRow)) return;
+    input.fieldRow.forEach((field) => {
+      const fieldName = field.name ?? "";
+      if (isSerializableField(fieldName)) {
+        params[fieldName] =
+          typeof field.getValue === "function" ? field.getValue() : (field as ExtendedField).value;
+      }
+    });
+  });
+}
+
 /** Serialize a Blockly statement stack to the same graph contract as the root. */
 function extractStatementBranch(startBlock: Blockly.Block | null): PipelineGraph {
   const nodes: GraphNode[] = [];
@@ -152,6 +167,10 @@ function extractStatementBranch(startBlock: Blockly.Block | null): PipelineGraph
                 typeof f.getValue === "function" ? f.getValue() : (f as ExtendedField).value;
             }
           });
+        }
+        if ((inItem.type as number) === INPUT_TYPE_VALUE && inItem.connection?.targetBlock) {
+          const valueBlock = inItem.connection.targetBlock();
+          if (valueBlock) collectValueBlockParams(valueBlock, childParams);
         }
         if ((inItem.type as number) === INPUT_TYPE_STATEMENT && inItem.connection?.targetBlock) {
           const subTarget = inItem.connection.targetBlock();
@@ -254,24 +273,9 @@ export function extractMacroGraph(
             const statementBranch = extractStatementBranch(connected);
             const branchName = CONTROL_BRANCH_NAME[block.type]?.[input.name ?? ""];
             if (branchName) branches[branchName] = statementBranch;
-          } else if (
-            (input.type as number) === INPUT_TYPE_VALUE &&
-            Array.isArray(connected.inputList)
-          ) {
+          } else if ((input.type as number) === INPUT_TYPE_VALUE) {
             // Unselected value block attached as parameter provider
-            connected.inputList.forEach((childInput) => {
-              if (Array.isArray(childInput.fieldRow)) {
-                childInput.fieldRow.forEach((field) => {
-                  const fieldName = field.name ?? "";
-                  if (isSerializableField(fieldName)) {
-                    params[fieldName] =
-                      typeof field.getValue === "function"
-                        ? field.getValue()
-                        : (field as ExtendedField).value;
-                  }
-                });
-              }
-            });
+            collectValueBlockParams(connected, params);
           }
         }
       });
