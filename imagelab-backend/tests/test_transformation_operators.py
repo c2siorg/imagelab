@@ -140,3 +140,19 @@ class TestLaplacian:
         img = rng.integers(0, 256, (60, 120, 3), dtype=np.uint8)
         result = Laplacian({}).compute(img)
         assert result.shape == img.shape
+
+    def test_single_channel_3d_preserves_shape(self):
+        hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+        result = Laplacian({}).compute(hw1)
+        assert result.shape == (12, 16, 1)
+        assert result.dtype == np.uint8
+
+    def test_bgra_preserves_alpha_channel(self):
+        bgra = np.zeros((16, 16, 4), dtype=np.uint8)
+        bgra[:, :, :3] = 100
+        bgra[4:12, 4:12, :3] = 200
+        bgra[:, :, 3] = 42
+        bgra[0:8, 0:8, 3] = 180
+        result = Laplacian({}).compute(bgra)
+        assert result.shape == bgra.shape
+        np.testing.assert_array_equal(result[:, :, 3], bgra[:, :, 3])
