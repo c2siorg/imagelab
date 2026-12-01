@@ -5,7 +5,6 @@ from urllib.parse import unquote
 
 import cv2
 import numpy as np
-from sqlmodel import Session
 
 from app.exceptions import MemoryLimitExceededException, PipelineExecutionError
 from app.models.pipeline import (
@@ -67,7 +66,6 @@ def _evaluate_condition(image: np.ndarray, params: dict) -> bool:
     return val > threshold
 
 
-# In _run_sub_pipeline inside app/services/pipeline_executor.py:
 def _run_sub_pipeline(steps: list[PipelineStep | dict], current_image: np.ndarray) -> np.ndarray:
     img = current_image.copy()
     for raw_s in steps:
@@ -555,33 +553,3 @@ def _evict_expired_executions() -> None:
         ]
         for execution_id in expired:
             _EXECUTION_CACHE.pop(execution_id, None)
-
-
-def expand_macro_steps(steps: list[PipelineStep], session: Session | None = None) -> list[PipelineStep]:
-    """Legacy helper wrapper for expanded step resolution."""
-    from app.services.graph_engine import _coerce_graph, compile_graph
-
-    raw_nodes = []
-    for idx, step in enumerate(steps):
-        s = step if isinstance(step, PipelineStep) else PipelineStep(**step)
-        params = dict(s.params)
-
-        # Populate legacy default beta parameter for macro_blend if omitted
-        if s.type == "macro_blend" and "beta" not in params:
-            alpha = float(params.get("alpha", 0.5))
-            params["beta"] = 1.0 - alpha
-
-        branches = {}
-        for b_name, b_steps in s.branches.items():
-            branches[b_name] = [b.model_dump() if hasattr(b, "model_dump") else b for b in b_steps]
-        raw_nodes.append(
-            {
-                "id": s.block_id or str(idx),
-                "type": s.type,
-                "params": params,
-                "branches": branches,
-            }
-        )
-
-    graph = _coerce_graph({"nodes": raw_nodes, "edges": []})
-    return compile_graph(graph, session=session, input_channels=3)

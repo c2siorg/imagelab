@@ -48,17 +48,6 @@ class MacroUpdate(BaseModel):
     description: str | None = None
 
 
-class MacroOut(BaseModel):
-    id: uuid.UUID
-    name: str
-    owner_id: str | None
-    is_macro: bool = True
-    created_at: datetime
-    updated_at: datetime
-
-    model_config = {"from_attributes": True}
-
-
 class MacroVersionOut(BaseModel):
     id: uuid.UUID
     macro_id: uuid.UUID

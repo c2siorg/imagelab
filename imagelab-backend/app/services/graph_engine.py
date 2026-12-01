@@ -233,11 +233,6 @@ def _expand_graph(
         if node_type in {"macro_input", "macro_output"}:
             expanded_nodes.append(node)
             continue
-        # Skip UUID parsing for macro_input and macro_output nodes
-        node_type = _node_type(node)
-        if node_type in {"macro_input", "macro_output"}:
-            expanded_nodes.append(node)
-            continue
         try:
             macro_id = uuid.UUID(macro_id_text)
         except ValueError as exc:

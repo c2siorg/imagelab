@@ -143,16 +143,6 @@ def register(name: str):
 
 
 # ── Basic IO ──────────────────────────────────────────────────────────────────
-@register("basic_readimage")
-def _basic_readimage(params: dict, var: str) -> tuple[list[str], bool]:
-    return [f"# {var} is already loaded from input path"], False
-
-
-@register("basic_writeimage")
-def _basic_writeimage(params: dict, var: str) -> tuple[list[str], bool]:
-    return [f"# {var} will be saved to output path"], False
-
-
 # ── Conversions ───────────────────────────────────────────────────────────────
 @register("imageconvertions_grayimage")
 @register("imageconversions_grayimage")
@@ -1404,11 +1394,6 @@ def _borders(params: dict, var: str) -> tuple[list[str], bool]:
 @register("border_for_all")
 def _border_all(params: dict, var: str) -> tuple[list[str], bool]:
     return ["# border_for_all configuration handled in apply borders"], False
-
-
-@register("border_each_side")
-def _border_each(params: dict, var: str) -> tuple[list[str], bool]:
-    return ["# border_each_side configuration handled in apply borders"], False
 
 
 # ── Sobel Derivatives & Laplacian ─────────────────────────────────────────────

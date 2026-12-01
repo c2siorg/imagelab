@@ -223,12 +223,6 @@ def test_macro_blend_execution_and_unrolling(make_request):
         )
     ]
 
-    expanded = pipeline_executor.expand_macro_steps(steps)
-    assert len(expanded) == 1
-    assert expanded[0].type == "macro_blend"
-    assert expanded[0].params["alpha"] == 0.5
-    assert expanded[0].params["beta"] == 0.5
-
     res = execute_pipeline(make_request(steps))
     assert res.success is True
     assert res.image is not None

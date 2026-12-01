@@ -308,9 +308,6 @@ async def process_single_image(job_id: str, filename: str, graph: PipelineGraph,
 
                 image_b64 = base64.b64encode(image_bytes).decode("utf-8")
 
-                from sqlmodel import Session
-
-                from app.models.graph import PipelineGraph
                 from app.services.graph_engine import _coerce_graph
                 from app.utils.image import decode_base64_image
 
