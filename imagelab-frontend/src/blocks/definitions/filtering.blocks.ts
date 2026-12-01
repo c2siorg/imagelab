@@ -391,4 +391,36 @@ export const filteringBlocks = [
     tooltip:
       "Detects straight line segments with sub-pixel precision using the Line Segment Detector (LSD) without requiring Canny edge tuning.",
   },
+  {
+    type: "filtering_emboss",
+    message0: "Emboss Filter %1 Direction %2 %3 Strength %4 %5 Bias %6 %7 Grayscale %8",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "direction",
+        options: [
+          ["South-East (SE)", "SE"],
+          ["North-West (NW)", "NW"],
+          ["North (N)", "N"],
+          ["North-East (NE)", "NE"],
+          ["East (E)", "E"],
+          ["South (S)", "S"],
+          ["South-West (SW)", "SW"],
+          ["West (W)", "W"],
+        ],
+      },
+      { type: "input_dummy" },
+      { type: "field_number", name: "strength", value: 1.0, min: 0.1, max: 5.0, precision: 0.1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "bias", value: 128, min: 0, max: 255, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_checkbox", name: "grayscale", checked: false },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "filtering_style",
+    tooltip:
+      "Applies a directional 3x3 emboss relief filter to highlight edges with a 3D raised appearance. Configure light direction, relief strength, midtone bias (default 128), and optional grayscale output.",
+  },
 ];
