@@ -1140,6 +1140,24 @@ def test_exported_bit_plane_slicing_matches_the_operator(bit, image):
     np.testing.assert_array_equal(_run_exported_pipeline(code, image.copy()), expected)
 
 
+@pytest.mark.parametrize(
+    ("step_type", "params"),
+    [
+        ("blurring_applyblur", {"widthSize": 3, "heightSize": 3}),
+        ("blurring_applygaussianblur", {"widthSize": 3, "heightSize": 3}),
+    ],
+)
+def test_exported_blur_and_gaussian_preserve_single_channel_3d(step_type, params):
+    """Exported Blur and GaussianBlur preserve (H, W, 1) shape matching the operators."""
+    hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+    expected = OPERATOR_REGISTRY[step_type](params).compute(hw1.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=step_type, params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (12, 16, 1)
+    np.testing.assert_array_equal(result, expected)
+
+
 @pytest.mark.parametrize(("bit", "clamped"), [(-3, 0), (12, 7)])
 def test_exported_bit_plane_slicing_clamps_out_of_range_bit(bit, clamped):
     """Out-of-range bits are clamped to 0-7 in the exported script instead of failing."""

@@ -69,3 +69,9 @@ class TestBlurAnchor:
     def test_anchor_inside_kernel_is_accepted(self, image, point_x, point_y):
         result = Blur({"widthSize": 3, "heightSize": 2, "pointX": point_x, "pointY": point_y}).compute(image)
         assert result.shape == image.shape
+
+    def test_single_channel_3d_preserves_shape(self):
+        hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+        result = Blur({"widthSize": 3, "heightSize": 3}).compute(hw1)
+        assert result.shape == (12, 16, 1)
+        assert result.dtype == np.uint8
