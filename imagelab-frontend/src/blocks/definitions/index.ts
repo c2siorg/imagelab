@@ -14,25 +14,32 @@ import { segmentationBlocks } from "./segmentation.blocks";
 import { detectionBlocks } from "./detection.blocks";
 import { controlFlowBlocks, registerControlFlowBlocks } from "./controlFlow.blocks";
 
+// Kernel size fields that the backend only accepts as odd numbers.
+const ODD_SIZE_FIELDS = ["kernelSize", "widthSize", "heightSize"];
+
 function registerOddKernelValidator() {
   if (Blockly.Extensions.isRegistered("odd_kernel_validator")) return;
 
   Blockly.Extensions.register("odd_kernel_validator", function (this: Blockly.Block) {
-    const field = this.getField("kernelSize");
-    if (!field) {
+    const fields = ODD_SIZE_FIELDS.map((name) => this.getField(name)).filter(
+      (field) => field !== null,
+    );
+    if (fields.length === 0) {
       console.warn(
-        `[odd_kernel_validator] Field "kernelSize" not found on block type "${this.type}". Validator not applied.`,
+        `[odd_kernel_validator] None of ${ODD_SIZE_FIELDS.join(", ")} found on block type "${this.type}". Validator not applied.`,
       );
       return;
     }
 
-    field.setValidator((newValue: number): number | null => {
-      if (!Number.isFinite(newValue)) return null;
+    for (const field of fields) {
+      field.setValidator((newValue: number): number | null => {
+        if (!Number.isFinite(newValue)) return null;
 
-      let normalized = Math.max(1, Math.round(newValue));
-      if (normalized % 2 === 0) normalized += 1;
-      return normalized;
-    });
+        let normalized = Math.max(1, Math.round(newValue));
+        if (normalized % 2 === 0) normalized += 1;
+        return normalized;
+      });
+    }
   });
 }
 
