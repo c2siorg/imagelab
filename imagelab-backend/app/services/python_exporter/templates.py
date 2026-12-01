@@ -573,12 +573,24 @@ def _morph(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("filtering_pyramiddown")
 def _pyrdown(params: dict, var: str) -> tuple[list[str], bool]:
-    return [f"{var} = cv2.pyrDown({var})"], False
+    code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.pyrDown({var})",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 @register("filtering_pyramidup")
 def _pyrup(params: dict, var: str) -> tuple[list[str], bool]:
-    return [f"{var} = cv2.pyrUp({var})"], False
+    code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.pyrUp({var})",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 @register("filtering_sharpen")
