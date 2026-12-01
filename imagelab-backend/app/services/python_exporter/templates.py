@@ -419,7 +419,13 @@ def _gaussian_blur(params: dict, var: str) -> tuple[list[str], bool]:
 def _median_blur(params: dict, var: str) -> tuple[list[str], bool]:
     k = safe_int(params.get("kernelSize", 3), 3)
     k = k if k % 2 != 0 else k + 1
-    return [f"{var} = cv2.medianBlur({var}, {k})"], False
+    code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.medianBlur({var}, {k})",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 # ── Filtering ─────────────────────────────────────────────────────────────────

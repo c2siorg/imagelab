@@ -1129,3 +1129,15 @@ def test_exported_bit_plane_slicing_clamps_out_of_range_bit(bit, clamped):
     expected = OPERATOR_REGISTRY["imageconversions_bitplaneslicing"]({"bit": clamped}).compute(image.copy())
     code, _ = export_pipeline_to_python([PipelineStep(type="imageconversions_bitplaneslicing", params={"bit": bit})])
     np.testing.assert_array_equal(_run_exported_pipeline(code, image.copy()), expected)
+
+
+def test_exported_median_blur_preserves_single_channel_3d():
+    """Exported MedianBlur preserves (H, W, 1) shape matching the operator."""
+    hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+    params = {"kernelSize": 3}
+    expected = OPERATOR_REGISTRY["blurring_applymedianblur"](params).compute(hw1.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="blurring_applymedianblur", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (12, 16, 1)
+    np.testing.assert_array_equal(result, expected)
