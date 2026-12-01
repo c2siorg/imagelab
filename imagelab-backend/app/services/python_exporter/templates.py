@@ -1482,7 +1482,18 @@ def _transformation_laplacian(params: dict, var: str) -> tuple[list[str], bool]:
     # Mirrors transformation Laplacian: ddepth -1 on uint8 uses a 64-bit result so
     # negative edges are kept, then convertScaleAbs takes the absolute value
     ddepth_expr = f"cv2.CV_64F if np.issubdtype({var}.dtype, np.integer) else -1" if ddepth == -1 else str(ddepth)
-    return [f"{var} = cv2.convertScaleAbs(cv2.Laplacian({var}, {ddepth_expr}, ksize={ksize}))"], True
+    code = [
+        f"_ddepth = {ddepth_expr}",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _filtered = cv2.convertScaleAbs(cv2.Laplacian({var}[:, :, :3], _ddepth, ksize={ksize}))",
+        f"    {var} = np.dstack((_filtered, {var}[:, :, 3]))",
+        "else:",
+        f"    _had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"    {var} = cv2.convertScaleAbs(cv2.Laplacian({var}, _ddepth, ksize={ksize}))",
+        f"    if _had_singleton and {var}.ndim == 2:",
+        f"        {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 # ── Transformation ────────────────────────────────────────────────────────────
