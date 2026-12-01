@@ -480,3 +480,64 @@ def test_color_drawing_operators_turn_grayscale_into_bgr(op_type):
     steps = compile_graph(graph, input_channels=1)
 
     assert [step.type for step in steps] == ["basic_readimage", op_type, "imageconversions_bgrtohsv"]
+
+
+def _branch(*nodes: dict) -> dict:
+    edges = [{"from": a["id"], "to": b["id"]} for a, b in zip(nodes, nodes[1:], strict=False)]
+    return {"nodes": list(nodes), "edges": edges}
+
+
+@pytest.mark.parametrize("input_channels", [1, 3, 4])
+@pytest.mark.parametrize(
+    ("control", "first", "second"), [("macro_if_else", "then", "else"), ("macro_blend", "left", "right")]
+)
+def test_branch_channels_come_from_the_control_block_input(control, first, second, input_channels):
+    """A branch after a grayscale step works on 1 channel, whatever the original image had."""
+    blur_and_otsu = [{"id": "blur", "type": "blurring_applyblur"}, {"id": "otsu", "type": "thresholding_otsuthreshold"}]
+    graph = PipelineGraph.model_validate(
+        _branch(
+            {"id": "read", "type": "basic_readimage"},
+            {"id": "gray", "type": "sobelderivatives_prewittoperator"},
+            {
+                "id": "ctl",
+                "type": control,
+                "branches": {
+                    first: _branch(*blur_and_otsu),
+                    second: _branch(
+                        {
+                            "id": "nested",
+                            "type": "macro_if_else",
+                            "branches": {"then": _branch(*blur_and_otsu), "else": _branch(blur_and_otsu[1])},
+                        }
+                    ),
+                },
+            },
+        )
+    )
+
+    steps = compile_graph(graph, input_channels=input_channels)
+
+    assert [step.type for step in steps[-1].branches[first]] == ["blurring_applyblur", "thresholding_otsuthreshold"]
+
+
+def test_branch_type_mismatch_is_still_reported():
+    """A colour-only block deeper in a branch is still rejected when the branch receives 1 channel."""
+    graph = PipelineGraph.model_validate(
+        _branch(
+            {"id": "read", "type": "basic_readimage"},
+            {"id": "gray", "type": "imageconversions_grayimage"},
+            {
+                "id": "ctl",
+                "type": "macro_if_else",
+                "branches": {
+                    "then": _branch(
+                        {"id": "blur", "type": "blurring_applyblur"}, {"id": "hsv", "type": "imageconversions_bgrtohsv"}
+                    ),
+                    "else": _branch({"id": "inv", "type": "imageconversions_invertimage"}),
+                },
+            },
+        )
+    )
+
+    with pytest.raises(GraphTypeError, match="hsv"):
+        compile_graph(graph, input_channels=3)
