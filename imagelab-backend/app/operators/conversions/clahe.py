@@ -77,4 +77,7 @@ class ClaheImage(BaseOperator):
         else:
             # Grayscale (H,W) or (H,W,1)
             gray = image[:, :, 0] if image.ndim == 3 else image
-            return clahe.apply(gray)
+            result = clahe.apply(gray)
+            if image.ndim == 3 and image.shape[2] == 1 and result.ndim == 2:
+                result = result[:, :, np.newaxis]
+            return result
