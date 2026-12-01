@@ -59,6 +59,21 @@ OPERATOR_OUTPUT_CHANNELS = {
     "segmentation_watershed": 3,
     "transformation_distance": 1,
 }
+# Operators that draw in color: a grayscale input comes out as BGR, other inputs keep their channel count.
+GRAY_TO_BGR_OPERATORS = {
+    "filtering_houghlines",
+    "filtering_houghcircles",
+    "filtering_lsd",
+    "filtering_contourdetection",
+    "drawingoperations_drawline",
+    "drawingoperations_drawarrowline",
+    "drawingoperations_drawcircle",
+    "drawingoperations_drawellipse",
+    "drawingoperations_drawrectangle",
+    "drawingoperations_drawtext",
+    "detection_smiledetection",
+    "augmentation_sepiafilter",
+}
 CONTROL_BRANCHES = {"macro_blend": ("left", "right"), "macro_if_else": ("then", "else")}
 
 
@@ -350,7 +365,7 @@ def _validate_graph(
                 next(reversed(result.values()), primary) if result else primary for result in branch_outputs
             ]
             outputs[node_id] = channel_values[0] if node_type == "macro_if_else" else max(channel_values)
-        elif node_type in ("filtering_houghlines", "filtering_houghcircles", "filtering_lsd"):
+        elif node_type in GRAY_TO_BGR_OPERATORS:
             outputs[node_id] = 3 if primary == 1 else primary
         else:
             if node_type in (
