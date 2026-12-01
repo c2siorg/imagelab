@@ -11,37 +11,16 @@ Validators:
   validate_positive_number          - used for positive numeric parameters
   validate_anchor_point             - used by BoxFilter, Erosion, Dilation (point_x, point_y)
   validate_output_depth             - used by BoxFilter (depth)
+
+validate_positive_kernel_dim and validate_anchor_point are shared with the
+blurring validators and re-exported from there.
 """
 
-
-def _require_int(value: object, name: str) -> None:
-    """Raise TypeError if value is not a plain int.
-
-    Python does not enforce type annotations at runtime, so float inputs like
-    3.0 or 2.5 would otherwise slip through the validation checks. This guard
-    must be called before any arithmetic validation.
-    """
-    if not isinstance(value, int):
-        raise TypeError(f"'{name}' must be an integer, got {type(value).__name__}: {value!r}")
-
-
-def validate_positive_kernel_dim(value: int, name: str) -> None:
-    """Raise ValueError if value is not a positive integer.
-
-    Used by BilateralFilter for filterSize and BoxFilter for width and height.
-    OpenCV requires a positive integer for these kernel dimensions.
-
-    Args:
-        value: The value to validate.
-        name: The parameter name (for error messages).
-
-    Raises:
-        TypeError: If value is not an int.
-        ValueError: If value is not positive (> 0).
-    """
-    _require_int(value, name)
-    if value <= 0:
-        raise ValueError(f"'{name}' must be a positive integer, got {value}. Use a value of 1 or greater.")
+from app.operators.blurring.validation import (  # noqa: F401  (re-exported)
+    _require_int,
+    validate_anchor_point,
+    validate_positive_kernel_dim,
+)
 
 
 def validate_positive_number(value: float, name: str) -> None:
@@ -61,24 +40,6 @@ def validate_positive_number(value: float, name: str) -> None:
         raise TypeError(f"'{name}' must be a number, got {type(value).__name__}: {value!r}")
     if value <= 0:
         raise ValueError(f"'{name}' must be a positive number, got {value}. Use a value greater than 0.")
-
-
-def validate_anchor_point(value: int, kernel_dim: int, name: str) -> None:
-    """Raise ValueError if value is not a valid anchor position for the kernel.
-
-    OpenCV requires the anchor to be -1 (kernel centre) or inside the kernel,
-    i.e. 0 <= value < kernel_dim. Otherwise cv2.boxFilter, cv2.erode and
-    cv2.dilate fail with a raw assertion error.
-
-    Used by BoxFilter, Erosion and Dilation for point_x and point_y.
-    """
-    _require_int(value, name)
-    if value == -1 or 0 <= value < kernel_dim:
-        return
-    raise ValueError(
-        f"'{name}' must be -1 (centre) or between 0 and {kernel_dim - 1} "
-        f"for a kernel size of {kernel_dim}, got {value}."
-    )
 
 
 def validate_output_depth(value: int, name: str) -> None:

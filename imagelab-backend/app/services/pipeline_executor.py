@@ -17,8 +17,9 @@ from app.models.pipeline import (
     StepResult,
     StepTiming,
 )
+from app.operators.arithmetic.add_weighted import ArithmeticAddWeighted
 from app.operators.registry import get_operator
-from app.utils.image import MAX_IMAGE_MEMORY_BYTES, decode_base64_image, encode_image_base64
+from app.utils.image import FORMAT_ALIASES, MAX_IMAGE_MEMORY_BYTES, decode_base64_image, encode_image_base64
 
 NOOP_TYPES = {"basic_readimage", "basic_writeimage", "border_for_all", "border_each_side"}
 THUMBNAIL_MAX_SIZE = 128
@@ -81,56 +82,18 @@ def _run_sub_pipeline(steps: list[PipelineStep | dict], current_image: np.ndarra
         else:
             continue
 
-        step_type = s.type
-        step_params = s.params
-        step_id = s.block_id
-
-        if step_type in NOOP_TYPES or not step_type:
+        if not s.type:
             continue
 
         try:
-            if step_type == "macro_blend":
-                img = _execute_macro_blend(s, img)
-            elif step_type == "macro_if_else":
-                img = _execute_macro_if_else(s, img)
-            else:
-                op_cls = get_operator(step_type)
-                if op_cls is None:
-                    raise ValueError(f"Unknown operator '{step_type}'")
-                op = op_cls(step_params)
-                img = op.compute(img)
-            check_memory_limit(img)
+            img = _execute_step(s, img)
         except ValueError as e:
             raise PipelineExecutionError(
-                step_id=step_id or step_type,
-                step_type=step_type,
+                step_id=s.block_id or s.type,
+                step_type=s.type,
                 user_friendly_message=str(e),
             ) from e
     return img
-
-
-def harmonize_image_channels(src: np.ndarray, target_channels: int) -> np.ndarray:
-    """Align image channels with target_channels (1, 3, or 4)."""
-    src_channels = 1 if src.ndim == 2 else src.shape[2]
-    if src_channels == target_channels:
-        return src
-
-    if src_channels == 1:
-        if target_channels == 3:
-            return cv2.cvtColor(src, cv2.COLOR_GRAY2BGR)
-        if target_channels == 4:
-            return cv2.cvtColor(src, cv2.COLOR_GRAY2BGRA)
-    elif src_channels == 3:
-        if target_channels == 1:
-            return cv2.cvtColor(src, cv2.COLOR_BGR2GRAY)
-        if target_channels == 4:
-            return cv2.cvtColor(src, cv2.COLOR_BGR2BGRA)
-    elif src_channels == 4:
-        if target_channels == 1:
-            return cv2.cvtColor(src, cv2.COLOR_BGRA2GRAY)
-        if target_channels == 3:
-            return cv2.cvtColor(src, cv2.COLOR_BGRA2BGR)
-    return src
 
 
 def _execute_macro_blend(step: PipelineStep, image: np.ndarray) -> np.ndarray:
@@ -140,36 +103,11 @@ def _execute_macro_blend(step: PipelineStep, image: np.ndarray) -> np.ndarray:
     if "op2_branch" in step.params:
         branches["right"] = step.params["op2_branch"]
 
-    params = dict(step.params)
-    alpha = float(params.get("alpha", 0.5))
-    beta = float(params.get("beta", 1.0 - alpha))
-    params["alpha"] = alpha
-    params["beta"] = beta
-
-    step_with_branches = step.model_copy(update={"branches": branches, "params": params})
-
-    img1 = _run_sub_pipeline(step_with_branches.branches.get("left", []), image)
-    img2 = _run_sub_pipeline(step_with_branches.branches.get("right", []), image)
-
-    if img2.shape[:2] != img1.shape[:2]:
-        img2 = cv2.resize(img2, (img1.shape[1], img1.shape[0]), interpolation=cv2.INTER_AREA)
-
-    ch1 = 1 if img1.ndim == 2 else img1.shape[2]
-    ch2 = 1 if img2.ndim == 2 else img2.shape[2]
-    if ch1 != ch2:
-        img2 = harmonize_image_channels(img2, ch1)
-
-    if img2.dtype != img1.dtype:
-        img2 = img2.astype(img1.dtype)
-    img1 = np.ascontiguousarray(img1)
-    img2 = np.ascontiguousarray(img2)
-
-    try:
-        return cv2.addWeighted(img1, alpha, img2, beta, 0.0)
-    except Exception as err:
-        raise ValueError(
-            "Failed to blend branch outputs: mismatched image dimensions, channels, or data types."
-        ) from err
+    alpha = float(step.params.get("alpha", 0.5))
+    beta = float(step.params.get("beta", 1.0 - alpha))
+    img1 = _run_sub_pipeline(branches.get("left", []), image)
+    img2 = _run_sub_pipeline(branches.get("right", []), image)
+    return ArithmeticAddWeighted({"alpha": alpha, "beta": beta, "image2": img2}).compute(img1)
 
 
 def _execute_macro_if_else(step: PipelineStep, image: np.ndarray) -> np.ndarray:
@@ -459,7 +397,7 @@ def inspect_step(execution_id: str, block_id: str):
 
 def encode_image_bytes(image: np.ndarray, fmt: str = "png") -> bytes:
     fmt = fmt.lower()
-    ext = "jpeg" if fmt == "jpg" else "tiff" if fmt == "tif" else fmt
+    ext = FORMAT_ALIASES.get(fmt, fmt)
     success, buf = cv2.imencode(f".{ext}", image)
     if not success:
         raise ValueError(f"Could not encode image as {ext}")

@@ -11,6 +11,7 @@ from sqlmodel import Session
 
 from app.models.graph import PipelineGraph
 from app.models.pipeline import PipelineStep
+from app.operators.registry import resolve_operator_name
 from app.services.graph_engine import _coerce_graph, compile_graph
 from app.services.python_exporter.templates import (
     OPERATOR_TEMPLATES,
@@ -43,21 +44,6 @@ OPERATOR_NAMES: dict[str, str] = {
     "imageconversions_colortobinary": "Color to Binary",
     "imageconversions_graytobinary": "Grayscale to Binary",
     "imageconversions_bitplaneslicing": "Bit-Plane Slicing",
-    "imageconvertions_grayimage": "Convert to Grayscale",
-    "imageconvertions_bgrtohsv": "Convert BGR to HSV",
-    "imageconvertions_hsvtobgr": "Convert HSV to BGR",
-    "imageconvertions_bgrtolab": "Convert BGR to Lab",
-    "imageconvertions_labtobgr": "Convert Lab to BGR",
-    "imageconvertions_bgrtoycrcb": "Convert BGR to YCrCb",
-    "imageconvertions_ycrcbtobgr": "Convert YCrCb to BGR",
-    "imageconvertions_invertimage": "Invert Image",
-    "imageconvertions_brightnessandcontrast": "Brightness and Contrast",
-    "imageconvertions_histogramequalization": "Histogram Equalization",
-    "imageconvertions_clahe": "CLAHE (Contrast Limited Adaptive Histogram Equalization)",
-    "imageconvertions_channelsplit": "Channel Split",
-    "imageconvertions_colormaps": "Apply Colormap",
-    "imageconvertions_colortobinary": "Color to Binary",
-    "imageconvertions_graytobinary": "Grayscale to Binary",
     "blurring_applyblur": "Averaging Blur",
     "blurring_applygaussianblur": "Gaussian Blur",
     "blurring_applymedianblur": "Median Blur",
@@ -193,7 +179,7 @@ def _emit_steps(
 
     for idx, raw_step in enumerate(steps, 1):
         step = _coerce_step(raw_step)
-        step_type = step.type
+        step_type = resolve_operator_name(step.type)
 
         if not step_type:
             continue

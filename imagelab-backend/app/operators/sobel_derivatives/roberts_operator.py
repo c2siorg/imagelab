@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
+from app.operators.sobel_derivatives.sobel_derivative import _to_grayscale
 
 _KERNEL_X = np.array([[1, 0], [0, -1]], dtype=np.float64)
 _KERNEL_X.flags.writeable = False
@@ -32,23 +33,7 @@ class RobertsOperator(BaseOperator):
         Raises:
             ValueError: If ``image.dtype`` is not ``np.uint8``.
         """
-        if image.dtype != np.uint8:
-            raise ValueError(f"RobertsOperator expects a uint8 image, got dtype={image.dtype}.")
-
-        if image.ndim == 2:
-            gray = image
-        elif image.ndim == 3:
-            channels = image.shape[2]
-            if channels == 3:
-                gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-            elif channels == 4:
-                gray = cv2.cvtColor(image, cv2.COLOR_BGRA2GRAY)
-            elif channels == 1:
-                gray = image[:, :, 0]
-            else:
-                raise ValueError(f"RobertsOperator expects 1, 3, or 4 channels, got shape={image.shape}.")
-        else:
-            raise ValueError(f"RobertsOperator expects a 2-D or 3-D array, got ndim={image.ndim}.")
+        gray = _to_grayscale(image, "RobertsOperator")
 
         grad_x = cv2.filter2D(gray, cv2.CV_64F, _KERNEL_X)
         grad_y = cv2.filter2D(gray, cv2.CV_64F, _KERNEL_Y)

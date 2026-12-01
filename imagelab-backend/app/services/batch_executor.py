@@ -22,6 +22,7 @@ from app.models.graph import PipelineGraph
 from app.models.pipeline import PipelineRequest, PipelineStep
 from app.services.graph_engine import compile_graph
 from app.services.pipeline_executor import check_memory_limit, execute_pipeline, execute_pipeline_array
+from app.utils.image import FORMAT_ALIASES
 
 logger = logging.getLogger(__name__)
 
@@ -335,10 +336,7 @@ async def process_single_image(job_id: str, filename: str, graph: PipelineGraph,
                 def save_output():
                     base_name, _ = os.path.splitext(filename)
                     out_ext = image_format.lower()
-                    if out_ext == "jpg":
-                        out_ext = "jpeg"
-                    elif out_ext == "tif":
-                        out_ext = "tiff"
+                    out_ext = FORMAT_ALIASES.get(out_ext, out_ext)
 
                     out_filename = f"{base_name}_processed.{out_ext}"
                     out_path = os.path.join(JOBS_DIR, job_id, "outputs", out_filename)

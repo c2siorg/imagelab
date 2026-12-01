@@ -142,9 +142,7 @@ def register(name: str):
     return decorator
 
 
-# ── Basic IO ──────────────────────────────────────────────────────────────────
 # ── Conversions ───────────────────────────────────────────────────────────────
-@register("imageconvertions_grayimage")
 @register("imageconversions_grayimage")
 def _grayimage(params: dict, var: str) -> tuple[list[str], bool]:
     code = [
@@ -156,7 +154,6 @@ def _grayimage(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
-@register("imageconvertions_bgrtohsv")
 @register("imageconversions_bgrtohsv")
 def _bgrtohsv(params: dict, var: str) -> tuple[list[str], bool]:
     # Mirrors BgrToHsv: gray input goes to BGR first, alpha is dropped for BGRA
@@ -170,7 +167,6 @@ def _bgrtohsv(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
-@register("imageconvertions_hsvtobgr")
 @register("imageconversions_hsvtobgr")
 def _hsvtobgr(params: dict, var: str) -> tuple[list[str], bool]:
     # Mirrors HsvToBgr: gray input is only up-converted to BGR, alpha is dropped for BGRA
@@ -185,7 +181,6 @@ def _hsvtobgr(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
-@register("imageconvertions_bgrtolab")
 @register("imageconversions_bgrtolab")
 def _bgrtolab(params: dict, var: str) -> tuple[list[str], bool]:
     # Mirrors BgrToLab: gray input goes to BGR first, alpha is dropped for BGRA
@@ -199,7 +194,6 @@ def _bgrtolab(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
-@register("imageconvertions_labtobgr")
 @register("imageconversions_labtobgr")
 def _labtobgr(params: dict, var: str) -> tuple[list[str], bool]:
     # Mirrors LabToBgr: gray input is only up-converted to BGR, alpha is dropped for BGRA
@@ -214,7 +208,6 @@ def _labtobgr(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
-@register("imageconvertions_bgrtoycrcb")
 @register("imageconversions_bgrtoycrcb")
 def _bgrtoycrcb(params: dict, var: str) -> tuple[list[str], bool]:
     # Mirrors BgrToYcrcb: gray input goes to BGR first, alpha is dropped for BGRA
@@ -228,7 +221,6 @@ def _bgrtoycrcb(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
-@register("imageconvertions_ycrcbtobgr")
 @register("imageconversions_ycrcbtobgr")
 def _ycrcbtobgr(params: dict, var: str) -> tuple[list[str], bool]:
     # Mirrors YcrcbToBgr: gray input is only up-converted to BGR, alpha is dropped for BGRA
@@ -243,7 +235,6 @@ def _ycrcbtobgr(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
-@register("imageconvertions_invertimage")
 @register("imageconversions_invertimage")
 def _invertimage(params: dict, var: str) -> tuple[list[str], bool]:
     # For BGRA the app preserves the alpha channel and inverts only BGR
@@ -256,7 +247,6 @@ def _invertimage(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
-@register("imageconvertions_brightnessandcontrast")
 @register("imageconversions_brightnessandcontrast")
 def _brightness_contrast(params: dict, var: str) -> tuple[list[str], bool]:
     # Same clamping and formula as the BrightnessAndContrast operator: contrast is applied
@@ -305,7 +295,6 @@ def _bit_plane_slicing(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
-@register("imageconvertions_histogramequalization")
 @register("imageconversions_histogramequalization")
 def _hist_eq(params: dict, var: str) -> tuple[list[str], bool]:
     # Mirrors HistogramEqualization: BGRA keeps alpha untouched
@@ -326,7 +315,6 @@ def _hist_eq(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
-@register("imageconvertions_clahe")
 @register("imageconversions_clahe")
 def _clahe(params: dict, var: str) -> tuple[list[str], bool]:
     # Same as the ClaheImage operator: colour images are equalized on the L channel of LAB
@@ -346,7 +334,6 @@ def _clahe(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
-@register("imageconvertions_channelsplit")
 @register("imageconversions_channelsplit")
 def _channel_split(params: dict, var: str) -> tuple[list[str], bool]:
     channel_str = str(params.get("channel", "RED")).upper()
@@ -358,7 +345,6 @@ def _channel_split(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
-@register("imageconvertions_colormaps")
 @register("imageconversions_colormaps")
 def _colormaps(params: dict, var: str) -> tuple[list[str], bool]:
     cm_name = str(params.get("type", "HOT")).upper()
@@ -376,7 +362,6 @@ def _colormaps(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
-@register("imageconvertions_graytobinary")
 @register("imageconversions_graytobinary")
 def _graytobinary(params: dict, var: str) -> tuple[list[str], bool]:
     threshold = safe_float(params.get("thresholdValue"), 127.0)
@@ -391,7 +376,6 @@ def _graytobinary(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
-@register("imageconvertions_colortobinary")
 @register("imageconversions_colortobinary")
 def _colortobinary(params: dict, var: str) -> tuple[list[str], bool]:
     threshold = safe_float(params.get("thresholdValue"), 0.0)

@@ -47,3 +47,27 @@ def check_output_memory(image: np.ndarray, width: int, height: int, max_bytes: i
         raise MemoryLimitExceededException(
             f"Image memory footprint ({nbytes} bytes) exceeds memory limit threshold of {max_bytes} bytes."
         )
+
+
+def harmonize_image_channels(src: np.ndarray, target_channels: int) -> np.ndarray:
+    """Align image channels with target_channels (1, 3, or 4)."""
+    src_channels = 1 if src.ndim == 2 else src.shape[2]
+    if src_channels == target_channels:
+        return src
+
+    if src_channels == 1:
+        if target_channels == 3:
+            return cv2.cvtColor(src, cv2.COLOR_GRAY2BGR)
+        if target_channels == 4:
+            return cv2.cvtColor(src, cv2.COLOR_GRAY2BGRA)
+    elif src_channels == 3:
+        if target_channels == 1:
+            return cv2.cvtColor(src, cv2.COLOR_BGR2GRAY)
+        if target_channels == 4:
+            return cv2.cvtColor(src, cv2.COLOR_BGR2BGRA)
+    elif src_channels == 4:
+        if target_channels == 1:
+            return cv2.cvtColor(src, cv2.COLOR_BGRA2GRAY)
+        if target_channels == 3:
+            return cv2.cvtColor(src, cv2.COLOR_BGRA2BGR)
+    return src

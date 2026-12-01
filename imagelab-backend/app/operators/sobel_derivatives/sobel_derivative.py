@@ -4,7 +4,7 @@ import numpy as np
 from app.operators.base import BaseOperator
 
 
-def _to_grayscale(image: np.ndarray) -> np.ndarray:
+def _to_grayscale(image: np.ndarray, name: str = "Sobel derivative operator") -> np.ndarray:
     """Convert image to grayscale, handling BGRA, BGR, and already-grayscale inputs.
 
     Supports:
@@ -14,10 +14,10 @@ def _to_grayscale(image: np.ndarray) -> np.ndarray:
         - 3-D BGRA arrays: (H, W, 4) -> converted via cv2.COLOR_BGRA2GRAY
     """
     if image is None or not isinstance(image, np.ndarray) or image.size == 0:
-        raise ValueError("Sobel derivative operator received an invalid or empty image.")
+        raise ValueError(f"{name} received an invalid or empty image.")
 
     if image.dtype != np.uint8:
-        raise ValueError(f"Sobel derivative operator expects a uint8 image, got dtype={image.dtype}.")
+        raise ValueError(f"{name} expects a uint8 image, got dtype={image.dtype}.")
 
     if image.ndim == 2:
         return image
@@ -30,9 +30,9 @@ def _to_grayscale(image: np.ndarray) -> np.ndarray:
             return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         if channels == 4:
             return cv2.cvtColor(image, cv2.COLOR_BGRA2GRAY)
-        raise ValueError(f"Sobel derivative operator expects 1, 3, or 4 channels, got shape={image.shape}.")
+        raise ValueError(f"{name} expects 1, 3, or 4 channels, got shape={image.shape}.")
 
-    raise ValueError(f"Sobel derivative operator expects a 2-D or 3-D array, got ndim={image.ndim}.")
+    raise ValueError(f"{name} expects a 2-D or 3-D array, got ndim={image.ndim}.")
 
 
 class SobelDerivative(BaseOperator):

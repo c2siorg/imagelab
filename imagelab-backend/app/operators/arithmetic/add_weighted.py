@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
+from app.utils.image import harmonize_image_channels
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +28,6 @@ class ArithmeticAddWeighted(BaseOperator):
             ch_img = 1 if image.ndim == 2 else image.shape[2]
             ch_src2 = 1 if src2.ndim == 2 else src2.shape[2]
             if ch_src2 != ch_img:
-                from app.services.pipeline_executor import harmonize_image_channels
-
                 src2 = harmonize_image_channels(src2, ch_img)
 
             # 3. Match Data Types & Ensure Memory Contiguity
