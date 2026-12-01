@@ -575,6 +575,25 @@ def test_unsupported_operator_emits_runtime_warning():
         assert os.path.exists(output_path)
 
 
+def test_api_hostile_payload_sanitization(client):
+    """Verify API endpoint cleanly handles hostile input names and docstrings."""
+    payload = {
+        "pipeline_name": 'Test\x00\r\n"""Injected"""\x1fPipeline',
+        "input_filename": "evil\r\ninput.png",
+        "output_filename": "evil\x00output.png",
+        "pipeline": [{"type": "blurring_applyblur", "params": {"widthSize": 3, "heightSize": 3}}],
+    }
+    res = client.post(EXPORT_ENDPOINT, json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["success"] is True
+    assert "\r" not in data["filename"]
+    assert "\n" not in data["filename"]
+    assert "\x00" not in data["filename"]
+    tree = ast.parse(data["code"])
+    assert isinstance(tree, ast.Module)
+
+
 def test_exported_gaussian_noise_matches_app():
     """Exported Gaussian noise must honor sigma and preserve alpha (#448)."""
     image_bgr = _bgra_image()[:, :, :3]
