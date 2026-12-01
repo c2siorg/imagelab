@@ -1129,3 +1129,15 @@ def test_exported_bit_plane_slicing_clamps_out_of_range_bit(bit, clamped):
     expected = OPERATOR_REGISTRY["imageconversions_bitplaneslicing"]({"bit": clamped}).compute(image.copy())
     code, _ = export_pipeline_to_python([PipelineStep(type="imageconversions_bitplaneslicing", params={"bit": bit})])
     np.testing.assert_array_equal(_run_exported_pipeline(code, image.copy()), expected)
+
+
+@pytest.mark.parametrize("step_type", ["filtering_erosion", "filtering_dilation"])
+def test_exported_erosion_and_dilation_preserve_single_channel_3d(step_type):
+    """Exported Erosion and Dilation preserve (H, W, 1) shape matching the operators."""
+    hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+    expected = OPERATOR_REGISTRY[step_type]({}).compute(hw1.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=step_type, params={})])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (12, 16, 1)
+    np.testing.assert_array_equal(result, expected)
