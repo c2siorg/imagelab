@@ -789,4 +789,38 @@ describe("validatePipelineGraph", () => {
       expect(warning).toBeDefined();
     });
   });
+
+  describe.each([
+    "filtering_contourdetection",
+    "drawingoperations_drawline",
+    "drawingoperations_drawarrowline",
+    "drawingoperations_drawcircle",
+    "drawingoperations_drawellipse",
+    "drawingoperations_drawrectangle",
+    "drawingoperations_drawtext",
+    "detection_smiledetection",
+    "augmentation_sepiafilter",
+  ])("%s on a grayscale image", (opType) => {
+    it("outputs BGR, so a color conversion after it is accepted", () => {
+      const graph: PipelineGraph = {
+        nodes: [
+          { id: "1", type: "basic_readimage", op: "basic_readimage", params: {} },
+          { id: "2", type: opType, op: opType, params: {} },
+          {
+            id: "3",
+            type: "imageconversions_bgrtohsv",
+            op: "imageconversions_bgrtohsv",
+            params: {},
+          },
+        ],
+        edges: [
+          { from: "1", to: "2" },
+          { from: "2", to: "3" },
+        ],
+      };
+      const result = validatePipelineGraph(graph, 1);
+      expect(result.valid).toBe(true);
+      expect(result.warnings).toHaveLength(0);
+    });
+  });
 });

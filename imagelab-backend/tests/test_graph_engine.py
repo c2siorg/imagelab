@@ -449,3 +449,34 @@ def test_colormap_grayscale_output_type_is_bgr_for_downstream_conversion():
         "imageconversions_colormaps",
         "imageconversions_bgrtohsv",
     ]
+
+
+@pytest.mark.parametrize(
+    "op_type",
+    [
+        "filtering_contourdetection",
+        "drawingoperations_drawline",
+        "drawingoperations_drawarrowline",
+        "drawingoperations_drawcircle",
+        "drawingoperations_drawellipse",
+        "drawingoperations_drawrectangle",
+        "drawingoperations_drawtext",
+        "detection_smiledetection",
+        "augmentation_sepiafilter",
+    ],
+)
+def test_color_drawing_operators_turn_grayscale_into_bgr(op_type):
+    graph = PipelineGraph.model_validate(
+        {
+            "nodes": [
+                {"id": "read", "type": "basic_readimage"},
+                {"id": "op", "type": op_type},
+                {"id": "hsv", "type": "imageconversions_bgrtohsv"},
+            ],
+            "edges": [{"from": "read", "to": "op"}, {"from": "op", "to": "hsv"}],
+        }
+    )
+
+    steps = compile_graph(graph, input_channels=1)
+
+    assert [step.type for step in steps] == ["basic_readimage", op_type, "imageconversions_bgrtohsv"]
