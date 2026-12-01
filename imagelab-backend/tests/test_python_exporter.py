@@ -420,6 +420,7 @@ def test_exported_operators_match_the_app():
         ("geometric_reflectimage", {"type": "X"}),
         ("geometric_reflectimage", {"type": "Y"}),
         ("geometric_reflectimage", {"type": "Both"}),
+        ("filtering_cannyedge", {"threshold1": 5000, "threshold2": 10000, "apertureSize": "7"}),
     ]
     bgr = np.random.default_rng(1).integers(0, 256, (40, 48, 3), dtype=np.uint8)
     cv2.circle(bgr, (24, 20), 10, (255, 255, 255), -1)

@@ -10,8 +10,10 @@ class CannyEdge(BaseOperator):
         threshold2 = float(self.params.get("threshold2", 200))
         aperture_size = int(self.params.get("apertureSize", 3))
 
-        threshold1 = max(0.0, min(255.0, threshold1))
-        threshold2 = max(0.0, min(255.0, threshold2))
+        # No upper limit: the gradient grows with apertureSize, so 5 and 7 need
+        # thresholds well above 255 to give clean edges.
+        threshold1 = max(0.0, threshold1)
+        threshold2 = max(0.0, threshold2)
 
         if aperture_size not in (3, 5, 7):
             aperture_size = 3
