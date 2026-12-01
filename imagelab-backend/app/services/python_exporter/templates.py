@@ -2587,7 +2587,7 @@ def _blobdetection(params: dict, var: str) -> tuple[list[str], bool]:
         "_p = cv2.SimpleBlobDetector_Params()",
         f"_p.minThreshold = {min_thresh}",
         f"_p.maxThreshold = {max_thresh}",
-        "_p.thresholdStep = 10.0",
+        f"_p.thresholdStep = {min(10.0, (max_thresh - min_thresh) / 2.0)}",
         "_p.filterByColor = False",
         f"_p.filterByArea = {filter_by_area}",
         f"_p.minArea = {min_area}",

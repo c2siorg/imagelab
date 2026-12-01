@@ -112,6 +112,15 @@ class TestBlobDetection:
         # Swapped area (10 to 5000) and swapped thresholds allow detecting the blob at (50, 50)
         assert not np.array_equal(res, img)
 
+    @pytest.mark.parametrize(("min_threshold", "max_threshold"), [(128, 128), (100, 101), (100, 109)])
+    def test_detects_blobs_with_a_narrow_threshold_range(self, min_threshold, max_threshold):
+        img = np.full((120, 160, 3), 220, dtype=np.uint8)
+        cv2.circle(img, (40, 60), 15, (40, 40, 40), -1)
+        cv2.circle(img, (110, 60), 20, (40, 40, 40), -1)
+        op = BlobDetection({"min_threshold": min_threshold, "max_threshold": max_threshold})
+        res = op.compute(img)
+        assert not np.array_equal(res, img)
+
 
 class TestBlobDetectionExporter:
     def test_generates_valid_compilable_and_executable_script(self):
@@ -183,3 +192,15 @@ class TestBlobDetectionExporter:
 
         expected = BlobDetection(pipeline[0]["params"]).compute(img.copy())
         np.testing.assert_array_equal(out, expected)
+
+    def test_exported_script_matches_app_with_a_narrow_threshold_range(self):
+        params = {"min_threshold": 128.0, "max_threshold": 128.0}
+        script, _ = export_pipeline_to_python([{"type": "detection_blobdetection", "params": params}])
+        scope = {}
+        exec(compile(script, "<test_blob_export_narrow>", "exec"), scope)
+
+        img = np.full((100, 100, 3), 220, dtype=np.uint8)
+        cv2.circle(img, (50, 50), 15, (40, 40, 40), -1)
+        out = scope["run_pipeline"](img.copy())
+        assert not np.array_equal(out, img)
+        np.testing.assert_array_equal(out, BlobDetection(params).compute(img.copy()))
