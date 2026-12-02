@@ -35,7 +35,7 @@ function ZoomControls({
       <button
         onClick={onZoomIn}
         disabled={disabled}
-        className="flex items-center justify-center p-1.5 border border-gray-300 dark:border-gray-600 rounded-md cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="flex items-center justify-center p-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-gray-600 dark:text-gray-300 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         title="Zoom In"
       >
         <ZoomIn size={14} />
@@ -43,7 +43,7 @@ function ZoomControls({
       <button
         onClick={onZoomOut}
         disabled={disabled}
-        className="flex items-center justify-center p-1.5 border border-gray-300 dark:border-gray-600 rounded-md cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        className="flex items-center justify-center p-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-gray-600 dark:text-gray-300 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         title="Zoom Out"
       >
         <ZoomOut size={14} />
