@@ -16,6 +16,7 @@ import EmptyWorkspaceHint from "./EmptyWorkspaceHint";
 import { ErrorBoundary } from "./ErrorBoundary";
 import CameraCaptureModal from "./CameraCaptureModal";
 import CloneSharedPipelineModal from "./CloneSharedPipelineModal";
+import QuickBlockSearchModal from "./QuickBlockSearchModal";
 import { Loader2 } from "lucide-react";
 
 interface LayoutProps {
@@ -26,6 +27,7 @@ export default function Layout({ shareToken = null }: LayoutProps) {
   const [isDark, toggleDark] = useDarkMode();
   const { reset, isReadOnly, sharedPipelineName, sharedVersionNumber } = usePipelineStore();
   const { containerRef, workspace } = useBlocklyWorkspace({ isDark, readOnly: isReadOnly });
+  const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
   const { setWorkspace } = useMacroStore();
   const [resetKey, setResetKey] = useState(0);
   const dropZoneRef = useRef<HTMLDivElement>(null);
@@ -47,6 +49,20 @@ export default function Layout({ shareToken = null }: LayoutProps) {
     handleCloneComplete,
     dismissClonePrompt,
   } = useShareFromUrl({ workspace, shareToken });
+
+  useEffect(() => {
+    if (isReadOnly) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || showClonePrompt) return;
+      if (!isQuickSearchOpen && document.querySelector('[role="dialog"]')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsQuickSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isReadOnly, showClonePrompt, isQuickSearchOpen]);
 
   const handleEditorReset = () => {
     setResetKey((prev) => prev + 1);
@@ -103,6 +119,13 @@ export default function Layout({ shareToken = null }: LayoutProps) {
         </ErrorBoundary>
       </div>
       <CameraCaptureModal />
+      {isQuickSearchOpen && (
+        <QuickBlockSearchModal
+          isOpen={isQuickSearchOpen}
+          onClose={() => setIsQuickSearchOpen(false)}
+          workspace={workspace}
+        />
+      )}
       {showClonePrompt && sharedPipeline && workspace && shareToken && (
         <CloneSharedPipelineModal
           workspace={workspace}
