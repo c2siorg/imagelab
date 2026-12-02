@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import type * as Blockly from "blockly";
 import {
   Camera,
+  Check,
+  Copy,
   Crop,
   Crosshair,
   Image,
@@ -84,6 +86,7 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
   const [isCompareActive, setIsCompareActive] = useState<boolean>(false);
   const [isComparisonModalOpen, setIsComparisonModalOpen] = useState<boolean>(false);
   const [isInspectorActive, setIsInspectorActive] = useState<boolean>(false);
+  const [isCopied, setIsCopied] = useState<boolean>(false);
 
   const [originalZoom, setOriginalZoom] = useState<number | null>(null);
   const [processedZoom, setProcessedZoom] = useState<number | null>(null);
@@ -97,6 +100,32 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
     setter((prev) => Math.min((prev ?? 300) + 100, 2500));
   const zoomOut = (setter: React.Dispatch<React.SetStateAction<number | null>>) => () =>
     setter((prev) => Math.max((prev ?? 300) - 100, 100));
+
+  const handleCopyProcessed = async () => {
+    if (!targetImage || !navigator.clipboard?.write || typeof ClipboardItem === "undefined") return;
+    try {
+      const response = await fetch(processedSrc);
+      let blob = await response.blob();
+      if (blob.type !== "image/png") {
+        const bitmap = await createImageBitmap(blob);
+        const canvas = document.createElement("canvas");
+        canvas.width = bitmap.width;
+        canvas.height = bitmap.height;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(bitmap, 0, 0);
+          const pngBlob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+          if (pngBlob) blob = pngBlob;
+        }
+        bitmap.close();
+      }
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2000);
+    } catch {
+      console.error("Failed to copy processed image to clipboard");
+    }
+  };
 
   const handleFileUpload: React.ChangeEventHandler<HTMLInputElement> = (event) => {
     const file = event.target.files?.[0];
@@ -270,6 +299,20 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
               aria-label="Inline Before/After Split Comparison & Difference Heatmap"
             >
               <SplitSquareHorizontal size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyProcessed}
+              disabled={!targetImage}
+              className={`p-1 rounded cursor-pointer transition-colors ${
+                isCopied
+                  ? "bg-green-50 dark:bg-green-900/40 text-green-600 dark:text-green-400"
+                  : "hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              } disabled:opacity-40 disabled:cursor-not-allowed`}
+              title={isCopied ? "Copied!" : "Copy Processed Image to Clipboard"}
+              aria-label={isCopied ? "Copied!" : "Copy Processed Image to Clipboard"}
+            >
+              {isCopied ? <Check size={14} /> : <Copy size={14} />}
             </button>
             <button
               type="button"
