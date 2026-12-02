@@ -1,0 +1,162 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import type * as Blockly from "blockly";
+import { Search, X } from "lucide-react";
+import { operatorDocs } from "../data/operatorDocs";
+
+interface QuickBlockSearchModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  workspace: Blockly.WorkspaceSvg | null;
+}
+
+interface SearchEntry {
+  type: string;
+  name: string;
+  description: string;
+}
+
+const ALL_ENTRIES: SearchEntry[] = Object.entries(operatorDocs).map(([type, doc]) => ({
+  type,
+  name: doc.name,
+  description: doc.description,
+}));
+
+export default function QuickBlockSearchModal({
+  isOpen,
+  onClose,
+  workspace,
+}: QuickBlockSearchModalProps) {
+  const [query, setQuery] = useState("");
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return ALL_ENTRIES.slice(0, 12);
+    return ALL_ENTRIES.filter(
+      (entry) =>
+        entry.name.toLowerCase().includes(q) ||
+        entry.type.toLowerCase().includes(q) ||
+        entry.description.toLowerCase().includes(q),
+    ).slice(0, 12);
+  }, [query]);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTimeout(() => inputRef.current?.focus(), 0);
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleClose = () => {
+    setQuery("");
+    setSelectedIndex(0);
+    onClose();
+  };
+
+  const insertBlock = (blockType: string) => {
+    if (workspace) {
+      const block = workspace.newBlock(blockType);
+      block.initSvg();
+      block.render();
+      const metrics = workspace.getMetrics();
+      const x = (metrics?.viewLeft ?? 0) + 60;
+      const y = (metrics?.viewTop ?? 0) + 60;
+      block.moveBy(x, y);
+      workspace.centerOnBlock(block.id);
+    }
+    handleClose();
+  };
+
+  const handleKeyDown: React.KeyboardEventHandler<HTMLInputElement> = (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      handleClose();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSelectedIndex((prev) => (results.length ? (prev + 1) % results.length : 0));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSelectedIndex((prev) => (results.length ? (prev - 1 + results.length) % results.length : 0));
+    } else if (e.key === "Enter" && results[selectedIndex]) {
+      e.preventDefault();
+      insertBlock(results[selectedIndex].type);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-black/40 backdrop-blur-xs"
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Quick Block Search"
+    >
+      <div
+        className="w-full max-w-lg mx-4 bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2 px-3 py-2.5 border-b border-gray-200 dark:border-gray-700">
+          <Search size={16} className="text-gray-400 shrink-0" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelectedIndex(0);
+            }}
+            onKeyDown={handleKeyDown}
+            placeholder="Search blocks (e.g. Canny, Blur, K-Means)..."
+            className="w-full bg-transparent text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 focus:outline-none"
+            aria-label="Search blocks"
+          />
+          <button
+            type="button"
+            onClick={handleClose}
+            className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            aria-label="Close quick block search"
+          >
+            <X size={14} />
+          </button>
+        </div>
+
+        <ul className="max-h-72 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700/60">
+          {results.length === 0 ? (
+            <li className="px-4 py-6 text-center text-xs text-gray-400">
+              No matching blocks found.
+            </li>
+          ) : (
+            results.map((entry, idx) => (
+              <li key={entry.type}>
+                <button
+                  type="button"
+                  onClick={() => insertBlock(entry.type)}
+                  onMouseEnter={() => setSelectedIndex(idx)}
+                  className={`w-full text-left px-4 py-2.5 flex flex-col gap-0.5 transition-colors cursor-pointer ${
+                    idx === selectedIndex
+                      ? "bg-indigo-50 dark:bg-indigo-900/40"
+                      : "hover:bg-gray-50 dark:hover:bg-gray-700/50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-gray-800 dark:text-gray-100">
+                      {entry.name}
+                    </span>
+                    <span className="text-[10px] font-mono text-gray-400 dark:text-gray-500">
+                      {entry.type}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-1">
+                    {entry.description}
+                  </p>
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+      </div>
+    </div>
+  );
+}
