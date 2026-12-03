@@ -817,6 +817,69 @@ def _houghcircles(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("filtering_emboss")
+def _emboss(params: dict, var: str) -> tuple[list[str], bool]:
+    direction_kernels = {
+        "NW": [[-2, -1, 0], [-1, 1, 1], [0, 1, 2]],
+        "N": [[-1, -2, -1], [0, 1, 0], [1, 2, 1]],
+        "NE": [[0, -1, -2], [1, 1, -1], [2, 1, 0]],
+        "E": [[1, 0, -1], [2, 1, -2], [1, 0, -1]],
+        "SE": [[2, 1, 0], [1, 1, -1], [0, -1, -2]],
+        "S": [[1, 2, 1], [0, 1, 0], [-1, -2, -1]],
+        "SW": [[0, 1, 2], [-1, 1, 1], [-2, -1, 0]],
+        "W": [[-1, 0, 1], [-2, 1, 2], [-1, 0, 1]],
+    }
+    direction = str(params.get("direction", "SE")).upper()
+    base = direction_kernels.get(direction, direction_kernels["SE"])
+    strength = max(0.1, min(5.0, safe_float(params.get("strength", 1.0), 1.0)))
+    bias = max(0, min(255, safe_int(params.get("bias", 128), 128)))
+    grayscale = safe_bool(params.get("grayscale", False), False)
+
+    scaled = [
+        [
+            round(
+                (1.0 if (r == 1 and c == 1) else 0.0) + strength * (base[r][c] - (1.0 if (r == 1 and c == 1) else 0.0)),
+                6,
+            )
+            for c in range(3)
+        ]
+        for r in range(3)
+    ]
+
+    code = [f"_emb_k = np.array({scaled!r}, dtype=np.float32)", f"_emb_b = {float(bias)}"]
+    if grayscale:
+        code.extend(
+            [
+                f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+                f"    _emb_g = cv2.cvtColor({var}, cv2.COLOR_BGRA2GRAY)",
+                "    _emb_res = np.clip(cv2.filter2D(_emb_g, cv2.CV_32F, _emb_k) + _emb_b, 0, 255).astype(np.uint8)",
+                f"    {var} = np.dstack((cv2.cvtColor(_emb_res, cv2.COLOR_GRAY2BGR), {var}[:, :, 3]))",
+                f"elif {var}.ndim == 3 and {var}.shape[2] == 3:",
+                f"    _emb_g = cv2.cvtColor({var}, cv2.COLOR_BGR2GRAY)",
+                f"    {var} = np.clip(cv2.filter2D(_emb_g, cv2.CV_32F, _emb_k) + _emb_b, 0, 255).astype(np.uint8)",
+                f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+                f"    _emb_f = cv2.filter2D({var}[:, :, 0], cv2.CV_32F, _emb_k) + _emb_b",
+                f"    {var} = np.clip(_emb_f, 0, 255).astype(np.uint8)[:, :, np.newaxis]",
+                "else:",
+                f"    {var} = np.clip(cv2.filter2D({var}, cv2.CV_32F, _emb_k) + _emb_b, 0, 255).astype(np.uint8)",
+            ]
+        )
+    else:
+        code.extend(
+            [
+                f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+                f"    _emb_f = cv2.filter2D({var}[:, :, :3], cv2.CV_32F, _emb_k) + _emb_b",
+                f"    {var} = np.dstack((np.clip(_emb_f, 0, 255).astype(np.uint8), {var}[:, :, 3]))",
+                f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+                f"    _emb_f = cv2.filter2D({var}[:, :, 0], cv2.CV_32F, _emb_k) + _emb_b",
+                f"    {var} = np.clip(_emb_f, 0, 255).astype(np.uint8)[:, :, np.newaxis]",
+                "else:",
+                f"    {var} = np.clip(cv2.filter2D({var}, cv2.CV_32F, _emb_k) + _emb_b, 0, 255).astype(np.uint8)",
+            ]
+        )
+    return code, True
+
+
 @register("filtering_lsd")
 def _lsd(params: dict, var: str) -> tuple[list[str], bool]:
     refine_str = str(params.get("refine", "STD")).upper()
