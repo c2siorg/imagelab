@@ -1918,6 +1918,27 @@ def _lensdistortion(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("augmentation_posterize")
+def _posterize(params: dict, var: str) -> tuple[list[str], bool]:
+    mode = str(params.get("mode", "POSTERIZE")).upper()
+    if mode not in ("POSTERIZE", "SOLARIZE", "BOTH"):
+        mode = "POSTERIZE"
+    bits = max(1, min(7, safe_int(params.get("bits", 4), 4)))
+    threshold = max(0, min(255, safe_int(params.get("threshold", 128), 128)))
+    mask = (0xFF << (8 - bits)) & 0xFF
+
+    code = [
+        f"_ps_has_alpha = {var}.ndim == 3 and {var}.shape[2] == 4",
+        f"_ps_work = {var}[:, :, :3].copy() if _ps_has_alpha else {var}.copy()",
+    ]
+    if mode in ("POSTERIZE", "BOTH"):
+        code.append(f"_ps_work = (_ps_work & np.uint8({mask})).astype(np.uint8)")
+    if mode in ("SOLARIZE", "BOTH"):
+        code.append(f"_ps_work = np.where(_ps_work >= {threshold}, 255 - _ps_work, _ps_work).astype(np.uint8)")
+    code.append(f"{var} = np.dstack((_ps_work, {var}[:, :, 3])) if _ps_has_alpha else _ps_work")
+    return code, True
+
+
 @register("augmentation_cutout")
 def _cutout(params: dict, var: str) -> tuple[list[str], bool]:
     num_holes = max(1, min(20, safe_int(params.get("num_holes", 1), 1)))
