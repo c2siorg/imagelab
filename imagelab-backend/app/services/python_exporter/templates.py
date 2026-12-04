@@ -1849,6 +1849,33 @@ def _distance_transform(params: dict, var: str) -> tuple[list[str], bool]:
 # ── Augmentation ──────────────────────────────────────────────────────────────
 
 
+@register("augmentation_lensdistortion")
+def _lensdistortion(params: dict, var: str) -> tuple[list[str], bool]:
+    k1 = max(-1.0, min(1.0, safe_float(params.get("k1", 0.3), 0.3)))
+    k2 = max(-1.0, min(1.0, safe_float(params.get("k2", 0.0), 0.0)))
+    zoom = max(0.5, min(2.0, safe_float(params.get("zoom", 1.0), 1.0)))
+    border_key = str(params.get("border_mode", "CONSTANT")).upper()
+    border_const = BORDER_TYPE_MAP.get(border_key, "cv2.BORDER_CONSTANT")
+
+    code = [
+        f"_ld_h, _ld_w = {var}.shape[:2]",
+        "_ld_cx, _ld_cy = (_ld_w - 1) / 2.0, (_ld_h - 1) / 2.0",
+        "_ld_nx, _ld_ny = max(_ld_cx, 1.0), max(_ld_cy, 1.0)",
+        "_ld_xs = (np.arange(_ld_w, dtype=np.float32) - _ld_cx) / _ld_nx",
+        "_ld_ys = (np.arange(_ld_h, dtype=np.float32) - _ld_cy) / _ld_ny",
+        "_ld_gx, _ld_gy = np.meshgrid(_ld_xs, _ld_ys)",
+        "_ld_r2 = _ld_gx * _ld_gx + _ld_gy * _ld_gy",
+        f"_ld_fac = (1.0 + {k1} * _ld_r2 + {k2} * _ld_r2 * _ld_r2) / {zoom}",
+        "_ld_mx = (_ld_gx * _ld_fac) * _ld_nx + _ld_cx",
+        "_ld_my = (_ld_gy * _ld_fac) * _ld_ny + _ld_cy",
+        f"_ld_ch1 = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.remap({var}, _ld_mx, _ld_my, interpolation=cv2.INTER_LINEAR, borderMode={border_const})",
+        f"if _ld_ch1 and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
+
+
 @register("augmentation_cutout")
 def _cutout(params: dict, var: str) -> tuple[list[str], bool]:
     num_holes = max(1, min(20, safe_int(params.get("num_holes", 1), 1)))
