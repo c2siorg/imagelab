@@ -207,6 +207,31 @@ export const conversionsBlocks = [
     tooltip:
       "Shows one bit plane of the image - The image is converted to grayscale, and each pixel becomes white if the selected bit of its value is 1 and black if it is 0. Bit 7 (worth 128) holds most of the visible picture, while bit 0 (worth 1) looks like noise. The output is a single-channel black and white image.",
   },
+  {
+    type: "imageconversions_whitebalance",
+    message0: "White Balance %1 Mode %2 %3 Temperature %4 %5 Tint %6",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "mode",
+        options: [
+          ["Gray World (Auto)", "GRAY_WORLD"],
+          ["White Patch (Auto)", "WHITE_PATCH"],
+          ["Manual (Temp / Tint)", "MANUAL"],
+        ],
+      },
+      { type: "input_dummy" },
+      { type: "field_number", name: "temperature", value: 0, min: -100, max: 100, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "tint", value: 0, min: -100, max: 100, precision: 1 },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "conversions_style",
+    tooltip:
+      "Corrects color casts using Gray World (auto), White Patch (auto), or Manual Temperature (cool/warm, -100 to 100) and Tint (magenta/green, -100 to 100) adjustments.",
+  },
 ];
 
 /**
