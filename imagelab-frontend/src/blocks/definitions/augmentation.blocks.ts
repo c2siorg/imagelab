@@ -176,4 +176,29 @@ export const augmentationBlocks = [
     tooltip:
       "Applies radial barrel (k1 > 0) or pincushion (k1 < 0) lens distortion using Brown-Conrady coordinate remapping. Use Zoom to crop or expand the field of view and Border Mode to control out-of-frame pixels.",
   },
+  {
+    type: "augmentation_posterize",
+    message0: "Posterize & Solarize %1 Mode %2 %3 Bits %4 %5 Solarize threshold %6",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "mode",
+        options: [
+          ["Posterize", "POSTERIZE"],
+          ["Solarize", "SOLARIZE"],
+          ["Both (Posterize + Solarize)", "BOTH"],
+        ],
+      },
+      { type: "input_dummy" },
+      { type: "field_number", name: "bits", value: 4, min: 1, max: 7, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "threshold", value: 128, min: 0, max: 255, precision: 1 },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "augmentation_style",
+    tooltip:
+      "Applies bit-depth posterization (1 to 7 bits) and/or thresholded solarization (inverting intensities >= threshold, 0 to 255). Useful for RandAugment/AutoAugment pipelines and stylized quantization.",
+  },
 ];

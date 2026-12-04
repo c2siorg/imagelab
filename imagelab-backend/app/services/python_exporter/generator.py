@@ -96,6 +96,7 @@ OPERATOR_NAMES: dict[str, str] = {
     "segmentation_grabcut": "GrabCut Foreground Extraction",
     "augmentation_cutout": "Cutout Augmentation",
     "augmentation_lensdistortion": "Lens Distortion",
+    "augmentation_posterize": "Posterize & Solarize",
     "augmentation_gaussiannoise": "Gaussian Noise",
     "augmentation_motionblur": "Motion Blur",
     "augmentation_saltpeppernoise": "Salt & Pepper Noise",
