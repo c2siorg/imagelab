@@ -969,6 +969,39 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Validating model robustness to partial visual obstruction and feature occlusions.",
     ],
   },
+  augmentation_lensdistortion: {
+    name: "Lens Distortion",
+    description:
+      "Simulates radial optical lens distortion (barrel distortion for positive k1, pincushion distortion for negative k1) via Brown-Conrady coordinate remapping.",
+    parameters: [
+      {
+        name: "Radial k1",
+        description:
+          "Primary radial distortion coefficient (-1.0 to 1.0). Positive values create barrel/fisheye distortion; negative values create pincushion distortion.",
+      },
+      {
+        name: "Radial k2",
+        description:
+          "Secondary higher-order radial distortion coefficient (-1.0 to 1.0) controlling curvature near image corners.",
+      },
+      {
+        name: "Zoom",
+        description:
+          "Optical zoom compensation factor (0.5 to 2.0; values > 1.0 crop inward to hide border artifacts).",
+      },
+      {
+        name: "Border Mode",
+        description:
+          "Pixel extrapolation strategy for coordinates mapped outside the source frame (Constant, Replicate, or Reflect 101).",
+      },
+    ],
+    formula: "r_{src} = r_{dst}\\,\\frac{1 + k_1 r_{dst}^2 + k_2 r_{dst}^4}{\\text{zoom}}",
+    useCases: [
+      "Training vision models to generalize across wide-angle, action-camera, and fisheye lenses.",
+      "Synthesizing realistic optical aberration data augmentation for autonomous driving and robotics.",
+      "Simulating pincushion or barrel warping in synthetic benchmark datasets.",
+    ],
+  },
 
   // --- Detection ---
   detection_facedetection: {
