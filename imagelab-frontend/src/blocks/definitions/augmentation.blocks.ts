@@ -149,4 +149,29 @@ export const augmentationBlocks = [
     tooltip:
       "Applies Cutout (Random Erasing) data augmentation - Randomly masks out rectangular patches of the image using a constant color, random noise, or channel mean. Prevents convolutional neural networks from overfitting to specific localized visual cues and forces models to consider broader context. The seed parameter enables deterministic reproducible masking.",
   },
+  {
+    type: "augmentation_posterize",
+    message0: "Posterize & Solarize %1 Mode %2 %3 Bits %4 %5 Solarize threshold %6",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "mode",
+        options: [
+          ["Posterize", "POSTERIZE"],
+          ["Solarize", "SOLARIZE"],
+          ["Both (Posterize + Solarize)", "BOTH"],
+        ],
+      },
+      { type: "input_dummy" },
+      { type: "field_number", name: "bits", value: 4, min: 1, max: 7, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "threshold", value: 128, min: 0, max: 255, precision: 1 },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "augmentation_style",
+    tooltip:
+      "Applies bit-depth posterization (1 to 7 bits) and/or thresholded solarization (inverting intensities >= threshold, 0 to 255). Useful for RandAugment/AutoAugment pipelines and stylized quantization.",
+  },
 ];
