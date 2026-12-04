@@ -281,6 +281,48 @@ def _gamma_correction(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("imageconversions_whitebalance")
+def _whitebalance(params: dict, var: str) -> tuple[list[str], bool]:
+    mode = str(params.get("mode", "GRAY_WORLD")).upper()
+    if mode not in ("GRAY_WORLD", "WHITE_PATCH", "MANUAL"):
+        mode = "GRAY_WORLD"
+    temperature = max(-100.0, min(100.0, safe_float(params.get("temperature", 0.0), 0.0)))
+    tint = max(-100.0, min(100.0, safe_float(params.get("tint", 0.0), 0.0)))
+
+    code = [
+        f"if {var}.ndim == 3 and {var}.shape[2] in (3, 4):",
+        f"    _wb_has_alpha = {var}.shape[2] == 4",
+        f"    _wb_bgr = {var}[:, :, :3].astype(np.float32)",
+    ]
+    if mode == "GRAY_WORLD":
+        code.extend(
+            [
+                "    _wb_means = _wb_bgr.mean(axis=(0, 1))",
+                "    _wb_avg = float(_wb_means.mean())",
+                "    _wb_scales = np.where(_wb_means > 1e-5, _wb_avg / np.maximum(_wb_means, 1e-5), 1.0)",
+            ]
+        )
+    elif mode == "WHITE_PATCH":
+        code.extend(
+            [
+                "    _wb_peaks = np.percentile(_wb_bgr, 99.0, axis=(0, 1))",
+                "    _wb_scales = np.where(_wb_peaks > 1e-5, 255.0 / np.maximum(_wb_peaks, 1e-5), 1.0)",
+            ]
+        )
+    else:
+        temp_scale = temperature / 100.0 * 0.5
+        tint_scale = tint / 100.0 * 0.5
+        wb_arr = [1.0 - temp_scale, 1.0 + tint_scale, 1.0 + temp_scale]
+        code.append(f"    _wb_scales = np.clip(np.array({wb_arr!r}, dtype=np.float32), 0.2, 2.0)")
+    code.extend(
+        [
+            "    _wb_out = np.clip(_wb_bgr * _wb_scales, 0, 255).astype(np.uint8)",
+            f"    {var} = np.dstack((_wb_out, {var}[:, :, 3])) if _wb_has_alpha else _wb_out",
+        ]
+    )
+    return code, True
+
+
 @register("imageconversions_bitplaneslicing")
 def _bit_plane_slicing(params: dict, var: str) -> tuple[list[str], bool]:
     bit = max(0, min(7, safe_int(params.get("bit", 7), 7)))

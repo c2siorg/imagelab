@@ -28,6 +28,7 @@ from app.operators.conversions.histogram_equalization import HistogramEqualizati
 from app.operators.conversions.hsv_to_bgr import HsvToBgr
 from app.operators.conversions.invert_image import InvertImage
 from app.operators.conversions.lab_to_bgr import LabToBgr
+from app.operators.conversions.white_balance import WhiteBalance
 from app.operators.conversions.ycrcb_to_bgr import YcrcbToBgr
 from app.operators.detection.blob_detection import BlobDetection
 from app.operators.detection.corner_detection import CornerDetection
@@ -118,6 +119,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "imageconversions_brightnessandcontrast": BrightnessAndContrast,
     "imageconversions_gammacorrection": GammaCorrection,
     "imageconversions_bitplaneslicing": BitPlaneSlicing,
+    "imageconversions_whitebalance": WhiteBalance,
     # Drawing
     "drawingoperations_drawline": DrawLine,
     "drawingoperations_drawcircle": DrawCircle,
