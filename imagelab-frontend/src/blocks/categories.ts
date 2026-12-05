@@ -145,6 +145,7 @@ export const categories: CategoryInfo[] = [
       { type: "segmentation_kmeans", label: "K-Means" },
       { type: "segmentation_meanshift", label: "Mean Shift" },
       { type: "segmentation_connectedcomponents", label: "Connected Components" },
+      { type: "segmentation_grabcut", label: "GrabCut Foreground" },
     ],
   },
   {

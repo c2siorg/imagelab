@@ -1402,6 +1402,38 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Teaching connected component labeling and morphological region analysis in computer vision courses.",
     ],
   },
+  segmentation_grabcut: {
+    name: "GrabCut Foreground Extraction",
+    description:
+      "Separates a centered foreground object from its surrounding background using iterative Gaussian Mixture Model (GMM) graph-cut optimization (cv2.grabCut).",
+    parameters: [
+      {
+        name: "Margin %",
+        description:
+          "Percentage of image width and height treated as guaranteed outer background around the initial bounding rectangle (5 to 45). Default: 10.",
+      },
+      {
+        name: "Iterations",
+        description: "Number of iterative GMM + min-cut refinement passes (1 to 10). Default: 3.",
+      },
+      {
+        name: "Output Mode",
+        description:
+          "Output format: Extracted Foreground (background zeroed out), Binary Mask (white foreground / black background), or Tinted Overlay (highlights foreground on source).",
+      },
+      {
+        name: "Overlay Color",
+        description:
+          "Highlight tint color used when Output Mode is set to Tinted Overlay. Default: #00ff00.",
+      },
+    ],
+    formula: "E(\\alpha, k, \\theta, z) = U(\\alpha, k, \\theta, z) + V(\\alpha, z)",
+    useCases: [
+      "Automated background removal for product photography and portraits.",
+      "Isolating centered foreground subjects prior to contour or shape analysis.",
+      "Generating foreground segmentation masks for downstream compositing.",
+    ],
+  },
   transformation_convexhull: {
     name: "Convex Hull & Defect Analysis",
     description:

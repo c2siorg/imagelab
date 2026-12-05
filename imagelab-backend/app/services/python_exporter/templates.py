@@ -2287,6 +2287,88 @@ def _watershed(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("segmentation_grabcut")
+def _grabcut(params: dict, var: str) -> tuple[list[str], bool]:
+    margin_pct = max(5, min(45, safe_int(params.get("margin_percent", 10), 10)))
+    iterations = max(1, min(10, safe_int(params.get("iterations", 3), 3)))
+    output_mode = str(params.get("output_mode", "FOREGROUND")).upper()
+    if output_mode not in ("FOREGROUND", "MASK", "OVERLAY"):
+        output_mode = "FOREGROUND"
+    color_bgr = _get_bgr_color(params, key="overlay_color", default="#00ff00")
+
+    code = [
+        f"_gc_h, _gc_w = {var}.shape[:2]",
+        f"if {var}.ndim == 2:",
+        f"    _gc_bgr = cv2.cvtColor({var}, cv2.COLOR_GRAY2BGR)",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _gc_bgr = cv2.cvtColor({var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _gc_bgr = {var}[:, :, :3].copy()",
+        "else:",
+        f"    _gc_bgr = {var}",
+        f"_gc_mx = max(1, int(round(_gc_w * {margin_pct} / 100.0)))",
+        f"_gc_my = max(1, int(round(_gc_h * {margin_pct} / 100.0)))",
+        "_gc_rw = min(max(2, _gc_w - 2 * _gc_mx), _gc_w - _gc_mx - 1)",
+        "_gc_rh = min(max(2, _gc_h - 2 * _gc_my), _gc_h - _gc_my - 1)",
+        "_gc_rect = (_gc_mx, _gc_my, max(1, _gc_rw), max(1, _gc_rh))",
+        "_gc_mask = np.zeros((_gc_h, _gc_w), np.uint8)",
+        "_gc_bgd = np.zeros((1, 65), np.float64)",
+        "_gc_fgd = np.zeros((1, 65), np.float64)",
+        f"cv2.grabCut(_gc_bgr, _gc_mask, _gc_rect, _gc_bgd, _gc_fgd, {iterations}, cv2.GC_INIT_WITH_RECT)",
+        "_gc_fg = np.where((_gc_mask == cv2.GC_FGD) | (_gc_mask == cv2.GC_PR_FGD), np.uint8(255), np.uint8(0))",
+    ]
+    if output_mode == "MASK":
+        code.extend(
+            [
+                f"if {var}.ndim == 2:",
+                f"    {var} = _gc_fg",
+                f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+                f"    {var} = _gc_fg[:, :, np.newaxis]",
+                f"elif {var}.ndim == 3 and {var}.shape[2] == 4:",
+                f"    {var} = np.dstack((cv2.cvtColor(_gc_fg, cv2.COLOR_GRAY2BGR), {var}[:, :, 3]))",
+                "else:",
+                f"    {var} = cv2.cvtColor(_gc_fg, cv2.COLOR_GRAY2BGR)",
+            ]
+        )
+    elif output_mode == "OVERLAY":
+        code.extend(
+            [
+                "_gc_tinted = _gc_bgr.copy()",
+                "_gc_bool = _gc_fg > 0",
+                f"_gc_arr = np.array({list(color_bgr)!r}, dtype=np.float32)",
+                "_gc_blend = _gc_tinted[_gc_bool].astype(np.float32) * 0.6 + _gc_arr * 0.4",
+                "_gc_tinted[_gc_bool] = np.clip(_gc_blend, 0, 255).astype(np.uint8)",
+                f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+                f"    {var} = np.dstack((_gc_tinted, {var}[:, :, 3]))",
+                "else:",
+                f"    {var} = _gc_tinted",
+            ]
+        )
+    else:
+        code.extend(
+            [
+                "_gc_bool = _gc_fg > 0",
+                f"if {var}.ndim == 2:",
+                f"    _gc_out = np.zeros_like({var})",
+                f"    _gc_out[_gc_bool] = {var}[_gc_bool]",
+                f"    {var} = _gc_out",
+                f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+                f"    _gc_out = np.zeros_like({var})",
+                f"    _gc_out[_gc_bool, 0] = {var}[_gc_bool, 0]",
+                f"    {var} = _gc_out",
+                f"elif {var}.ndim == 3 and {var}.shape[2] == 4:",
+                "    _gc_out = np.zeros_like(_gc_bgr)",
+                "    _gc_out[_gc_bool] = _gc_bgr[_gc_bool]",
+                f"    {var} = np.dstack((_gc_out, {var}[:, :, 3]))",
+                "else:",
+                f"    _gc_out = np.zeros_like({var})",
+                f"    _gc_out[_gc_bool] = {var}[_gc_bool]",
+                f"    {var} = _gc_out",
+            ]
+        )
+    return code, True
+
+
 @register("segmentation_connectedcomponents")
 def _connected_components(params: dict, var: str) -> tuple[list[str], bool]:
     connectivity = safe_int(params.get("connectivity", 8), 8)
