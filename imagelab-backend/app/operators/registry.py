@@ -52,6 +52,7 @@ from app.operators.filtering.edge_preserving import EdgePreservingFilter
 from app.operators.filtering.emboss import EmbossFilter
 from app.operators.filtering.erosion import Erosion
 from app.operators.filtering.gabor_filter import GaborFilter
+from app.operators.filtering.high_pass import HighPassFilter
 from app.operators.filtering.hough_circles import HoughCircles
 from app.operators.filtering.hough_lines import HoughLines
 from app.operators.filtering.laplacian import Laplacian as FilteringLaplacian
@@ -149,6 +150,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "filtering_nlmdenoising": NlmDenoising,
     "filtering_edgepreserving": EdgePreservingFilter,
     "filtering_emboss": EmbossFilter,
+    "filtering_highpass": HighPassFilter,
     "filtering_lsd": LineSegmentDetector,
     # Augmentation
     "augmentation_cutout": Cutout,
