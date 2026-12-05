@@ -149,4 +149,31 @@ export const augmentationBlocks = [
     tooltip:
       "Applies Cutout (Random Erasing) data augmentation - Randomly masks out rectangular patches of the image using a constant color, random noise, or channel mean. Prevents convolutional neural networks from overfitting to specific localized visual cues and forces models to consider broader context. The seed parameter enables deterministic reproducible masking.",
   },
+  {
+    type: "augmentation_lensdistortion",
+    message0: "Lens Distortion %1 Radial k1 %2 %3 Radial k2 %4 %5 Zoom %6 %7 Border mode %8",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_number", name: "k1", value: 0.3, min: -1.0, max: 1.0, precision: 0.05 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "k2", value: 0.0, min: -1.0, max: 1.0, precision: 0.05 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "zoom", value: 1.0, min: 0.5, max: 2.0, precision: 0.05 },
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "border_mode",
+        options: [
+          ["Constant (Black)", "CONSTANT"],
+          ["Replicate", "REPLICATE"],
+          ["Reflect 101", "REFLECT_101"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "augmentation_style",
+    tooltip:
+      "Applies radial barrel (k1 > 0) or pincushion (k1 < 0) lens distortion using Brown-Conrady coordinate remapping. Use Zoom to crop or expand the field of view and Border Mode to control out-of-frame pixels.",
+  },
 ];
