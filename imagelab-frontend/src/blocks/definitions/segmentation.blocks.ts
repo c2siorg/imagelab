@@ -101,4 +101,32 @@ export const segmentationBlocks = [
     tooltip:
       "Labels connected regions in a binary or thresholded mask using cv2.connectedComponentsWithStats. Note: Binarization evaluates non-zero pixels (gray > 0); for photographic inputs without a zero background, place a Thresholding block first. Connectivity selects 8-way or 4-way pixel adjacency. Invert mask inverts the binary threshold to detect dark objects on bright backgrounds (e.g. document text, cells). Min area filters out noise components below the pixel threshold. Output mode renders unique pseudocolors for each region (Color Map), or overlays bounding boxes or centroid markers onto the source image with the specified marker color and thickness.",
   },
+  {
+    type: "segmentation_grabcut",
+    message0:
+      "GrabCut Foreground %1 Margin % (%) %2 %3 Iterations %4 %5 Output mode %6 %7 Overlay color %8",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_number", name: "margin_percent", value: 10, min: 5, max: 45, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "iterations", value: 3, min: 1, max: 10, precision: 1 },
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "output_mode",
+        options: [
+          ["Extracted Foreground", "FOREGROUND"],
+          ["Binary Mask", "MASK"],
+          ["Tinted Overlay", "OVERLAY"],
+        ],
+      },
+      { type: "input_dummy" },
+      { type: "field_colour", name: "overlay_color", colour: "#00ff00" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "segmentation_style",
+    tooltip:
+      "Extracts the central foreground subject from its border background using iterative GrabCut graph-cut segmentation. Margin % defines the outer background border; Iterations controls GMM refinement passes.",
+  },
 ];
