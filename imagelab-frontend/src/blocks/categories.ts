@@ -56,6 +56,7 @@ export const categories: CategoryInfo[] = [
       { type: "imageconversions_brightnessandcontrast", label: "Brightness and Contrast" },
       { type: "imageconversions_gammacorrection", label: "Gamma Correction" },
       { type: "imageconversions_bitplaneslicing", label: "Bit-Plane Slicing" },
+      { type: "imageconversions_whitebalance", label: "White Balance" },
     ],
   },
   {

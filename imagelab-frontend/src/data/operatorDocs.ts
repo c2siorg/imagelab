@@ -202,6 +202,35 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Understanding the idea behind bit-depth reduction, compression and simple steganography.",
     ],
   },
+  imageconversions_whitebalance: {
+    name: "White Balance",
+    description:
+      "Balances color channels to remove warm or cool color casts using automatic Gray-World / White-Patch estimation or manual Temperature and Tint controls.",
+    parameters: [
+      {
+        name: "Mode",
+        description:
+          "White balance strategy: Gray World (equalizes channel means), White Patch (scales 99th-percentile highlights to 255), or Manual (uses Temperature and Tint).",
+      },
+      {
+        name: "Temperature",
+        description:
+          "Manual warm/cool shift (-100 = cooler blue, +100 = warmer amber). Used in Manual mode.",
+      },
+      {
+        name: "Tint",
+        description:
+          "Manual green/magenta shift (-100 = magenta, +100 = green). Used in Manual mode.",
+      },
+    ],
+    formula:
+      "C'_{i} = \\text{clip}\\left(C_i \\cdot \\frac{\\mu_{\\text{gray}}}{\\mu_i},\\; 0,\\; 255\\right)",
+    useCases: [
+      "Removing tungsten, fluorescent, or underwater color casts from photos.",
+      "Normalizing lighting color temperature across multi-camera datasets.",
+      "Warming or cooling photographic mood in post-processing pipelines.",
+    ],
+  },
   imageconversions_colormaps: {
     name: "Color Maps",
     description:
