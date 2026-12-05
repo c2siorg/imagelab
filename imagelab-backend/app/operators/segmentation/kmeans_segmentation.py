@@ -19,11 +19,14 @@ class KMeansSegmentation(BaseOperator):
         max_iter = max(1, min(500, int(self.params.get("max_iter", 100))))
         epsilon = max(0.01, min(10.0, float(self.params.get("epsilon", 0.2))))
         attempts = max(1, min(10, int(self.params.get("attempts", 3))))
+        seed = max(0, min(99999, int(self.params.get("seed", 0))))
 
         pixel_values = image.reshape((-1, 3))
         pixel_values = np.float32(pixel_values)
 
         criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, max_iter, epsilon)
+        # Seed OpenCV's random starting centres so the same settings give the same result
+        cv2.setRNGSeed(seed)
         _, labels, centers = cv2.kmeans(pixel_values, k, None, criteria, attempts, cv2.KMEANS_RANDOM_CENTERS)
 
         centers = np.uint8(centers)
