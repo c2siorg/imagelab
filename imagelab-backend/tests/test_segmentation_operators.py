@@ -108,6 +108,35 @@ class TestKMeansSegmentation:
         result = self._op(params).compute(make_bgr())
         assert result.shape == (100, 100, 3)
 
+    @staticmethod
+    def _gradient():
+        """Smooth colour gradient, where different starting centres give different clusters."""
+        x = np.tile(np.arange(120, dtype=np.uint8), (80, 1))
+        y = np.tile(np.arange(80, dtype=np.uint8)[:, None] * 3, (1, 120))
+        return np.dstack([x, y, np.full((80, 120), 90, np.uint8)])
+
+    def test_default_seed_gives_identical_results(self):
+        image = self._gradient()
+        first = self._op({"k": 5, "attempts": 1}).compute(image.copy())
+        for _ in range(5):
+            np.testing.assert_array_equal(self._op({"k": 5, "attempts": 1}).compute(image.copy()), first)
+
+    def test_same_seed_gives_identical_results(self):
+        image = self._gradient()
+        first = self._op({"k": 5, "attempts": 1, "seed": 42}).compute(image.copy())
+        for _ in range(5):
+            np.testing.assert_array_equal(self._op({"k": 5, "attempts": 1, "seed": 42}).compute(image.copy()), first)
+
+    def test_different_seeds_can_give_different_results(self):
+        image = self._gradient()
+        results = {self._op({"k": 5, "attempts": 1, "seed": s}).compute(image.copy()).tobytes() for s in range(5)}
+        assert len(results) > 1
+
+    @pytest.mark.parametrize("seed", [-5, 10**9])
+    def test_out_of_range_seed_is_clamped(self, seed):
+        result = self._op({"seed": seed}).compute(self._gradient())
+        assert result.shape == (80, 120, 3)
+
     def test_max_iter_clamped_below_minimum(self):
         result = self._op({"max_iter": 0}).compute(make_bgr())
         assert result.shape == (100, 100, 3)
