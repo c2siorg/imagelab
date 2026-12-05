@@ -730,6 +730,38 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Accenting subtle intensity transitions in scientific or industrial inspection imagery.",
     ],
   },
+  filtering_highpass: {
+    name: "High-Pass Filter",
+    description:
+      "Isolates high-frequency spatial detail by subtracting a Gaussian-blurred low-pass version of the image, either as a neutral-gray High-Pass Layer or added back for Detail Boost.",
+    parameters: [
+      {
+        name: "Mode",
+        description:
+          "High-Pass Layer outputs (I - G(I)) * strength + bias; Detail Boost outputs I + (I - G(I)) * strength.",
+      },
+      {
+        name: "Kernel Size",
+        description:
+          "Odd Gaussian blur kernel size (3 to 31). Larger kernels pass broader structural detail. Default: 9.",
+      },
+      {
+        name: "Strength",
+        description:
+          "Gain multiplier applied to extracted high-frequency detail (0.1 to 4.0). Default: 1.0.",
+      },
+      {
+        name: "Bias",
+        description: "Midtone offset added in High-Pass Layer mode (0 to 255). Default: 128.",
+      },
+    ],
+    formula: "I_{hp} = (I - G_k(I)) \\cdot s + \\text{bias}",
+    useCases: [
+      "Frequency-separation skin/surface retouching and texture isolation.",
+      "Crisp local-contrast sharpening without haloing broad lighting gradients.",
+      "Removing uneven illumination before OCR or thresholding.",
+    ],
+  },
 
   // --- Thresholding ---
   thresholding_adaptivethreshold: {
