@@ -1981,11 +1981,13 @@ def _kmeans(params: dict, var: str) -> tuple[list[str], bool]:
     max_iter = safe_int(params.get("max_iter", 100), 100)
     eps = safe_float(params.get("epsilon", 0.2), 0.2)
     attempts = safe_int(params.get("attempts", 3), 3)
+    seed = safe_int(params.get("seed", 0), 0)
     # Clamp to the same bounds as KMeansSegmentation
     k = max(2, min(10, k))
     max_iter = max(1, min(500, max_iter))
     eps = max(0.01, min(10.0, eps))
     attempts = max(1, min(10, attempts))
+    seed = max(0, min(99999, seed))
     # Mirrors KMeansSegmentation: BGRA to BGR, gray to BGR
     code = [
         f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
@@ -1994,6 +1996,7 @@ def _kmeans(params: dict, var: str) -> tuple[list[str], bool]:
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
         f"_data = {var}.reshape((-1, 3)).astype(np.float32)",
         f"_criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, {max_iter}, {eps})",
+        f"cv2.setRNGSeed({seed})",
         f"_, _labels, _centers = cv2.kmeans(_data, {k}, None, _criteria, {attempts}, cv2.KMEANS_RANDOM_CENTERS)",
         f"{var} = _centers[_labels.flatten()].reshape({var}.shape).astype(np.uint8)",
     ]

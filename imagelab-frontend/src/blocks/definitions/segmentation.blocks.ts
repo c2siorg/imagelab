@@ -22,7 +22,7 @@ export const segmentationBlocks = [
   {
     type: "segmentation_kmeans",
     message0:
-      "K-Means Segmentation %1 Number of clusters (K) %2 %3 Max iterations %4 %5 Epsilon %6",
+      "K-Means Segmentation %1 Number of clusters (K) %2 %3 Max iterations %4 %5 Epsilon %6 %7 Seed %8",
     args0: [
       { type: "input_dummy" },
       { type: "field_number", name: "k", value: 3, min: 2, max: 10 },
@@ -37,12 +37,14 @@ export const segmentationBlocks = [
         max: 10.0,
         precision: 0.01,
       },
+      { type: "input_dummy" },
+      { type: "field_number", name: "seed", value: 0, min: 0, max: 99999, precision: 1 },
     ],
     previousStatement: null,
     nextStatement: null,
     style: "segmentation_style",
     tooltip:
-      "Applies K-Means color segmentation - Groups pixels into K clusters based on color similarity, replacing each pixel with the average color of its cluster. K controls the number of color segments (2–10). Higher K values produce more detailed segmentation. Max iterations (1–500) and epsilon (0.01–10.0) control the convergence of the algorithm. Great for simplifying images and understanding dominant color regions.",
+      "Applies K-Means color segmentation - Groups pixels into K clusters based on color similarity, replacing each pixel with the average color of its cluster. K controls the number of color segments (2–10). Higher K values produce more detailed segmentation. Max iterations (1–500) and epsilon (0.01–10.0) control the convergence of the algorithm.   The seed (0–99999) fixes the random starting centres, so the same settings always give the same result; change it to try a different segmentation. Great for simplifying images and understanding dominant color regions.",
   },
   {
     type: "segmentation_meanshift",
