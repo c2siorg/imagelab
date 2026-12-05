@@ -929,6 +929,37 @@ def _emboss(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("filtering_highpass")
+def _highpass(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.filtering.high_pass import normalize_highpass_params
+
+    mode, ksize, strength, bias = normalize_highpass_params(params)
+
+    code = [
+        f"_hp_has_alpha = {var}.ndim == 3 and {var}.shape[2] == 4",
+        f"_hp_ch1 = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"_hp_src = {var}[:, :, :3] if _hp_has_alpha else ({var}[:, :, 0] if _hp_ch1 else {var})",
+        f"_hp_low = cv2.GaussianBlur(_hp_src, ({ksize}, {ksize}), 0).astype(np.float32)",
+        "_hp_src_f = _hp_src.astype(np.float32)",
+        "_hp_high = _hp_src_f - _hp_low",
+    ]
+    if mode == "DETAIL_BOOST":
+        code.append(f"_hp_out = np.clip(_hp_src_f + _hp_high * {strength}, 0, 255).astype(np.uint8)")
+    else:
+        code.append(f"_hp_out = np.clip(_hp_high * {strength} + {float(bias)}, 0, 255).astype(np.uint8)")
+    code.extend(
+        [
+            "if _hp_has_alpha:",
+            f"    {var} = np.dstack((_hp_out, {var}[:, :, 3]))",
+            "elif _hp_ch1:",
+            f"    {var} = _hp_out[:, :, np.newaxis]",
+            "else:",
+            f"    {var} = _hp_out",
+        ]
+    )
+    return code, True
+
+
 @register("filtering_lsd")
 def _lsd(params: dict, var: str) -> tuple[list[str], bool]:
     refine_str = str(params.get("refine", "STD")).upper()

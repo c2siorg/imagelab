@@ -56,6 +56,7 @@ OPERATOR_NAMES: dict[str, str] = {
     "filtering_nlmdenoising": "Non-Local Means Denoising",
     "filtering_edgepreserving": "Edge-Preserving Filter",
     "filtering_emboss": "Emboss Filter",
+    "filtering_highpass": "High-Pass Filter",
     "filtering_lsd": "Line Segment Detector",
     "filtering_sharpen": "Sharpen Filter",
     "filtering_stylization": "Non-Photorealistic Stylization",
