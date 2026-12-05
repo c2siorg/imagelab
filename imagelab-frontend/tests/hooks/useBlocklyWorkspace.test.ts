@@ -6,7 +6,7 @@ import { renderHook } from "@testing-library/react";
 import * as Blockly from "blockly";
 import { useBlocklyWorkspace } from "../../src/hooks/useBlocklyWorkspace";
 import { usePipelineStore } from "../../src/store/pipelineStore";
-import type { StepResult } from "../../src/store/pipelineStore";
+import type { StepResult } from "../../src/types/pipeline";
 import { imagelabTheme, imagelabThemeDark } from "../../src/blocks/theme";
 import { saveImageState } from "../../src/hooks/imagePersistence";
 

@@ -38,7 +38,13 @@ describe("StepResultsPane refresh", () => {
       originalImage: "abc",
       workspaceDirty: true,
       stepResults: [
-        { index: 0, type: "imageconversions_grayimage", block_id: "gray-1", success: true },
+        {
+          index: 0,
+          type: "imageconversions_grayimage",
+          block_id: "gray-1",
+          success: true,
+          has_full_image: false,
+        },
       ],
     });
     render(<StepResultsPane workspace={{} as Blockly.WorkspaceSvg} />);
