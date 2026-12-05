@@ -821,6 +821,24 @@ def test_exported_kmeans_returns_three_channels_for_alpha_input():
     assert result.dtype == np.uint8
 
 
+@pytest.mark.parametrize("seed", [0, 7])
+def test_exported_kmeans_matches_operator_for_seed(seed):
+    """The exported script must give exactly the app's K-Means result for the same seed."""
+    image = _bgra_image()[:, :, :3]
+    params = {"k": 4, "attempts": 1, "seed": seed}
+    expected = get_operator("segmentation_kmeans")(params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="segmentation_kmeans", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+    np.testing.assert_array_equal(result, expected)
+
+
+def test_exported_kmeans_clamps_seed():
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="segmentation_kmeans", params={"seed": -3})])
+    assert unsupported == []
+    assert "cv2.setRNGSeed(0)" in code
+
+
 def test_gaussian_noise_exporter_uses_sigma_and_preserves_alpha():
     """Verify Gaussian noise export uses sigma parameter and preserves the alpha channel on BGRA images."""
     step = PipelineStep(type="augmentation_gaussiannoise", params={"mean": 5.0, "sigma": 40.0})
