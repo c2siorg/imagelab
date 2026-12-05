@@ -969,6 +969,35 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Validating model robustness to partial visual obstruction and feature occlusions.",
     ],
   },
+  augmentation_posterize: {
+    name: "Posterize & Solarize",
+    description:
+      "Reduces per-channel color bit depth (posterization) and/or inverts pixel intensities above a threshold (solarization), matching standard RandAugment / AutoAugment image transformations.",
+    parameters: [
+      {
+        name: "Mode",
+        description:
+          "Operation mode: Posterize (bit-depth reduction), Solarize (thresholded inversion), or Both.",
+      },
+      {
+        name: "Bits",
+        description:
+          "Number of high-order bits to retain per channel in Posterize / Both modes (1 to 7). Default: 4.",
+      },
+      {
+        name: "Threshold",
+        description:
+          "Intensity threshold (0 to 255) above which pixel values are inverted in Solarize / Both modes. Default: 128.",
+      },
+    ],
+    formula:
+      "I_{post} = I \\;\\&\\; (\\text{0xFF} \\ll (8 - b)), \\quad I_{sol} = \\begin{cases} 255 - I & I \\ge T \\\\ I & I < T \\end{cases}",
+    useCases: [
+      "RandAugment and AutoAugment data augmentation pipelines for vision classifiers.",
+      "Testing model robustness under quantized color bit depths.",
+      "Creating retro posterized or Sabatier-effect solarized visual styles.",
+    ],
+  },
 
   // --- Detection ---
   detection_facedetection: {
