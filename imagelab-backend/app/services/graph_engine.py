@@ -319,6 +319,15 @@ def _expand_graph(
     return PipelineGraph(nodes=expanded_nodes, edges=expanded_edges)
 
 
+def _primary_channels(graph: PipelineGraph, node_id: str, outputs: dict[str, int], input_channels: int) -> int:
+    """Channel count of the image that flows into a node."""
+    ports = {edge.input_port: outputs[edge.from_node] for edge in graph.edges if edge.to_node == node_id}
+    return next(
+        (channels for port, channels in ports.items() if port in (None, "image", "input")),
+        next(iter(ports.values()), input_channels),
+    )
+
+
 def _validate_graph(
     graph: PipelineGraph, input_channels: int, current_stack: list[dict[str, str]] | None = None
 ) -> dict[str, int]:
@@ -330,10 +339,7 @@ def _validate_graph(
         node_type = _node_type(node)
         incoming = [edge for edge in graph.edges if edge.to_node == node_id]
         ports = {edge.input_port: outputs[edge.from_node] for edge in incoming}
-        primary = next(
-            (channels for port, channels in ports.items() if port in (None, "image", "input")),
-            input_channels if not incoming else next(iter(ports.values())),
-        )
+        primary = _primary_channels(graph, node_id, outputs, input_channels)
         for port, channels in ports.items():
             allowed = OPERATOR_PORT_SPECS.get(node_type, {}).get(port) or OPERATOR_PORT_SPECS.get(node_type, {}).get(
                 None
@@ -388,7 +394,7 @@ def compile_graph(
 ) -> list[PipelineStep]:
     current_stack = current_stack or []
     expanded = _expand_graph(graph, session, current_stack=current_stack) if session is not None else graph
-    _validate_graph(expanded, input_channels)
+    outputs = _validate_graph(expanded, input_channels)
     node_map = {node.id: node for node in expanded.nodes}
     steps = []
     for node_id in topological_sort(expanded):
@@ -397,12 +403,13 @@ def compile_graph(
         if node_type in {"macro_input", "macro_output"}:
             continue
         compiled_branches = {}
+        branch_channels = _primary_channels(expanded, node_id, outputs, input_channels)
         for name, branch in node.branches.items():
             if isinstance(branch, list):
                 branch_graph = _coerce_graph({"nodes": branch, "edges": []})
-                compiled_branches[name] = compile_graph(branch_graph, session, input_channels, current_stack)
+                compiled_branches[name] = compile_graph(branch_graph, session, branch_channels, current_stack)
             elif isinstance(branch, PipelineGraph):
-                compiled_branches[name] = compile_graph(branch, session, input_channels, current_stack)
+                compiled_branches[name] = compile_graph(branch, session, branch_channels, current_stack)
             else:
                 compiled_branches[name] = branch
         steps.append(
