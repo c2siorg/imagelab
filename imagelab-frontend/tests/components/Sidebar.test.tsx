@@ -150,6 +150,27 @@ describe("Sidebar component", () => {
     expect(document.activeElement).toBe(expandBtn);
   });
 
+  it("keeps keyboard focus on the sidebar toggle when collapsing and expanding", () => {
+    render(<Sidebar workspace={mockWorkspace} />);
+
+    const collapseBtn = screen.getByRole("button", { name: "Collapse Blocks sidebar" });
+    collapseBtn.focus();
+    act(() => {
+      fireEvent.click(collapseBtn);
+    });
+
+    const expandBtn = screen.getByRole("button", { name: "Expand Blocks sidebar" });
+    expect(document.activeElement).toBe(expandBtn);
+
+    act(() => {
+      fireEvent.click(expandBtn);
+    });
+
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Collapse Blocks sidebar" }),
+    );
+  });
+
   it("triggers Blockly.svgResize on transitionend", () => {
     render(<Sidebar workspace={mockWorkspace} />);
 

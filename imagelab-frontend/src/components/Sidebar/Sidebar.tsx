@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import * as Blockly from "blockly";
 import { categories } from "../../blocks/categories";
 import { useBlockPreviews } from "../../hooks/useBlockPreviews";
@@ -35,13 +35,27 @@ export default function Sidebar({ workspace, defaultCollapsed }: SidebarProps) {
     }
   }, [defaultCollapsed]);
 
+  const collapseButtonRef = useRef<HTMLButtonElement>(null);
+  const expandButtonRef = useRef<HTMLButtonElement>(null);
+  const moveFocusAfterToggleRef = useRef(false);
+
   const toggleCollapse = useCallback(() => {
+    // The clicked button is about to be hidden, so take focus off it before the
+    // content gets aria-hidden, and move it to the other toggle once that renders.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    moveFocusAfterToggleRef.current = true;
     setIsCollapsed((prev) => {
       const next = !prev;
       saveSidebarCollapsedState(next);
       return next;
     });
   }, []);
+
+  useEffect(() => {
+    if (!moveFocusAfterToggleRef.current) return;
+    moveFocusAfterToggleRef.current = false;
+    (isCollapsed ? expandButtonRef : collapseButtonRef).current?.focus();
+  }, [isCollapsed]);
 
   useEffect(() => {
     if (!workspace) return;
@@ -147,6 +161,7 @@ export default function Sidebar({ workspace, defaultCollapsed }: SidebarProps) {
       {isCollapsed && (
         <div className="flex flex-col items-center py-2 px-1 flex-1">
           <button
+            ref={expandButtonRef}
             type="button"
             onClick={toggleCollapse}
             aria-label="Expand Blocks sidebar"
@@ -178,6 +193,7 @@ export default function Sidebar({ workspace, defaultCollapsed }: SidebarProps) {
               Blocks
             </h2>
             <button
+              ref={collapseButtonRef}
               type="button"
               onClick={toggleCollapse}
               aria-label="Collapse Blocks sidebar"
