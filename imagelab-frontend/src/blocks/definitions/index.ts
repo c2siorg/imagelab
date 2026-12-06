@@ -117,38 +117,8 @@ function extractDefaults(blockDef: unknown): Record<string, unknown> {
   return defaults;
 }
 
-export function registerAllBlocks() {
-  registerReadImageExtension();
-  registerOddKernelValidator();
-  registerControlFlowBlocks();
-
-  const allBlockDefs = [
-    ...basicBlocks,
-    ...geometricBlocks,
-    ...conversionsBlocks,
-    ...legacyConversionBlocks,
-    ...drawingBlocks,
-    ...blurringBlocks,
-    ...filteringBlocks,
-    ...thresholdingBlocks,
-    ...sobelDerivativesBlocks,
-    ...transformationBlocks,
-    ...augmentationBlocks,
-    ...segmentationBlocks,
-    ...detectionBlocks,
-    ...controlFlowBlocks,
-  ];
-
-  // Pre-compute defaults for each block type
-  allBlockDefs.forEach((def: unknown) => {
-    const d = def as Record<string, unknown>;
-    if (!d.type) return;
-    blockDefaults.set(String(d.type), extractDefaults(d));
-  });
-
-  Blockly.defineBlocksWithJsonArray(allBlockDefs);
-
-  // Register a global extension that handles context menu for all blocks
+/** Registers the "Restore defaults" context menu item that every block gets. */
+function registerRestoreDefaultsMenu() {
   if (!Blockly.Extensions.isRegistered("restore_defaults_menu")) {
     Blockly.Extensions.register("restore_defaults_menu", function (this: Blockly.Block) {
       const defaults = blockDefaults.get(this.type);
@@ -185,10 +155,36 @@ export function registerAllBlocks() {
       };
     });
   }
+}
 
-  // Attach the restore_defaults_menu extension to all block definitions
-  allBlockDefs.forEach((def: unknown) => {
+export function registerAllBlocks() {
+  registerReadImageExtension();
+  registerOddKernelValidator();
+  registerRestoreDefaultsMenu();
+
+  const jsonBlockDefs = [
+    ...basicBlocks,
+    ...geometricBlocks,
+    ...conversionsBlocks,
+    ...legacyConversionBlocks,
+    ...drawingBlocks,
+    ...blurringBlocks,
+    ...filteringBlocks,
+    ...thresholdingBlocks,
+    ...sobelDerivativesBlocks,
+    ...transformationBlocks,
+    ...augmentationBlocks,
+    ...segmentationBlocks,
+    ...detectionBlocks,
+  ];
+
+  // Pre-compute defaults and attach the restore_defaults_menu extension before any block
+  // is defined, so each block type is defined exactly once. The control flow blocks get it
+  // too, through the jsonInit call in their custom definitions.
+  [...jsonBlockDefs, ...controlFlowBlocks].forEach((def: unknown) => {
     const d = def as Record<string, unknown>;
+    if (!d.type) return;
+    blockDefaults.set(String(d.type), extractDefaults(d));
     if (!d.extensions) {
       d.extensions = [];
     } else if (typeof d.extensions === "string") {
@@ -199,6 +195,6 @@ export function registerAllBlocks() {
     }
   });
 
-  // Re-define blocks with the updated extensions
-  Blockly.defineBlocksWithJsonArray(allBlockDefs);
+  Blockly.defineBlocksWithJsonArray(jsonBlockDefs);
+  registerControlFlowBlocks();
 }
