@@ -58,6 +58,7 @@ OPERATOR_OUTPUT_CHANNELS = {
     "filtering_cannyedge": 3,
     "segmentation_watershed": 3,
     "transformation_distance": 1,
+    "frequency_dftspectrum": 1,
 }
 # Operators that draw in color: a grayscale input comes out as BGR, other inputs keep their channel count.
 GRAY_TO_BGR_OPERATORS = {

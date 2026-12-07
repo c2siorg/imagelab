@@ -1571,4 +1571,49 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Detecting round or elongated objects in robotics and automated sorting.",
     ],
   },
+  frequency_dftspectrum: {
+    name: "DFT Magnitude Spectrum",
+    description:
+      "Shows the image's Fourier spectrum: how much of each spatial frequency the image contains. The zero frequency is shifted to the centre, so smooth areas show up near the centre and edges and fine detail towards the borders.",
+    parameters: [
+      {
+        name: "Log scale",
+        description:
+          "Applies log(1 + magnitude) before stretching to 0-255, so weak frequencies are visible next to the very bright centre. Default: on.",
+      },
+    ],
+    formula: "output = normalize(log(1 + |fftshift(DFT(gray))|))",
+    useCases: [
+      "Seeing which frequencies make up an image, and how edges and repeating patterns show up as lines and peaks.",
+      "Spotting periodic noise (stripes, moiré) as bright isolated dots in the spectrum.",
+    ],
+  },
+  frequency_filter: {
+    name: "Frequency Filter",
+    description:
+      "Filters each channel in the frequency domain: the image is transformed with the DFT, multiplied by a circular mask around the zero frequency and transformed back.",
+    parameters: [
+      {
+        name: "Type",
+        description:
+          "Low-pass keeps the frequencies inside the cutoff radius (blurs the image); high-pass keeps the ones outside it (keeps edges and fine detail, stretched to 0-255).",
+      },
+      {
+        name: "Shape",
+        description:
+          "Ideal is a hard circular cutoff and causes ringing near edges; Gaussian falls off smoothly and avoids ringing.",
+      },
+      {
+        name: "Cutoff radius",
+        description:
+          "Radius of the mask in frequency pixels from the centre (1 to 500). Smaller values remove more detail for low-pass. Default: 30.",
+      },
+    ],
+    formula:
+      "output = IDFT(DFT(image) × H),  ideal low-pass H = 1 if D ≤ D0 else 0,  Gaussian low-pass H = e^(−D²/2D0²),  high-pass H = 1 − low-pass",
+    useCases: [
+      "Understanding that blurring removes high frequencies and edge detection keeps them.",
+      "Comparing the ringing of an ideal filter with a smooth Gaussian filter.",
+    ],
+  },
 };

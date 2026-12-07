@@ -49,6 +49,15 @@ def check_output_memory(image: np.ndarray, width: int, height: int, max_bytes: i
         )
 
 
+def check_working_memory(nbytes: int, max_bytes: int | None = None) -> None:
+    """Reject an operation whose temporary arrays need ``nbytes`` bytes, before they are allocated."""
+    limit = MAX_IMAGE_MEMORY_BYTES if max_bytes is None else max_bytes
+    if nbytes > limit:
+        raise MemoryLimitExceededException(
+            f"Working memory ({nbytes} bytes) exceeds memory limit threshold of {limit} bytes."
+        )
+
+
 def harmonize_image_channels(src: np.ndarray, target_channels: int) -> np.ndarray:
     """Align image channels with target_channels (1, 3, or 4)."""
     src_channels = 1 if src.ndim == 2 else src.shape[2]
