@@ -36,6 +36,10 @@ const MUTATING_EVENTS = new Set<string>([
 
 type WorkspaceState = ReturnType<typeof Blockly.serialization.workspaces.save>;
 
+function isShareOpen(): boolean {
+  return usePipelineStore.getState().shareToken !== null;
+}
+
 interface UseBlocklyWorkspaceOptions {
   isDark?: boolean;
   readOnly?: boolean;
@@ -49,6 +53,9 @@ export function useBlocklyWorkspace({
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   const saveTimeoutRef = useRef<number | null>(null);
+  // While a share link is open the workspace holds someone else's pipeline, so it is
+  // kept here across a rebuild instead of overwriting the user's own saved workspace.
+  const sharedStateRef = useRef<WorkspaceState | null>(null);
   const [workspace, setWorkspace] = useState<Blockly.WorkspaceSvg | null>(null);
   const setSelectedBlock = usePipelineStore((s) => s.setSelectedBlock);
   const setActiveStep = usePipelineStore((s) => s.setActiveStep);
@@ -113,7 +120,8 @@ export function useBlocklyWorkspace({
       },
     });
 
-    const persistedState = loadPersistedWorkspaceState<WorkspaceState>();
+    const persistedState = sharedStateRef.current ?? loadPersistedWorkspaceState<WorkspaceState>();
+    sharedStateRef.current = null;
     if (persistedState) {
       try {
         Blockly.serialization.workspaces.load(migrateWorkspaceJson(persistedState), ws);
@@ -189,6 +197,7 @@ export function useBlocklyWorkspace({
           window.clearTimeout(saveTimeoutRef.current);
         }
         saveTimeoutRef.current = window.setTimeout(() => {
+          if (isShareOpen()) return;
           const state = Blockly.serialization.workspaces.save(ws);
           saveWorkspaceState(state);
         }, SAVE_DEBOUNCE_MS);
@@ -246,7 +255,11 @@ export function useBlocklyWorkspace({
       }
       if (workspaceRef.current) {
         const state = Blockly.serialization.workspaces.save(workspaceRef.current);
-        saveWorkspaceState(state);
+        if (isShareOpen()) {
+          sharedStateRef.current = state;
+        } else {
+          saveWorkspaceState(state);
+        }
         markWorkspaceTearingDown(workspaceRef.current);
         workspaceRef.current.dispose();
         workspaceRef.current = null;
