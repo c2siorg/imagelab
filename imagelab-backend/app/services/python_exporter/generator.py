@@ -94,6 +94,8 @@ OPERATOR_NAMES: dict[str, str] = {
     "segmentation_watershed": "Watershed Segmentation",
     "segmentation_connectedcomponents": "Connected Components Labeling",
     "segmentation_grabcut": "GrabCut Foreground Extraction",
+    "frequency_dftspectrum": "DFT Magnitude Spectrum",
+    "frequency_filter": "Frequency Filter",
     "augmentation_cutout": "Cutout Augmentation",
     "augmentation_lensdistortion": "Lens Distortion",
     "augmentation_gaussiannoise": "Gaussian Noise",

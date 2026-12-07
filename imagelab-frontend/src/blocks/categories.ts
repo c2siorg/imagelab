@@ -186,6 +186,15 @@ export const categories: CategoryInfo[] = [
     ],
   },
   {
+    name: "Frequency Domain",
+    icon: "AudioWaveform",
+    colour: "#7986CB",
+    blocks: [
+      { type: "frequency_dftspectrum", label: "DFT Magnitude Spectrum" },
+      { type: "frequency_filter", label: "Frequency Filter" },
+    ],
+  },
+  {
     name: "Advanced control flow macros",
     icon: "Workflow",
     colour: "#7058a3",
