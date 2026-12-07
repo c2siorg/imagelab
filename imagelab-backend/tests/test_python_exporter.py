@@ -1019,6 +1019,42 @@ def test_exported_gamma_correction_clamps_out_of_range_gamma(gamma, clamped):
     np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
 
 
+@pytest.mark.parametrize("log_scale", [True, False])
+@pytest.mark.parametrize("make_image", [_gray_image, lambda: _bgra_image()[:, :, :3].copy(), _bgra_image])
+def test_exported_dft_spectrum_matches_the_operator(log_scale, make_image):
+    """The exported DFT Magnitude Spectrum gives the same image as the app for gray, BGR and BGRA input."""
+    image = make_image()
+    params = {"log_scale": log_scale}
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="frequency_dftspectrum", params=params)], "DFT")
+    assert unsupported == []
+
+    expected = OPERATOR_REGISTRY["frequency_dftspectrum"](params).compute(image)
+    np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
+
+
+@pytest.mark.parametrize("filter_type", ["LOW_PASS", "HIGH_PASS"])
+@pytest.mark.parametrize("shape", ["IDEAL", "GAUSSIAN"])
+@pytest.mark.parametrize("make_image", [_gray_image, lambda: _bgra_image()[:, :, :3].copy(), _bgra_image])
+def test_exported_frequency_filter_matches_the_operator(filter_type, shape, make_image):
+    """The exported Frequency Filter gives the same image as the app for every mode and input type."""
+    image = make_image()
+    params = {"filter_type": filter_type, "shape": shape, "cutoff": 6}
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="frequency_filter", params=params)], "Freq")
+    assert unsupported == []
+
+    expected = OPERATOR_REGISTRY["frequency_filter"](params).compute(image)
+    np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
+
+
+@pytest.mark.parametrize(("cutoff", "clamped"), [(0, 1), (9999, 500)])
+def test_exported_frequency_filter_clamps_cutoff(cutoff, clamped):
+    image = _bgra_image()
+    code, _ = export_pipeline_to_python([PipelineStep(type="frequency_filter", params={"cutoff": cutoff})], "Freq")
+
+    expected = OPERATOR_REGISTRY["frequency_filter"]({"cutoff": clamped}).compute(image)
+    np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
+
+
 @pytest.mark.parametrize("orientation", [1, 3, 6, 8])
 def test_exported_script_loads_jpeg_like_the_app(orientation):
     """A JPEG with an EXIF orientation tag must come out of the script the same way as in the app."""
