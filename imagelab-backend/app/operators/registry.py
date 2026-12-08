@@ -86,6 +86,7 @@ from app.operators.thresholding.in_range import InRangeThreshold
 from app.operators.thresholding.otsu_threshold import OtsuThreshold
 from app.operators.transformation.convex_hull import ConvexHull
 from app.operators.transformation.distance_transform import DistanceTransform
+from app.operators.transformation.fft_spectrum import FftSpectrum
 from app.operators.transformation.laplacian import Laplacian as TransformationLaplacian
 from app.operators.transformation.min_enclosing import MinEnclosing
 from app.operators.transformation.skeletonization import Skeletonization
@@ -182,6 +183,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     # Transformation
     "transformation_convexhull": ConvexHull,
     "transformation_distance": DistanceTransform,
+    "transformation_fftspectrum": FftSpectrum,
     "transformation_laplacian": TransformationLaplacian,
     "transformation_minenclosing": MinEnclosing,
     "transformation_skeletonization": Skeletonization,

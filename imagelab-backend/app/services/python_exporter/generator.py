@@ -86,6 +86,7 @@ OPERATOR_NAMES: dict[str, str] = {
     "transformation_convexhull": "Convex Hull & Defect Analysis",
     "transformation_distance": "Distance Transform",
     "transformation_laplacian": "Laplacian Filter",
+    "transformation_fftspectrum": "2D FFT Spectrum & Filter",
     "transformation_minenclosing": "Minimum Enclosing Geometries",
     "transformation_skeletonization": "Morphological Skeletonization",
     "laplacian": "Laplacian Filter",

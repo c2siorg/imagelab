@@ -930,6 +930,34 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     formula: "Δf = ∂²f/∂x² + ∂²f/∂y²",
     useCases: ["Blob detection, sharpening edge transitions."],
   },
+  transformation_fftspectrum: {
+    name: "2D FFT Spectrum & Filter",
+    description:
+      "Computes the centered 2D Fast Fourier Transform (FFT) magnitude spectrum or applies an ideal circular low-pass / high-pass frequency-domain filter before inverse transforming back to spatial pixels.",
+    parameters: [
+      {
+        name: "Mode",
+        description:
+          "Operation mode: Magnitude Spectrum (visualizes centered log-magnitude frequencies), Low-Pass Filter (retains frequencies within Cutoff Radius), or High-Pass Filter (retains frequencies outside Cutoff Radius).",
+      },
+      {
+        name: "Cutoff Radius",
+        description:
+          "Circular frequency mask radius in pixels around the DC center (5 to 250). Default: 30.",
+      },
+      {
+        name: "Log Scale",
+        description:
+          "Applies log(1 + |F|) compression in Magnitude Spectrum mode so high-frequency details remain visible alongside the DC peak.",
+      },
+    ],
+    formula: "F(u, v) = \\sum_{x, y} f(x, y)\\, e^{-j2\\pi (ux/M + vy/N)}",
+    useCases: [
+      "Inspecting periodic noise, moiré patterns, and directional textures in the frequency domain.",
+      "Removing high-frequency sensor noise with ideal low-pass frequency filtering.",
+      "Isolating fine edges and rapid spatial transitions via frequency-domain high-pass filtering.",
+    ],
+  },
   transformation_minenclosing: {
     name: "Minimum Enclosing Geometries",
     description:
