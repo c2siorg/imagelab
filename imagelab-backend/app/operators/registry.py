@@ -12,6 +12,7 @@ from app.operators.basic.write_image import WriteImage
 from app.operators.blurring.blur import Blur
 from app.operators.blurring.gaussian_blur import GaussianBlur
 from app.operators.blurring.median_blur import MedianBlur
+from app.operators.blurring.stack_blur import StackBlur
 from app.operators.conversions.bgr_to_hsv import BgrToHsv
 from app.operators.conversions.bgr_to_lab import BgrToLab
 from app.operators.conversions.bgr_to_ycrcb import BgrToYcrcb
@@ -132,6 +133,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "blurring_applyblur": Blur,
     "blurring_applygaussianblur": GaussianBlur,
     "blurring_applymedianblur": MedianBlur,
+    "blurring_stackblur": StackBlur,
     # Filtering
     "filtering_boxfilter": BoxFilter,
     "filtering_bilateral": BilateralFilter,
