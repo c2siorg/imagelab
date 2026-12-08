@@ -94,6 +94,7 @@ export const categories: CategoryInfo[] = [
       { type: "blurring_applyblur", label: "Apply Blur" },
       { type: "blurring_applygaussianblur", label: "Gaussian Blur" },
       { type: "blurring_applymedianblur", label: "Median Blur" },
+      { type: "blurring_stackblur", label: "Stack Blur" },
     ],
   },
   {
