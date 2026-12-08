@@ -21,6 +21,13 @@ class TestMedianBlurValidInput:
         result = MedianBlur({"kernelSize": size}).compute(image)
         assert result.shape == image.shape
 
+    def test_largest_kernel_size(self):
+        """255 is the largest accepted size; a black/white edge must come back unchanged."""
+        edge = np.zeros((300, 300, 3), dtype=np.uint8)
+        edge[:, 150:] = 255
+        result = MedianBlur({"kernelSize": 255}).compute(edge)
+        np.testing.assert_array_equal(result, edge)
+
     def test_single_channel_3d_preserves_shape(self):
         hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
         result = MedianBlur({"kernelSize": 3}).compute(hw1)
@@ -39,6 +46,13 @@ class TestMedianBlurInvalidInput:
         """Values < 3 are invalid; the error message must reference the minimum."""
         with pytest.raises(ValueError, match=">= 3"):
             MedianBlur({"kernelSize": bad_size}).compute(image)
+
+    @pytest.mark.parametrize("bad_size", [257, 363])
+    def test_kernel_size_above_maximum_raises(self, image, bad_size):
+        """OpenCV fails with a raw assertion or returns wrong pixels above 255."""
+        with pytest.raises(ValueError, match="<= 255") as exc_info:
+            MedianBlur({"kernelSize": bad_size}).compute(image)
+        assert "OpenCV" not in str(exc_info.value)
 
     def test_even_error_suggests_neighbours(self, image):
         with pytest.raises(ValueError, match="3|5"):
