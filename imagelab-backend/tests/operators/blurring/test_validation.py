@@ -78,9 +78,15 @@ class TestValidatePositiveOddKernelSize:
 class TestValidateMedianKernelSize:
     """validate_median_kernel_size — used by MedianBlur."""
 
-    @pytest.mark.parametrize("value", [3, 5, 7, 9, 101])
+    @pytest.mark.parametrize("value", [3, 5, 7, 9, 101, 255])
     def test_valid_odd_values_greater_than_one(self, value):
         validate_median_kernel_size(value, "kernelSize")
+
+    @pytest.mark.parametrize("value", [256, 257, 361, 363, 1001])
+    def test_invalid_values_above_maximum(self, value):
+        """OpenCV's 8-bit median blur overflows above 255; the message must reference the maximum."""
+        with pytest.raises(ValueError, match=f"<= 255, got {value}"):
+            validate_median_kernel_size(value, "kernelSize")
 
     @pytest.mark.parametrize("value", [4, 6, 8, 100])
     def test_invalid_even_values(self, value):
