@@ -172,4 +172,29 @@ export const transformationBlocks = [
     tooltip:
       "Computes Lantuéjoul's morphological skeleton (medial-axis approximation) by iteratively eroding and subtracting morphological openings until empty or reaching max_iterations. Features selectable structuring elements (Cross, Rectangle, Ellipse), iteration bounding, and binary mask or color overlay visualization. Note: unlike topological thinning, this formulation may yield disconnected medial-axis fragments or multi-pixel segments.",
   },
+  {
+    type: "transformation_fftspectrum",
+    message0: "2D FFT Spectrum %1 Mode %2 %3 Cutoff radius %4 %5 Log scale %6",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "mode",
+        options: [
+          ["Magnitude Spectrum", "SPECTRUM"],
+          ["Low-Pass Filter", "LOW_PASS"],
+          ["High-Pass Filter", "HIGH_PASS"],
+        ],
+      },
+      { type: "input_dummy" },
+      { type: "field_number", name: "cutoff_radius", value: 30, min: 5, max: 250, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_checkbox", name: "log_scale", checked: true },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "transformation_style",
+    tooltip:
+      "Transforms the image into the 2D frequency domain via Fast Fourier Transform. View the centered log-magnitude spectrum or apply ideal Low-Pass / High-Pass frequency filtering with the specified cutoff radius.",
+  },
 ];
