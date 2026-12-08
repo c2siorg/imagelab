@@ -12,6 +12,11 @@ Validators:
   validate_anchor_point             - used by Blur (pointX, pointY)
 """
 
+# cv2.medianBlur counts pixels in 16-bit histogram buckets for 8-bit images.
+# Above 255 (255 * 255 = 65025) a bucket overflows, and the call either fails
+# with an OpenCV assertion or returns wrong pixel values.
+MEDIAN_MAX_KERNEL_SIZE = 255
+
 
 def _require_int(value: object, name: str) -> None:
     """Raise TypeError if value is not a plain int.
@@ -70,11 +75,13 @@ def validate_median_kernel_size(value: int, name: str) -> None:
 
     OpenCV technically accepts ksize=1 (identity operation), but this validator
     rejects it to prevent accidentally passing a no-op blur. Valid values are
-    odd integers >= 3 (e.g. 3, 5, 7).
+    odd integers from 3 to MEDIAN_MAX_KERNEL_SIZE (e.g. 3, 5, 7).
 
     Used by MedianBlur for kernelSize.
     """
     _require_int(value, name)
+    if value > MEDIAN_MAX_KERNEL_SIZE:
+        raise ValueError(f"'{name}' must be a positive odd integer <= {MEDIAN_MAX_KERNEL_SIZE}, got {value}.")
     _validate_odd_kernel(value, name, min_value=3, examples="3, 5, 7")
 
 
