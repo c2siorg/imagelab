@@ -181,6 +181,7 @@ export const categories: CategoryInfo[] = [
       { type: "transformation_convexhull", label: "Convex Hull" },
       { type: "transformation_distance", label: "Distance Transform" },
       { type: "transformation_laplacian", label: "Laplacian" },
+      { type: "transformation_fftspectrum", label: "2D FFT Spectrum" },
       { type: "transformation_minenclosing", label: "Minimum Enclosing Geometries" },
       { type: "transformation_skeletonization", label: "Skeletonization" },
     ],
