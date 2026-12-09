@@ -73,6 +73,7 @@ OPERATOR_NAMES: dict[str, str] = {
     "geometric_reflectimage": "Flip / Reflect Image",
     "geometric_affineimage": "Affine Transformation",
     "geometric_perspectivetransform": "Perspective Transformation",
+    "geometric_shear": "Shear Transform",
     "geometric_cropimage": "Crop Image",
     "thresholding_applythreshold": "Simple Threshold",
     "thresholding_adaptivethreshold": "Adaptive Threshold",

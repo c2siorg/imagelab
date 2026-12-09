@@ -154,4 +154,29 @@ export const geometricBlocks = [
     tooltip:
       "Applies a 4-point perspective transformation (homography) mapping four source quadrilateral points onto four destination points. Leave output width and height at 0 to maintain original image dimensions.",
   },
+  {
+    type: "geometric_shear",
+    message0: "Shear Transform %1 Horizontal (X) %2 %3 Vertical (Y) %4 %5 Border mode %6",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_number", name: "shear_x", value: 0.2, min: -1.0, max: 1.0, precision: 0.05 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "shear_y", value: 0.0, min: -1.0, max: 1.0, precision: 0.05 },
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "border_mode",
+        options: [
+          ["Constant (Black)", "CONSTANT"],
+          ["Replicate", "REPLICATE"],
+          ["Reflect 101", "REFLECT_101"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "geometric_style",
+    tooltip:
+      "Applies a centered horizontal and/or vertical affine shear transformation (-1.0 to 1.0) using cv2.warpAffine while keeping the image center fixed.",
+  },
 ];
