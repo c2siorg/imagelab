@@ -2292,6 +2292,8 @@ def _watershed(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("segmentation_grabcut")
 def _grabcut(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.segmentation.grabcut import GRABCUT_SEED
+
     margin_pct = max(5, min(45, safe_int(params.get("margin_percent", 10), 10)))
     iterations = max(1, min(10, safe_int(params.get("iterations", 3), 3)))
     output_mode = str(params.get("output_mode", "FOREGROUND")).upper()
@@ -2317,6 +2319,7 @@ def _grabcut(params: dict, var: str) -> tuple[list[str], bool]:
         "_gc_mask = np.zeros((_gc_h, _gc_w), np.uint8)",
         "_gc_bgd = np.zeros((1, 65), np.float64)",
         "_gc_fgd = np.zeros((1, 65), np.float64)",
+        f"cv2.setRNGSeed({GRABCUT_SEED})",
         f"cv2.grabCut(_gc_bgr, _gc_mask, _gc_rect, _gc_bgd, _gc_fgd, {iterations}, cv2.GC_INIT_WITH_RECT)",
         "_gc_fg = np.where((_gc_mask == cv2.GC_FGD) | (_gc_mask == cv2.GC_PR_FGD), np.uint8(255), np.uint8(0))",
     ]
