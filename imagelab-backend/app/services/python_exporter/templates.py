@@ -1408,6 +1408,40 @@ def _otsu(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
+@register("thresholding_percentile")
+def _percentile_threshold(params: dict, var: str) -> tuple[list[str], bool]:
+    percentile = max(1.0, min(99.0, safe_float(params.get("percentile", 50.0), 50.0)))
+    thresh_key = str(params.get("threshold_type", "BINARY")).upper()
+    thresh_const = {
+        "BINARY": "cv2.THRESH_BINARY",
+        "BINARY_INV": "cv2.THRESH_BINARY_INV",
+        "TOZERO": "cv2.THRESH_TOZERO",
+    }.get(thresh_key, "cv2.THRESH_BINARY")
+    max_val = max(1, min(255, safe_int(params.get("max_value", 255), 255)))
+
+    code = [
+        f"_pt_has_alpha = {var}.ndim == 3 and {var}.shape[2] == 4",
+        f"_pt_ch1 = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"if {var}.ndim == 2:",
+        f"    _pt_gray = {var}",
+        "elif _pt_ch1:",
+        f"    _pt_gray = {var}[:, :, 0]",
+        "elif _pt_has_alpha:",
+        f"    _pt_gray = cv2.cvtColor({var}, cv2.COLOR_BGRA2GRAY)",
+        "else:",
+        f"    _pt_gray = cv2.cvtColor({var}, cv2.COLOR_BGR2GRAY)",
+        f"_pt_tval = float(np.percentile(_pt_gray, {percentile}))",
+        f"_, _pt_out = cv2.threshold(_pt_gray, _pt_tval, {max_val}, {thresh_const})",
+        "if _pt_ch1:",
+        f"    {var} = _pt_out[:, :, np.newaxis]",
+        "elif _pt_has_alpha:",
+        f"    {var} = np.dstack((cv2.cvtColor(_pt_out, cv2.COLOR_GRAY2BGR), {var}[:, :, 3]))",
+        "else:",
+        f"    {var} = _pt_out",
+    ]
+    return code, True
+
+
 @register("thresholding_inrange")
 def _in_range(params: dict, var: str) -> tuple[list[str], bool]:
     l1 = max(0, min(255, safe_int(params.get("lower1", 0), 0)))

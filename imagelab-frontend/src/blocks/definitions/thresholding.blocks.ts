@@ -133,4 +133,29 @@ export const thresholdingBlocks = [
     tooltip:
       "Set border thickness for each side individually - Allows you to specify different border thicknesses for the top, left, right, and bottom sides. Choose border type: Constant (solid black), Reflect (mirror edges without edge duplication), Replicate (repeat edge pixels), or Wrap (tile the image).",
   },
+  {
+    type: "thresholding_percentile",
+    message0: "Percentile Threshold %1 Percentile %2 %3 Type %4 %5 Max value %6",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_number", name: "percentile", value: 50, min: 1, max: 99, precision: 1 },
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "threshold_type",
+        options: [
+          ["Binary", "BINARY"],
+          ["Binary Inverted", "BINARY_INV"],
+          ["To Zero", "TOZERO"],
+        ],
+      },
+      { type: "input_dummy" },
+      { type: "field_number", name: "max_value", value: 255, min: 1, max: 255, precision: 1 },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "thresholding_style",
+    tooltip:
+      "Dynamically computes the threshold at the p-th intensity percentile (1 to 99%) of the image, useful when foreground area fraction is approximately known.",
+  },
 ];
