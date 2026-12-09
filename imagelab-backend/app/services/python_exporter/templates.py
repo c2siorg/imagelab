@@ -2214,8 +2214,10 @@ def _kmeans(params: dict, var: str) -> tuple[list[str], bool]:
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
         f"_data = {var}.reshape((-1, 3)).astype(np.float32)",
+        f"if _data.shape[0] < {k}:",
+        f'    raise ValueError(f"Requested {k} clusters, but the image has only {{_data.shape[0]}} pixels.")',
         f"_criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, {max_iter}, {eps})",
-        f"cv2.setRNGSeed({seed})",
+        f"cv2.setRNGSeed({seed})",  # <-- ADD THIS LINE BACK RIGHT HERE!
         f"_, _labels, _centers = cv2.kmeans(_data, {k}, None, _criteria, {attempts}, cv2.KMEANS_RANDOM_CENTERS)",
         f"{var} = _centers[_labels.flatten()].reshape({var}.shape).astype(np.uint8)",
     ]
