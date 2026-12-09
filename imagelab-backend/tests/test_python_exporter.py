@@ -839,6 +839,22 @@ def test_exported_kmeans_clamps_seed():
     assert "cv2.setRNGSeed(0)" in code
 
 
+def test_exported_kmeans_succeeds_when_k_equals_pixel_count():
+    image = np.arange(12, dtype=np.uint8).reshape(2, 2, 3)
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="segmentation_kmeans", params={"k": 4})])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image)
+    assert result.shape == (2, 2, 3)
+
+
+def test_exported_kmeans_raises_when_k_exceeds_pixel_count():
+    image = np.arange(12, dtype=np.uint8).reshape(2, 2, 3)
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="segmentation_kmeans", params={"k": 5})])
+    assert unsupported == []
+    with pytest.raises(ValueError, match="Requested 5 clusters, but the image has only 4 pixels"):
+        _run_exported_pipeline(code, image)
+
+
 def test_gaussian_noise_exporter_uses_sigma_and_preserves_alpha():
     """Verify Gaussian noise export uses sigma parameter and preserves the alpha channel on BGRA images."""
     step = PipelineStep(type="augmentation_gaussiannoise", params={"mean": 5.0, "sigma": 40.0})
