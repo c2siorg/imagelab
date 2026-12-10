@@ -1252,7 +1252,9 @@ def _scale(params: dict, var: str) -> tuple[list[str], bool]:
     interp = INTERPOLATION_MAP.get(interp_name, "cv2.INTER_LINEAR")
     code = [
         f"_was_single_channel_3d = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.resize({var}, (0, 0), fx={fx}, fy={fy}, interpolation={interp})",
+        f"_sc_h, _sc_w = {var}.shape[:2]",
+        f"_sc_size = (max(1, int(_sc_w * {fx})), max(1, int(_sc_h * {fy})))",
+        f"{var} = cv2.resize({var}, _sc_size, interpolation={interp})",
         f"if _was_single_channel_3d and {var}.ndim == 2:",
         f"    {var} = {var}[:, :, np.newaxis]",
     ]
