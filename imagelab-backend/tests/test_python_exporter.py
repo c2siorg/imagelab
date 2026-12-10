@@ -1159,3 +1159,23 @@ def test_exported_median_blur_preserves_single_channel_3d():
     result = _run_exported_pipeline(code, hw1.copy())
     assert result.shape == (12, 16, 1)
     np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    ("params", "size"),
+    [
+        ({"fx": 0.01, "fy": 0.01}, (1080, 1920)),
+        ({"fx": 1.5, "fy": 0.7}, (24, 24)),
+        ({"fx": 0.01}, (24, 24)),
+        ({"fy": 0.01}, (24, 24)),
+    ],
+)
+def test_exported_scale_image_matches_the_operator(params, size):
+    """The exported script must pick the same output size as ScaleImage, including the 1-pixel floor."""
+    image = np.full((*size, 3), 128, dtype=np.uint8)
+    expected = OPERATOR_REGISTRY["geometric_scaleimage"](params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="geometric_scaleimage", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
