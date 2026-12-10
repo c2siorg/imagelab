@@ -310,6 +310,8 @@ export function validatePipelineGraph(
       // Calculate output channels for this node
       if (nodeType === "thresholding_inrange") {
         outputs[nodeId] = (node.params?.outputMode as string) === "masked_image" ? primary : 1;
+      } else if (nodeType === "sobelderivatives_kirsch") {
+        outputs[nodeId] = primary === 4 ? 4 : 1;
       } else if (
         nodeType === "detection_cornerdetection" ||
         nodeType === "detection_orb" ||

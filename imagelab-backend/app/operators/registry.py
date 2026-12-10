@@ -75,6 +75,7 @@ from app.operators.segmentation.grabcut import GrabCutSegmentation
 from app.operators.segmentation.kmeans_segmentation import KMeansSegmentation
 from app.operators.segmentation.mean_shift_segmentation import MeanShiftSegmentation
 from app.operators.segmentation.watershed import Watershed
+from app.operators.sobel_derivatives.kirsch_operator import KirschOperator
 from app.operators.sobel_derivatives.prewitt_operator import PrewittOperator
 from app.operators.sobel_derivatives.roberts_operator import RobertsOperator
 from app.operators.sobel_derivatives.scharr_derivative import ScharrDerivative
@@ -179,6 +180,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "sobelderivatives_scharrderivate": ScharrDerivative,
     "sobelderivatives_prewittoperator": PrewittOperator,
     "sobelderivatives_robertsoperator": RobertsOperator,
+    "sobelderivatives_kirsch": KirschOperator,
     # Transformation
     "transformation_convexhull": ConvexHull,
     "transformation_distance": DistanceTransform,

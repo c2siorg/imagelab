@@ -896,6 +896,28 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Teaching the trade-off between kernel size, noise sensitivity, and directional selectivity across Sobel, Prewitt, and Roberts Cross.",
     ],
   },
+  sobelderivatives_kirsch: {
+    name: "Kirsch Compass Operator",
+    description:
+      "Computes directional edge magnitude using the 8 rotating 3x3 Kirsch compass kernels, returning either the maximum response across all 8 orientations or a single directional edge map.",
+    parameters: [
+      {
+        name: "Direction",
+        description:
+          "Compass orientation to evaluate: All 8 Directions (Max) or N, NE, E, SE, S, SW, W, NW.",
+      },
+      {
+        name: "Normalize",
+        description:
+          "Scales the edge response to [0, 255] when enabled; otherwise clips raw response to [0, 255].",
+      },
+    ],
+    formula: "G(x, y) = \\max_{i=0..7} (I * K_i)(x, y)",
+    useCases: [
+      "Extracting oriented edges and ridge directions in biomedical and industrial imagery.",
+      "Comparing isotropic vs. directional edge responses alongside Sobel, Prewitt, and Roberts.",
+    ],
+  },
 
   // --- Transformation ---
   transformation_distance: {
