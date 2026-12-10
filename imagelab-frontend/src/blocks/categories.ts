@@ -84,6 +84,7 @@ export const categories: CategoryInfo[] = [
       { type: "drawingoperations_drawtext", label: "Draw Text" },
       { type: "drawingoperations_drawcircle", label: "Draw Circle" },
       { type: "drawingoperations_drawrectangle", label: "Draw Rectangle" },
+      { type: "drawingoperations_gridoverlay", label: "Grid Overlay" },
     ],
   },
   {

@@ -43,6 +43,7 @@ from app.operators.drawing.draw_ellipse import DrawEllipse
 from app.operators.drawing.draw_line import DrawLine
 from app.operators.drawing.draw_rectangle import DrawRectangle
 from app.operators.drawing.draw_text import DrawText
+from app.operators.drawing.grid_overlay import GridOverlay
 from app.operators.filtering.bilateral_filter import BilateralFilter
 from app.operators.filtering.box_filter import BoxFilter
 from app.operators.filtering.canny_edge import CannyEdge
@@ -128,6 +129,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "drawingoperations_drawrectangle": DrawRectangle,
     "drawingoperations_drawarrowline": DrawArrowLine,
     "drawingoperations_drawtext": DrawText,
+    "drawingoperations_gridoverlay": GridOverlay,
     # Blurring
     "blurring_applyblur": Blur,
     "blurring_applygaussianblur": GaussianBlur,
