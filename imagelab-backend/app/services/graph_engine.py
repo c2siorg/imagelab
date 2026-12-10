@@ -71,6 +71,7 @@ GRAY_TO_BGR_OPERATORS = {
     "drawingoperations_drawellipse",
     "drawingoperations_drawrectangle",
     "drawingoperations_drawtext",
+    "drawingoperations_gridoverlay",
     "detection_smiledetection",
     "augmentation_sepiafilter",
 }
