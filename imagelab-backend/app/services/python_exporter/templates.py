@@ -1554,6 +1554,73 @@ def _prewitt(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("sobelderivatives_kirsch")
+def _kirsch(params: dict, var: str) -> tuple[list[str], bool]:
+    kernels = {
+        "N": [[5, 5, 5], [-3, 0, -3], [-3, -3, -3]],
+        "NW": [[5, 5, -3], [5, 0, -3], [-3, -3, -3]],
+        "W": [[5, -3, -3], [5, 0, -3], [5, -3, -3]],
+        "SW": [[-3, -3, -3], [5, 0, -3], [5, 5, -3]],
+        "S": [[-3, -3, -3], [-3, 0, -3], [5, 5, 5]],
+        "SE": [[-3, -3, -3], [-3, 0, 5], [-3, 5, 5]],
+        "E": [[-3, -3, 5], [-3, 0, 5], [-3, -3, 5]],
+        "NE": [[-3, 5, 5], [-3, 0, 5], [-3, -3, -3]],
+    }
+    direction = str(params.get("direction", "ALL_MAX")).upper()
+    if direction != "ALL_MAX" and direction not in kernels:
+        direction = "ALL_MAX"
+    normalize = safe_bool(params.get("normalize", True), True)
+
+    code = [
+        f"_ki_has_alpha = {var}.ndim == 3 and {var}.shape[2] == 4",
+        f"_ki_ch1 = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"if {var}.ndim == 2:",
+        f"    _ki_gray = {var}",
+        "elif _ki_ch1:",
+        f"    _ki_gray = {var}[:, :, 0]",
+        "elif _ki_has_alpha:",
+        f"    _ki_gray = cv2.cvtColor({var}, cv2.COLOR_BGRA2GRAY)",
+        "else:",
+        f"    _ki_gray = cv2.cvtColor({var}, cv2.COLOR_BGR2GRAY)",
+    ]
+    if direction == "ALL_MAX":
+        code.extend(
+            [
+                f"_ki_ks = {list(kernels.values())!r}",
+                "_ki_res = [cv2.filter2D(_ki_gray, cv2.CV_32F, np.array(_k, dtype=np.float32)) for _k in _ki_ks]",
+                "_ki_mag = np.max(np.stack(_ki_res, axis=0), axis=0)",
+            ]
+        )
+    else:
+        code.extend(
+            [
+                f"_ki_k = np.array({kernels[direction]!r}, dtype=np.float32)",
+                "_ki_mag = np.maximum(cv2.filter2D(_ki_gray, cv2.CV_32F, _ki_k), 0.0)",
+            ]
+        )
+    if normalize:
+        code.extend(
+            [
+                "_ki_max = float(_ki_mag.max())",
+                "_ki_out = np.clip((_ki_mag / _ki_max) * 255.0, 0, 255).astype(np.uint8)"
+                " if _ki_max > 0 else np.zeros_like(_ki_gray, dtype=np.uint8)",
+            ]
+        )
+    else:
+        code.append("_ki_out = np.clip(_ki_mag, 0, 255).astype(np.uint8)")
+    code.extend(
+        [
+            "if _ki_ch1:",
+            f"    {var} = _ki_out[:, :, np.newaxis]",
+            "elif _ki_has_alpha:",
+            f"    {var} = np.dstack((cv2.cvtColor(_ki_out, cv2.COLOR_GRAY2BGR), {var}[:, :, 3]))",
+            "else:",
+            f"    {var} = _ki_out",
+        ]
+    )
+    return code, True
+
+
 @register("sobelderivatives_robertsoperator")
 def _roberts(params: dict, var: str) -> tuple[list[str], bool]:
     code = [
