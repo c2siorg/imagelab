@@ -57,6 +57,7 @@ export const categories: CategoryInfo[] = [
       { type: "imageconversions_gammacorrection", label: "Gamma Correction" },
       { type: "imageconversions_bitplaneslicing", label: "Bit-Plane Slicing" },
       { type: "imageconversions_whitebalance", label: "White Balance" },
+      { type: "imageconversions_chromakey", label: "Chroma Key" },
     ],
   },
   {

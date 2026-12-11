@@ -232,6 +232,38 @@ export const conversionsBlocks = [
     tooltip:
       "Corrects color casts using Gray World (auto), White Patch (auto), or Manual Temperature (cool/warm, -100 to 100) and Tint (magenta/green, -100 to 100) adjustments.",
   },
+  {
+    type: "imageconversions_chromakey",
+    message0:
+      "Chroma Key %1 Key color %2 %3 Hue tolerance %4 %5 Min saturation %6 %7 Min value %8 %9 Feather %10 %11 Output mode %12",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_colour", name: "key_color", colour: "#00ff00" },
+      { type: "input_dummy" },
+      { type: "field_number", name: "hue_tolerance", value: 18, min: 1, max: 60, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "min_saturation", value: 40, min: 0, max: 255, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "min_value", value: 40, min: 0, max: 255, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "feather", value: 0, min: 0, max: 21, precision: 1 },
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "output_mode",
+        options: [
+          ["Transparent Background (BGRA)", "BGRA_TRANSPARENT"],
+          ["Binary Alpha Mask", "MASK"],
+          ["Black Background", "DESPILL_BLACK"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "conversions_style",
+    tooltip:
+      "Removes a solid-color backdrop (green screen / blue screen) in HSV space based on key color, hue tolerance, saturation/value floors, and optional edge feathering.",
+  },
 ];
 
 /**
