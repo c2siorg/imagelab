@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 import pytest
 
+from app.operators.drawing import MAX_THICKNESS
 from app.operators.drawing.draw_arrow_line import DrawArrowLine
 from app.operators.drawing.draw_circle import DrawCircle
 from app.operators.drawing.draw_ellipse import DrawEllipse
@@ -542,3 +543,11 @@ class TestDrawingChannels:
         result = operator_cls({**params, **self.PARAMS}).compute(gray3d)
         assert result.shape == (100, 100, 3)
         assert (result.reshape(-1, 3) == [0, 0, 255]).all(axis=1).any()
+
+
+class TestDrawingThicknessLimit:
+    @pytest.mark.parametrize("operator_cls", [DrawLine, DrawArrowLine, DrawCircle, DrawEllipse, DrawRectangle])
+    def test_thickness_above_opencv_limit_is_clamped(self, operator_cls, color_image):
+        result = operator_cls({"thickness": 40000}).compute(color_image)
+        expected = operator_cls({"thickness": MAX_THICKNESS}).compute(color_image)
+        np.testing.assert_array_equal(result, expected)
