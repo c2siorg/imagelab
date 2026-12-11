@@ -10,6 +10,7 @@ from typing import Any
 
 import cv2
 
+from app.operators.drawing import MAX_THICKNESS
 from app.utils.color import hex_to_bgr
 
 
@@ -1088,7 +1089,7 @@ def _drawline(params: dict, var: str) -> tuple[list[str], bool]:
     x2 = safe_int(params.get("ending_point_x", 0), 0)
     y2 = safe_int(params.get("ending_point_y", 0), 0)
     color = _get_bgr_color(params)
-    thickness = max(1, safe_int(params.get("thickness", 2), 2))
+    thickness = max(1, min(MAX_THICKNESS, safe_int(params.get("thickness", 2), 2)))
     code = [
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
@@ -1105,7 +1106,7 @@ def _drawcircle(params: dict, var: str) -> tuple[list[str], bool]:
     radius = max(0, safe_int(params.get("radius", 5), 5))
     color = _get_bgr_color(params)
     thickness_val = safe_int(params.get("thickness", 2), 2)
-    thickness = -1 if thickness_val == -1 else max(1, thickness_val)
+    thickness = -1 if thickness_val == -1 else max(1, min(MAX_THICKNESS, thickness_val))
     code = [
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
@@ -1124,7 +1125,7 @@ def _drawellipse(params: dict, var: str) -> tuple[list[str], bool]:
     angle = safe_int(params.get("angle", 0), 0)
     color = _get_bgr_color(params)
     thickness_val = safe_int(params.get("thickness", 2), 2)
-    thickness = -1 if thickness_val == -1 else max(1, thickness_val)
+    thickness = -1 if thickness_val == -1 else max(1, min(MAX_THICKNESS, thickness_val))
     code = [
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
@@ -1142,7 +1143,7 @@ def _drawrect(params: dict, var: str) -> tuple[list[str], bool]:
     y2 = safe_int(params.get("ending_point_y", 0), 0)
     color = _get_bgr_color(params)
     thickness_val = safe_int(params.get("thickness", 2), 2)
-    thickness = -1 if thickness_val == -1 else max(1, thickness_val)
+    thickness = -1 if thickness_val == -1 else max(1, min(MAX_THICKNESS, thickness_val))
     code = [
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
@@ -1159,7 +1160,7 @@ def _drawarrow(params: dict, var: str) -> tuple[list[str], bool]:
     x2 = safe_int(params.get("ending_point_x", 0), 0)
     y2 = safe_int(params.get("ending_point_y", 0), 0)
     color = _get_bgr_color(params)
-    thickness = max(1, safe_int(params.get("thickness", 2), 2))
+    thickness = max(1, min(MAX_THICKNESS, safe_int(params.get("thickness", 2), 2)))
     code = [
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",

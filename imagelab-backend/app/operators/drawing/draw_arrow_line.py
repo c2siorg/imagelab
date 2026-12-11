@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
+from app.operators.drawing import MAX_THICKNESS
 from app.utils.color import hex_to_draw_color
 
 
@@ -15,7 +16,7 @@ class DrawArrowLine(BaseOperator):
             thickness_val = int(self.params.get("thickness", 2))
         except (TypeError, ValueError):
             thickness_val = 2
-        thickness = max(1, thickness_val)
+        thickness = max(1, min(MAX_THICKNESS, thickness_val))
         try:
             x1 = int(self.params.get("starting_point_x", 0))
         except (TypeError, ValueError):
