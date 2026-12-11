@@ -94,9 +94,10 @@ class TestApplyBordersExporter:
         from app.services.python_exporter.templates import OPERATOR_TEMPLATES
 
         template = OPERATOR_TEMPLATES["thresholding_applyborders"]
-        code, _ = template({"border_all_sides": 4, "border_type": "REFLECT"}, "img")
+        code, needs_np = template({"border_all_sides": 4, "border_type": "REFLECT"}, "img")
+        assert needs_np is False
         gray3d = np.full((30, 30, 1), 180, dtype=np.uint8)
-        scope = {"cv2": cv2, "np": np, "img": gray3d}
+        scope = {"cv2": cv2, "img": gray3d}
         exec("\n".join(code), scope)
         out = scope["img"]
         assert out.shape == (38, 38, 1)

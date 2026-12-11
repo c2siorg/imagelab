@@ -1481,7 +1481,7 @@ def _borders(params: dict, var: str) -> tuple[list[str], bool]:
     code.extend(
         [
             f"if _is_1ch_3d and {var}.ndim == 2:",
-            f"    {var} = {var}[:, :, np.newaxis]",
+            f"    {var} = {var}[..., None]",
         ]
     )
     return code, False
