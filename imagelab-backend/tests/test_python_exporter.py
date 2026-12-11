@@ -1159,3 +1159,15 @@ def test_exported_median_blur_preserves_single_channel_3d():
     result = _run_exported_pipeline(code, hw1.copy())
     assert result.shape == (12, 16, 1)
     np.testing.assert_array_equal(result, expected)
+
+
+def test_exported_clahe_preserves_single_channel_3d():
+    """Exported ClaheImage preserves (H, W, 1) shape matching the operator."""
+    hw1 = np.full((16, 24, 1), 128, dtype=np.uint8)
+    params = {"clipLimit": 2.0, "tileGridSizeX": 8, "tileGridSizeY": 8}
+    expected = OPERATOR_REGISTRY["imageconversions_clahe"](params).compute(hw1.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="imageconversions_clahe", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (16, 24, 1)
+    np.testing.assert_array_equal(result, expected)
