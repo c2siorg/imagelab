@@ -256,6 +256,41 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Warming or cooling photographic mood in post-processing pipelines.",
     ],
   },
+  imageconversions_chromakey: {
+    name: "Chroma Key",
+    description:
+      "Performs HSV-space chroma key background removal (green/blue/red screen), outputting a BGRA image (with keyed RGB zeroed to black so removal stays visible if alpha is dropped by JPEG), a single-channel alpha mask, or a blacked-out background.",
+    parameters: [
+      {
+        name: "Key Color",
+        description:
+          "Target chromatic backdrop hex color (default: #00ff00 green). Achromatic colors (black, white, gray) have no defined hue and are rejected.",
+      },
+      { name: "Hue Tolerance", description: "Allowed hue distance in OpenCV HSV units (1 to 60)." },
+      {
+        name: "Min Saturation",
+        description: "Minimum saturation floor (0 to 255) to avoid keying gray.",
+      },
+      {
+        name: "Min Value",
+        description: "Minimum brightness floor (0 to 255) to avoid keying shadows.",
+      },
+      {
+        name: "Feather",
+        description:
+          "Optional Gaussian alpha edge feathering kernel (0 to 21). Values of 3 or more produce soft grayscale alpha edges.",
+      },
+      {
+        name: "Output Mode",
+        description:
+          "BGRA_TRANSPARENT (4-channel BGRA with keyed pixels zeroed; use PNG/WebP to retain alpha), MASK (1-channel alpha mask; binary when Feather < 3, grayscale when Feather >= 3), or DESPILL_BLACK (multiplies RGB by alpha to black out background; performs no color-spill suppression).",
+      },
+    ],
+    useCases: [
+      "Green/blue screen studio backdrop removal and compositing.",
+      "Generating transparent-background foreground cutouts.",
+    ],
+  },
   imageconversions_colormaps: {
     name: "Color Maps",
     description:

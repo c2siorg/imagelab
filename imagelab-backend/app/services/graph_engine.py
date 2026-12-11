@@ -383,6 +383,14 @@ def _validate_graph(
             outputs[node_id] = channel_values[0] if node_type == "macro_if_else" else max(channel_values)
         elif node_type == "thresholding_percentile":
             outputs[node_id] = 4 if primary == 4 else 1
+        elif node_type == "imageconversions_chromakey":
+            mode = str(node.params.get("output_mode", "BGRA_TRANSPARENT")).upper()
+            if primary == 1 or mode == "MASK":
+                outputs[node_id] = 1
+            elif mode == "DESPILL_BLACK":
+                outputs[node_id] = primary
+            else:
+                outputs[node_id] = 4
         elif node_type in GRAY_TO_BGR_OPERATORS:
             outputs[node_id] = 3 if primary == 1 else primary
         else:
