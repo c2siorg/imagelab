@@ -1259,6 +1259,26 @@ def _scale(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
+@register("geometric_shear")
+def _shear_image(params: dict, var: str) -> tuple[list[str], bool]:
+    shear_x = max(-1.0, min(1.0, safe_float(params.get("shear_x", 0.2), 0.2)))
+    shear_y = max(-1.0, min(1.0, safe_float(params.get("shear_y", 0.0), 0.0)))
+    border_key = str(params.get("border_mode", "CONSTANT")).upper()
+    border_const = BORDER_TYPE_MAP.get(border_key, "cv2.BORDER_CONSTANT")
+
+    code = [
+        f"_sh_h, _sh_w = {var}.shape[:2]",
+        "_sh_cx, _sh_cy = (_sh_w - 1) / 2.0, (_sh_h - 1) / 2.0",
+        f"_sh_m = np.array([[1.0, {shear_x}, -{shear_x} * _sh_cy], "
+        f"[{shear_y}, 1.0, -{shear_y} * _sh_cx]], dtype=np.float32)",
+        f"_sh_ch1 = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.warpAffine({var}, _sh_m, (_sh_w, _sh_h), flags=cv2.INTER_LINEAR, borderMode={border_const})",
+        f"if _sh_ch1 and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
+
+
 @register("geometric_affineimage")
 def _affine(params: dict, var: str) -> tuple[list[str], bool]:
     has_points = any(f"{p}_{coord}{i}" in params for p in ("src", "dst") for coord in ("x", "y") for i in (1, 2, 3))
