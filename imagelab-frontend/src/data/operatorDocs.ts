@@ -839,6 +839,30 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Chroma keying and background isolation prior to contour detection or image blending.",
     ],
   },
+  thresholding_percentile: {
+    name: "Percentile Threshold",
+    description:
+      "Computes an adaptive global threshold at the p-th intensity percentile of the grayscale image, guaranteeing a predictable fraction of pixels above or below the cutoff.",
+    parameters: [
+      {
+        name: "Percentile",
+        description: "Intensity percentile cutoff (1 to 99). Default: 50 (median).",
+      },
+      {
+        name: "Type",
+        description: "Thresholding mode: Binary, Binary Inverted, or To Zero.",
+      },
+      {
+        name: "Max Value",
+        description: "Output value assigned to pixels passing Binary / Binary Inverted (1 to 255).",
+      },
+    ],
+    formula: "T = P_p(I_{\\text{gray}})",
+    useCases: [
+      "Isolating the brightest or darkest top-p% of pixels regardless of global exposure.",
+      "Cell and particle segmentation when foreground density is known.",
+    ],
+  },
 
   // --- Sobel Derivatives ---
   // NOTE: 'soblederivate' and 'scharrderivate' match the pre-existing block-type naming in categories.ts (intentional misspelling)

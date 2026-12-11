@@ -84,6 +84,7 @@ from app.operators.thresholding.apply_borders import ApplyBorders
 from app.operators.thresholding.apply_threshold import ApplyThreshold
 from app.operators.thresholding.in_range import InRangeThreshold
 from app.operators.thresholding.otsu_threshold import OtsuThreshold
+from app.operators.thresholding.percentile_threshold import PercentileThreshold
 from app.operators.transformation.convex_hull import ConvexHull
 from app.operators.transformation.distance_transform import DistanceTransform
 from app.operators.transformation.laplacian import Laplacian as TransformationLaplacian
@@ -174,6 +175,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "thresholding_applyborders": ApplyBorders,
     "thresholding_inrange": InRangeThreshold,
     "thresholding_otsuthreshold": OtsuThreshold,
+    "thresholding_percentile": PercentileThreshold,
     # Sobel Derivatives
     "sobelderivatives_soblederivate": SobelDerivative,
     "sobelderivatives_scharrderivate": ScharrDerivative,
