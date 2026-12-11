@@ -423,4 +423,30 @@ export const filteringBlocks = [
     tooltip:
       "Applies a directional 3x3 emboss relief filter to highlight edges with a 3D raised appearance. Configure light direction, relief strength, midtone bias (default 128), and optional grayscale output.",
   },
+  {
+    type: "filtering_highpass",
+    message0: "High-Pass Filter %1 Mode %2 %3 Kernel size %4 %5 Strength %6 %7 Bias %8",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "mode",
+        options: [
+          ["High-Pass Layer", "HIGH_PASS"],
+          ["Detail Boost", "DETAIL_BOOST"],
+        ],
+      },
+      { type: "input_dummy" },
+      { type: "field_number", name: "kernel_size", value: 9, min: 3, max: 31, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "strength", value: 1.0, min: 0.1, max: 4.0, precision: 0.1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "bias", value: 128, min: 0, max: 255, precision: 1 },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "filtering_style",
+    tooltip:
+      "Extracts high-frequency edges and textures by subtracting a Gaussian low-pass blur. High-Pass Layer outputs centered detail around Bias (default 128); Detail Boost enhances micro-contrast directly on the source image.",
+  },
 ];
