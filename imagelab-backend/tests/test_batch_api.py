@@ -18,7 +18,7 @@ from app.exceptions import register_exception_handlers
 from app.models.graph import PipelineGraph
 from app.models.pipeline import PipelineStep
 from app.routers import batch as batch_router
-from app.services import batch_executor
+from app.services import batch_executor, pipeline_executor
 from app.services.pipeline_executor import _EXECUTION_CACHE
 
 
@@ -1108,3 +1108,32 @@ def test_writer_frame_handles_gray_bgr_bgra_and_rejects_invalid_channels():
     two_ch = np.zeros((12, 16, 2), dtype=np.uint8)
     with pytest.raises(ValueError, match="grayscale, BGR, or BGRA"):
         batch_executor._writer_frame(two_ch)
+
+
+@pytest.mark.anyio
+async def test_batch_processing_does_not_pollute_execution_cache(temp_jobs_dir):
+    """Verify that batch execution sets cache_steps=False and does not pollute _EXECUTION_CACHE."""
+    pipeline_executor._EXECUTION_CACHE.clear()
+    job_id = "test_no_cache_pollution"
+    job_dir = os.path.join(str(temp_jobs_dir), job_id)
+    inputs_dir = os.path.join(job_dir, "inputs")
+    os.makedirs(inputs_dir)
+
+    with open(os.path.join(inputs_dir, "test.png"), "wb") as f:
+        f.write(_make_png_bytes())
+
+    seen_cache_flags = []
+    real_execute = batch_executor.execute_pipeline
+
+    def spy_execute(req, cache_steps=True):
+        seen_cache_flags.append(cache_steps)
+        return real_execute(req, cache_steps=cache_steps)
+
+    with (
+        patch("app.services.batch_executor.JOBS_DIR", str(temp_jobs_dir)),
+        patch("app.services.batch_executor.execute_pipeline", spy_execute),
+    ):
+        await batch_executor.run_batch_job(job_id, ["test.png"], [], "png")
+
+    assert seen_cache_flags == [False]
+    assert len(pipeline_executor._EXECUTION_CACHE) == 0
