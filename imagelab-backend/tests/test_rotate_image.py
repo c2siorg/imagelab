@@ -68,3 +68,15 @@ class TestRotateImage:
         result = RotateImage({"angle": 90, "scale": 1}).compute(hw1)
         assert result.shape == (200, 100, 1)
         assert result.dtype == np.uint8
+
+    def test_exporter_single_channel_3d_without_numpy(self):
+        import cv2
+
+        from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+        hw1 = np.full((16, 20, 1), 128, dtype=np.uint8)
+        lines, needs_np = OPERATOR_TEMPLATES["geometric_rotateimage"]({"angle": 90, "scale": 1}, "img")
+        assert needs_np is False
+        scope = {"cv2": cv2, "img": hw1.copy()}
+        exec("\n".join(lines), scope)
+        assert scope["img"].shape == (20, 16, 1)
