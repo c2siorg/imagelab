@@ -1159,3 +1159,15 @@ def test_exported_median_blur_preserves_single_channel_3d():
     result = _run_exported_pipeline(code, hw1.copy())
     assert result.shape == (12, 16, 1)
     np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("step_type", ["filtering_erosion", "filtering_dilation"])
+def test_exported_erosion_and_dilation_preserve_single_channel_3d(step_type):
+    """Exported Erosion and Dilation preserve (H, W, 1) shape matching the operators."""
+    hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+    expected = OPERATOR_REGISTRY[step_type]({}).compute(hw1.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=step_type, params={})])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (12, 16, 1)
+    np.testing.assert_array_equal(result, expected)
