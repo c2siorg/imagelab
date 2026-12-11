@@ -1654,3 +1654,23 @@ def test_exported_scale_image_matches_the_operator(params, size):
     result = _run_exported_pipeline(code, image.copy())
     assert result.shape == expected.shape
     np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "op_type",
+    [
+        "drawingoperations_drawline",
+        "drawingoperations_drawarrowline",
+        "drawingoperations_drawcircle",
+        "drawingoperations_drawellipse",
+        "drawingoperations_drawrectangle",
+    ],
+)
+def test_exported_drawing_clamps_thickness_to_opencv_limit(op_type):
+    image = np.full((60, 60, 3), 200, dtype=np.uint8)
+    results = []
+    for thickness in (40000, 32767):
+        code, unsupported = export_pipeline_to_python([PipelineStep(type=op_type, params={"thickness": thickness})])
+        assert unsupported == []
+        results.append(_run_exported_pipeline(code, image))
+    np.testing.assert_array_equal(results[0], results[1])
