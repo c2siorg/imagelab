@@ -214,6 +214,12 @@ class TestErosion:
         result = Erosion({"point_x": point_x, "point_y": point_y}).compute(color_image)
         assert result.shape == color_image.shape
 
+    def test_single_channel_3d_preserves_shape(self):
+        hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+        result = Erosion({}).compute(hw1)
+        assert result.shape == (12, 16, 1)
+        assert result.dtype == np.uint8
+
 
 # Dilation
 
@@ -250,6 +256,12 @@ class TestDilation:
     def test_anchor_inside_kernel_is_accepted(self, color_image, point_x, point_y):
         result = Dilation({"point_x": point_x, "point_y": point_y}).compute(color_image)
         assert result.shape == color_image.shape
+
+    def test_single_channel_3d_preserves_shape(self):
+        hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+        result = Dilation({}).compute(hw1)
+        assert result.shape == (12, 16, 1)
+        assert result.dtype == np.uint8
 
 
 # Morphological

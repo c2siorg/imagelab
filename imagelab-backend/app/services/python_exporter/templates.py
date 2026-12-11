@@ -567,20 +567,26 @@ def _morph_kernel_params(params: dict) -> tuple[int, int, int, int]:
 def _dilate(params: dict, var: str) -> tuple[list[str], bool]:
     ksize, iters, px, py = _morph_kernel_params(params)
     code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, ({ksize}, {ksize}))",
         f"{var} = cv2.dilate({var}, _kernel, anchor=({px}, {py}), iterations={iters})",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
     ]
-    return code, False
+    return code, True
 
 
 @register("filtering_erosion")
 def _erode(params: dict, var: str) -> tuple[list[str], bool]:
     ksize, iters, px, py = _morph_kernel_params(params)
     code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, ({ksize}, {ksize}))",
         f"{var} = cv2.erode({var}, _kernel, anchor=({px}, {py}), iterations={iters})",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
     ]
-    return code, False
+    return code, True
 
 
 @register("filtering_morphological")
