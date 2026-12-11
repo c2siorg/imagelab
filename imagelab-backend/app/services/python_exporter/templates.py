@@ -1587,6 +1587,66 @@ def _filtering_laplacian(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("transformation_fftspectrum")
+def _fftspectrum(params: dict, var: str) -> tuple[list[str], bool]:
+    mode = str(params.get("mode", "SPECTRUM")).upper()
+    if mode not in ("SPECTRUM", "LOW_PASS", "HIGH_PASS"):
+        mode = "SPECTRUM"
+    cutoff = max(5, min(250, safe_int(params.get("cutoff_radius", 30), 30)))
+    log_scale = safe_bool(params.get("log_scale", True), True)
+
+    if mode == "SPECTRUM":
+        code = [
+            f"if {var}.ndim == 2:",
+            f"    _fft_g = {var}",
+            f"elif {var}.shape[2] == 1:",
+            f"    _fft_g = {var}[:, :, 0]",
+            f"elif {var}.shape[2] == 4:",
+            f"    _fft_g = cv2.cvtColor({var}, cv2.COLOR_BGRA2GRAY)",
+            "else:",
+            f"    _fft_g = cv2.cvtColor({var}, cv2.COLOR_BGR2GRAY)",
+            "_fft_mag = np.abs(np.fft.fftshift(np.fft.fft2(_fft_g.astype(np.float32))))",
+        ]
+        if log_scale:
+            code.append("_fft_mag = np.log1p(_fft_mag)")
+        code.extend(
+            [
+                "_fft_max = float(_fft_mag.max())",
+                "_fft_spec = np.clip((_fft_mag / _fft_max) * 255.0, 0, 255).astype(np.uint8)"
+                " if _fft_max > 0 else np.zeros_like(_fft_g)",
+                f"if {var}.ndim == 2:",
+                f"    {var} = _fft_spec",
+                f"elif {var}.shape[2] == 1:",
+                f"    {var} = _fft_spec[:, :, np.newaxis]",
+                f"elif {var}.shape[2] == 4:",
+                f"    {var} = np.dstack((cv2.cvtColor(_fft_spec, cv2.COLOR_GRAY2BGR), {var}[:, :, 3]))",
+                "else:",
+                f"    {var} = cv2.cvtColor(_fft_spec, cv2.COLOR_GRAY2BGR)",
+            ]
+        )
+        return code, True
+
+    op = "<=" if mode == "LOW_PASS" else ">"
+    code = [
+        f"_fft_h, _fft_w = {var}.shape[:2]",
+        "_fft_yy, _fft_xx = np.ogrid[:_fft_h, :_fft_w]",
+        f"_fft_mask = ((_fft_yy - _fft_h // 2) ** 2 + (_fft_xx - _fft_w // 2) ** 2) {op} {cutoff * cutoff}",
+        "def _fft_filt(_ch):",
+        "    _fs = np.fft.fftshift(np.fft.fft2(_ch.astype(np.float32))) * _fft_mask",
+        "    return np.clip(np.real(np.fft.ifft2(np.fft.ifftshift(_fs))), 0, 255).astype(np.uint8)",
+        f"if {var}.ndim == 2:",
+        f"    {var} = _fft_filt({var})",
+        f"elif {var}.shape[2] == 1:",
+        f"    {var} = _fft_filt({var}[:, :, 0])[:, :, np.newaxis]",
+        f"elif {var}.shape[2] == 4:",
+        f"    _fft_bgr = np.stack([_fft_filt({var}[:, :, _c]) for _c in range(3)], axis=2)",
+        f"    {var} = np.dstack((_fft_bgr, {var}[:, :, 3]))",
+        "else:",
+        f"    {var} = np.stack([_fft_filt({var}[:, :, _c]) for _c in range(3)], axis=2)",
+    ]
+    return code, True
+
+
 @register("transformation_laplacian")
 def _transformation_laplacian(params: dict, var: str) -> tuple[list[str], bool]:
     ksize = safe_int(params.get("ksize", 1), 1)
