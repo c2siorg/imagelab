@@ -358,6 +358,26 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     ],
     useCases: ["Removing salt-and-pepper noise while preserving hard edges."],
   },
+  blurring_stackblur: {
+    name: "Stack Blur",
+    description:
+      "Applies a fast O(1)-per-pixel StackBlur approximation of Gaussian smoothing (cv2.stackBlur), providing smooth falloff in constant time even for large kernel sizes.",
+    parameters: [
+      {
+        name: "Kernel Width",
+        description: "Horizontal blur kernel width (odd integer, 3 to 51). Default: 5.",
+      },
+      {
+        name: "Kernel Height",
+        description: "Vertical blur kernel height (odd integer, 3 to 51). Default: 5.",
+      },
+    ],
+    formula: "O(1)\\text{ per pixel triangular-weighted stack convolution}",
+    useCases: [
+      "Fast large-radius background bokeh and UI backdrop blurring.",
+      "High-throughput smoothing pipelines where Gaussian Blur is too slow.",
+    ],
+  },
 
   // --- Filtering ---
   filtering_bilateral: {

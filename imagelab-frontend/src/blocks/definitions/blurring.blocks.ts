@@ -40,4 +40,19 @@ export const blurringBlocks = [
     tooltip:
       "Applies median blur (kernel size must be odd) - Replaces each pixel with the median value of its neighbors defined by the kernel size. The kernel size must be an odd number of at least 3 (e.g., 3, 5, 7) to ensure a central pixel. Even values are automatically rounded up to the nearest odd number. This filter is effective at reducing salt-and-pepper noise while preserving edges.",
   },
+  {
+    type: "blurring_stackblur",
+    message0: "Stack Blur %1 Kernel width %2 %3 Kernel height %4",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_number", name: "width", value: 5, min: 3, max: 51, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "height", value: 5, min: 3, max: 51, precision: 1 },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "blurring_style",
+    tooltip:
+      "Applies fast O(1)-per-pixel StackBlur (cv2.stackBlur), closely approximating Gaussian blur in constant time regardless of kernel radius. Even kernel sizes are automatically rounded up to odd.",
+  },
 ];
