@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
+from app.operators.drawing import MAX_THICKNESS
 from app.utils.color import hex_to_draw_color
 
 
@@ -14,7 +15,7 @@ class DrawLine(BaseOperator):
             thickness_val = int(self.params.get("thickness", 2))
         except (TypeError, ValueError):
             thickness_val = 2
-        thickness = max(1, thickness_val)
+        thickness = max(1, min(MAX_THICKNESS, thickness_val))
         color = hex_to_draw_color(self.params.get("rgbcolors_input", "#2828cc"), result)
         x1_raw = self.params.get("starting_point_x1")
         if x1_raw is None:
