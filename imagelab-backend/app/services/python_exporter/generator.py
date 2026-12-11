@@ -44,6 +44,7 @@ OPERATOR_NAMES: dict[str, str] = {
     "imageconversions_colortobinary": "Color to Binary",
     "imageconversions_graytobinary": "Grayscale to Binary",
     "imageconversions_bitplaneslicing": "Bit-Plane Slicing",
+    "imageconversions_chromakey": "Chroma Key",
     "imageconversions_whitebalance": "White Balance",
     "blurring_applyblur": "Averaging Blur",
     "blurring_applygaussianblur": "Gaussian Blur",

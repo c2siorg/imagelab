@@ -310,6 +310,15 @@ export function validatePipelineGraph(
       // Calculate output channels for this node
       if (nodeType === "thresholding_inrange") {
         outputs[nodeId] = (node.params?.outputMode as string) === "masked_image" ? primary : 1;
+      } else if (nodeType === "imageconversions_chromakey") {
+        const mode = String(node.params?.output_mode ?? "BGRA_TRANSPARENT").toUpperCase();
+        if (primary === 1 || mode === "MASK") {
+          outputs[nodeId] = 1;
+        } else if (mode === "DESPILL_BLACK") {
+          outputs[nodeId] = primary;
+        } else {
+          outputs[nodeId] = 4;
+        }
       } else if (
         nodeType === "detection_cornerdetection" ||
         nodeType === "detection_orb" ||

@@ -281,6 +281,45 @@ def _gamma_correction(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("imageconversions_chromakey")
+def _chromakey(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.conversions.chroma_key import normalize_chroma_key_params
+
+    hue_tol, min_sat, min_val, feather, output_mode, key_bgr = normalize_chroma_key_params(params)
+
+    code = [
+        f"if {var}.ndim == 3 and {var}.shape[2] in (3, 4):",
+        f"    _ck_has_alpha = {var}.shape[2] == 4",
+        f"    _ck_bgr = {var}[:, :, :3].copy()",
+        "    _ck_hsv = cv2.cvtColor(_ck_bgr, cv2.COLOR_BGR2HSV)",
+        f"    _ck_th = int(cv2.cvtColor(np.array([[{list(key_bgr)!r}]], dtype=np.uint8), cv2.COLOR_BGR2HSV)[0, 0, 0])",
+        "    _ck_diff = np.abs(_ck_hsv[:, :, 0].astype(np.int16) - _ck_th)",
+        "    _ck_hdist = np.minimum(_ck_diff, 180 - _ck_diff)",
+        f"    _ck_keyed = (_ck_hdist <= {hue_tol}) & (_ck_hsv[:, :, 1] >= {min_sat}) & (_ck_hsv[:, :, 2] >= {min_val})",
+        "    _ck_alpha = np.where(_ck_keyed, np.uint8(0), np.uint8(255))",
+    ]
+    if feather >= 3:
+        code.append(f"    _ck_alpha = cv2.GaussianBlur(_ck_alpha, ({feather}, {feather}), 0)")
+    if output_mode == "MASK":
+        code.append(f"    {var} = _ck_alpha")
+    elif output_mode == "DESPILL_BLACK":
+        code.extend(
+            [
+                "    _ck_af = (_ck_alpha.astype(np.float32) / 255.0)[:, :, np.newaxis]",
+                "    _ck_out = np.clip(_ck_bgr.astype(np.float32) * _ck_af, 0, 255).astype(np.uint8)",
+                f"    {var} = np.dstack((_ck_out, {var}[:, :, 3])) if _ck_has_alpha else _ck_out",
+            ]
+        )
+    else:
+        code.extend(
+            [
+                f"    _ck_comb = np.minimum({var}[:, :, 3], _ck_alpha) if _ck_has_alpha else _ck_alpha",
+                f"    {var} = np.dstack((_ck_bgr, _ck_comb))",
+            ]
+        )
+    return code, True
+
+
 @register("imageconversions_whitebalance")
 def _whitebalance(params: dict, var: str) -> tuple[list[str], bool]:
     mode = str(params.get("mode", "GRAY_WORLD")).upper()
