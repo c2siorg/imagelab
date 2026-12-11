@@ -1193,7 +1193,13 @@ def _drawtext(params: dict, var: str) -> tuple[list[str], bool]:
 def _reflect(params: dict, var: str) -> tuple[list[str], bool]:
     flip_type = str(params.get("type", "X"))
     flip_code = FLIP_MAP.get(flip_type, 0)
-    return [f"{var} = cv2.flip({var}, {flip_code})"], False
+    code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.flip({var}, {flip_code})",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 @register("geometric_cropimage")
