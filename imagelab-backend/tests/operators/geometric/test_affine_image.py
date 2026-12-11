@@ -99,3 +99,10 @@ def test_translation_out_of_frame_clips_to_zero():
     image = _single_bright_pixel(x=10, y=10)
     result = AffineImage({"translate_x": 200, "translate_y": 200}).compute(image)
     assert result.max() == 0
+
+
+def test_single_channel_3d_preserves_shape():
+    hw1 = np.full((24, 32, 1), 128, dtype=np.uint8)
+    result = AffineImage({"translate_x": 4, "translate_y": 2}).compute(hw1)
+    assert result.shape == (24, 32, 1)
+    assert result.dtype == np.uint8

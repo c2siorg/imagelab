@@ -1284,6 +1284,7 @@ def _affine(params: dict, var: str) -> tuple[list[str], bool]:
         dy3 = f"{safe_float(params['dst_y3'])}" if "dst_y3" in params else dy3_def
 
         code = [
+            f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
             f"_h, _w = {var}.shape[:2]",
             f"_src = np.float32([[{sx1}, {sy1}], [{sx2}, {sy2}], [{sx3}, {sy3}]])",
             f"_dst = np.float32([[{dx1}, {dy1}], [{dx2}, {dy2}], [{dx3}, {dy3}]])",
@@ -1294,15 +1295,20 @@ def _affine(params: dict, var: str) -> tuple[list[str], bool]:
             "if abs(float(_twice_area)) >= 1e-6:",
             "    _m = cv2.getAffineTransform(_src, _dst)",
             f"    {var} = cv2.warpAffine({var}, _m, (_w, _h))",
+            f"if _had_singleton and {var}.ndim == 2:",
+            f"    {var} = {var}[:, :, np.newaxis]",
         ]
         return code, True
 
     tx = safe_float(params.get("translate_x", 0.0), 0.0)
     ty = safe_float(params.get("translate_y", 0.0), 0.0)
     code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"_h, _w = {var}.shape[:2]",
         f"_m = np.float32([[1, 0, {tx}], [0, 1, {ty}]])",
         f"{var} = cv2.warpAffine({var}, _m, (_w, _h))",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
     ]
     return code, True
 
