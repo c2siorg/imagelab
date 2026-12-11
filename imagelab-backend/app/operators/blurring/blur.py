@@ -17,9 +17,12 @@ class Blur(BaseOperator):
         validate_anchor_point(point_x, width_size, "pointX")
         validate_anchor_point(point_y, height_size, "pointY")
 
-        return cv2.blur(
+        result = cv2.blur(
             image,
             (width_size, height_size),  # OpenCV ksize convention: (width, height)
             anchor=(point_x, point_y),
             borderType=cv2.BORDER_DEFAULT,
         )
+        if image.ndim == 3 and image.shape[2] == 1 and result.ndim == 2:
+            result = result[:, :, np.newaxis]
+        return result

@@ -69,3 +69,9 @@ class TestGaussianBlurInvalidInput:
         # ValueError must be raised instead of silently accepting the input.
         with pytest.raises(ValueError):
             GaussianBlur({"widthSize": 4, "heightSize": 4}).compute(image)
+
+    def test_single_channel_3d_preserves_shape(self):
+        hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+        result = GaussianBlur({"widthSize": 3, "heightSize": 3}).compute(hw1)
+        assert result.shape == (12, 16, 1)
+        assert result.dtype == np.uint8
