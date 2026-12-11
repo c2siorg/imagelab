@@ -121,4 +121,28 @@ export const drawingBlocks = [
     tooltip:
       "Draws text at (x, y) on the image. x=0 is the left edge; y is the text baseline (bottom of most characters) — a value of at least 30 is needed to keep text visible at the top of a typical image. Adjust text, color, scale, and thickness as needed.",
   },
+  {
+    type: "drawingoperations_gridoverlay",
+    message0:
+      "Grid Overlay %1 Rows %2 %3 Columns %4 %5 Crosshair %6 %7 Color %8 %9 Thickness %10 %11 Opacity %12",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_number", name: "rows", value: 3, min: 1, max: 50, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "cols", value: 3, min: 1, max: 50, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_checkbox", name: "show_crosshair", checked: false },
+      { type: "input_dummy" },
+      { type: "field_colour", name: "color", colour: "#00ff00" },
+      { type: "input_dummy" },
+      { type: "field_number", name: "thickness", value: 1, min: 1, max: 20, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "opacity", value: 0.7, min: 0.1, max: 1.0, precision: 0.1 },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "drawing_style",
+    tooltip:
+      "Draws a configurable alignment grid (default 3x3 rule-of-thirds) and optional center crosshair with adjustable color, line thickness, and opacity.",
+  },
 ];

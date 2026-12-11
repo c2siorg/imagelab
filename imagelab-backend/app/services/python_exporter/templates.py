@@ -1134,6 +1134,54 @@ def _drawellipse(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
+@register("drawingoperations_gridoverlay")
+def _gridoverlay(params: dict, var: str) -> tuple[list[str], bool]:
+    rows = max(1, min(50, safe_int(params.get("rows", 3), 3)))
+    cols = max(1, min(50, safe_int(params.get("cols", 3), 3)))
+    show_crosshair = safe_bool(params.get("show_crosshair", False), False)
+    thickness = max(1, min(20, safe_int(params.get("thickness", 1), 1)))
+    opacity = max(0.1, min(1.0, safe_float(params.get("opacity", 0.7), 0.7)))
+    color = _get_bgr_color(params, key="color", default="#00ff00")
+
+    code = [
+        f"_gr_has_alpha = {var}.ndim == 3 and {var}.shape[2] == 4",
+        f"if {var}.ndim == 2:",
+        f"    _gr_base = cv2.cvtColor({var}, cv2.COLOR_GRAY2BGR)",
+        f"elif {var}.shape[2] == 1:",
+        f"    _gr_base = cv2.cvtColor({var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
+        "elif _gr_has_alpha:",
+        f"    _gr_base = {var}[:, :, :3].copy()",
+        "else:",
+        f"    _gr_base = {var}.copy()",
+        "_gr_h, _gr_w = _gr_base.shape[:2]",
+        "_gr_ov = _gr_base.copy()",
+        f"for _gr_r in range(1, {rows}):",
+        f"    _gr_y = int(round(_gr_r * _gr_h / {rows}))",
+        f"    cv2.line(_gr_ov, (0, _gr_y), (_gr_w - 1, _gr_y), {color}, {thickness})",
+        f"for _gr_c in range(1, {cols}):",
+        f"    _gr_x = int(round(_gr_c * _gr_w / {cols}))",
+        f"    cv2.line(_gr_ov, (_gr_x, 0), (_gr_x, _gr_h - 1), {color}, {thickness})",
+    ]
+    if show_crosshair:
+        code.extend(
+            [
+                "_gr_cx, _gr_cy = _gr_w // 2, _gr_h // 2",
+                "_gr_arm = max(8, min(_gr_w, _gr_h) // 10)",
+                "_gr_x1, _gr_x2 = max(0, _gr_cx - _gr_arm), min(_gr_w - 1, _gr_cx + _gr_arm)",
+                "_gr_y1, _gr_y2 = max(0, _gr_cy - _gr_arm), min(_gr_h - 1, _gr_cy + _gr_arm)",
+                f"cv2.line(_gr_ov, (_gr_x1, _gr_cy), (_gr_x2, _gr_cy), {color}, {thickness})",
+                f"cv2.line(_gr_ov, (_gr_cx, _gr_y1), (_gr_cx, _gr_y2), {color}, {thickness})",
+            ]
+        )
+    code.extend(
+        [
+            f"_gr_blend = cv2.addWeighted(_gr_ov, {opacity}, _gr_base, {1.0 - opacity}, 0.0)",
+            f"{var} = np.dstack((_gr_blend, {var}[:, :, 3])) if _gr_has_alpha else _gr_blend",
+        ]
+    )
+    return code, True
+
+
 @register("drawingoperations_drawrectangle")
 def _drawrect(params: dict, var: str) -> tuple[list[str], bool]:
     x1 = safe_int(params.get("starting_point_x", 0), 0)
