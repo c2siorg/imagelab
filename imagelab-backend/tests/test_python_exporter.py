@@ -1159,3 +1159,21 @@ def test_exported_median_blur_preserves_single_channel_3d():
     result = _run_exported_pipeline(code, hw1.copy())
     assert result.shape == (12, 16, 1)
     np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"translate_x": 4, "translate_y": 2},
+        {"src_x1": 0, "src_y1": 0, "dst_x1": 2, "dst_y1": 3},
+    ],
+)
+def test_exported_affine_preserves_single_channel_3d(params):
+    """Exported AffineImage preserves (H, W, 1) shape matching the operator."""
+    hw1 = np.full((16, 24, 1), 128, dtype=np.uint8)
+    expected = OPERATOR_REGISTRY["geometric_affineimage"](params).compute(hw1.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="geometric_affineimage", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (16, 24, 1)
+    np.testing.assert_array_equal(result, expected)
