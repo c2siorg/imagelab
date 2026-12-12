@@ -8,6 +8,7 @@ interface ShortcutHandlers {
   onRedo: () => void;
   workspace: Blockly.WorkspaceSvg | null;
   disabled?: boolean;
+  multiSelectedIds?: string[];
 }
 
 function isTypingInBlockly(): boolean {
@@ -28,6 +29,7 @@ export function useKeyboardShortcuts({
   onRedo,
   workspace,
   disabled = false,
+  multiSelectedIds = [],
 }: ShortcutHandlers) {
   useEffect(() => {
     if (disabled) return;
@@ -35,8 +37,23 @@ export function useKeyboardShortcuts({
     const handler = (e: KeyboardEvent) => {
       const meta = e.ctrlKey || e.metaKey;
 
-      // Delete/Backspace: remove selected Blockly block (not when typing)
+      // Delete/Backspace: remove the multi-selection, or the single selected block (not when typing)
       if ((e.key === "Delete" || e.key === "Backspace") && !isTypingInBlockly()) {
+        if (workspace && multiSelectedIds.length > 0) {
+          e.preventDefault();
+          // Also delete the block Blockly itself has selected, so every highlighted block is removed
+          const selected = Blockly.common.getSelected();
+          const ids =
+            selected instanceof Blockly.BlockSvg && !multiSelectedIds.includes(selected.id)
+              ? [...multiSelectedIds, selected.id]
+              : multiSelectedIds;
+          Blockly.Events.setGroup(true); // one undo step for the whole deletion
+          for (const id of ids) {
+            workspace.getBlockById(id)?.dispose(true, true);
+          }
+          Blockly.Events.setGroup(false);
+          return;
+        }
         if (workspace) {
           const selected = Blockly.common.getSelected();
           if (selected && selected instanceof Blockly.BlockSvg) {
@@ -87,5 +104,5 @@ export function useKeyboardShortcuts({
 
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [onRun, onDownload, onUndo, onRedo, workspace, disabled]);
+  }, [onRun, onDownload, onUndo, onRedo, workspace, disabled, multiSelectedIds]);
 }

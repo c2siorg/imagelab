@@ -75,3 +75,9 @@
   background-color: #1f2937 !important;
   color: #f9fafb !important;
 }
+
+/* Multi-selected blocks (Shift/Ctrl/Cmd-click) */
+.imagelab-multi-selected > .blocklyPath {
+  stroke: #f59e0b;
+  stroke-width: 3px;
+}
