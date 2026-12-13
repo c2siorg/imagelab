@@ -8,6 +8,11 @@ import { useStepInspection } from "./useStepInspection";
 
 type ExecutableGraph = ReturnType<typeof extractExecutableGraph>;
 
+// Shared across all hook mounts (Toolbar, StepResultsPane) so any new run
+// aborts any previous in-flight run and discards stale responses.
+let activeAbortController: AbortController | null = null;
+let executionSeq = 0;
+
 /**
  * Runs the workspace pipeline: extracts the graph, validates it (pausing for the
  * user's confirmation on warnings) and executes it. Spread `validationModalProps`
@@ -24,6 +29,11 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
     const { originalImage, imageFormat, setActiveStep, setError, setExecuting, setTiming } = store;
     if (!originalImage) return;
 
+    activeAbortController?.abort();
+    const controller = new AbortController();
+    activeAbortController = controller;
+    const seq = ++executionSeq;
+
     setExecuting(true);
     store.setPipelineStepCount(graph.nodes.length);
     setError(null);
@@ -36,11 +46,16 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
     store.setActiveStepHistogram(null);
 
     try {
-      const response = await executePipeline({
-        image: originalImage,
-        image_format: imageFormat,
-        graph,
-      });
+      const response = await executePipeline(
+        {
+          image: originalImage,
+          image_format: imageFormat,
+          graph,
+        },
+        controller.signal,
+      );
+
+      if (seq !== executionSeq) return;
 
       setTiming(response.timings ?? null);
       store.setExecutionId(response.execution_id ?? null);
@@ -62,6 +77,9 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
         }
       }
     } catch (err) {
+      if ((err instanceof DOMException && err.name === "AbortError") || seq !== executionSeq) {
+        return;
+      }
       if (err instanceof PipelineApiError) {
         setError(`Step execution failed in ${err.detail.step_type}: ${err.detail.message}`);
       } else if (err instanceof Error) {
@@ -71,7 +89,9 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
       }
       setTiming(null);
     } finally {
-      setExecuting(false);
+      if (seq === executionSeq) {
+        setExecuting(false);
+      }
     }
   };
 

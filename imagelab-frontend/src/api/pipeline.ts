@@ -28,11 +28,15 @@ function isPipelineExecutionError(data: unknown): data is PipelineExecutionError
   return typeof candidate.step_type === "string" && typeof candidate.message === "string";
 }
 
-export async function executePipeline(request: PipelineRequest): Promise<PipelineResponse> {
+export async function executePipeline(
+  request: PipelineRequest,
+  signal?: AbortSignal,
+): Promise<PipelineResponse> {
   const response = await fetch(`${API_URL}/api/v1/pipeline/executions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
+    signal,
   });
   if (!response.ok) {
     if (response.status === 400) {
