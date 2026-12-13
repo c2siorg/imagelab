@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlmodel import Session
 
 from app.database import get_db
@@ -23,6 +24,7 @@ from app.services.python_exporter import (
     export_pipeline_to_python,
     slugify_filename,
 )
+from app.services.quality_metrics import compute_quality_metrics
 from app.utils.image import decode_base64_image
 
 logger = logging.getLogger(__name__)
@@ -143,3 +145,35 @@ def export_python_pipeline(request: ExportPythonRequest, session: SessionDep):
     except Exception as e:
         logger.exception("Failed to export pipeline to Python")
         raise HTTPException(status_code=500, detail="Failed to export pipeline to Python script.") from e
+
+
+class QualityMetricsRequest(BaseModel):
+    original_image: str
+    processed_image: str
+
+
+class QualityMetricsResponse(BaseModel):
+    mse: float
+    mae: float
+    psnr: float | None
+    ssim: float
+
+
+@router.post("/v1/pipeline/metrics", response_model=QualityMetricsResponse)
+def get_quality_metrics(request: QualityMetricsRequest):
+    """Compute reference-based quality metrics (MSE, MAE, PSNR, SSIM) between two images."""
+    if not request.original_image.strip() or not request.processed_image.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Both original_image and processed_image must be non-empty base64 strings.",
+        )
+    try:
+        ref = decode_base64_image(request.original_image)
+        tgt = decode_base64_image(request.processed_image)
+        metrics = compute_quality_metrics(ref, tgt)
+        return QualityMetricsResponse(**metrics)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except Exception as e:
+        logger.exception("Failed to compute quality metrics")
+        raise HTTPException(status_code=500, detail="Failed to compute quality metrics.") from e
