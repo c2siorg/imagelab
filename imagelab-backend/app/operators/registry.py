@@ -51,6 +51,8 @@ from app.operators.filtering.dilation import Dilation
 from app.operators.filtering.edge_preserving import EdgePreservingFilter
 from app.operators.filtering.emboss import EmbossFilter
 from app.operators.filtering.erosion import Erosion
+from app.operators.filtering.fft_spectrum import FFTSpectrum
+from app.operators.filtering.frequency_filter import FrequencyFilter
 from app.operators.filtering.gabor_filter import GaborFilter
 from app.operators.filtering.hough_circles import HoughCircles
 from app.operators.filtering.hough_lines import HoughLines
@@ -140,6 +142,8 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "filtering_houghcircles": HoughCircles,
     "filtering_sharpen": Sharpen,
     "filtering_stylization": Stylization,
+    "filtering_fftspectrum": FFTSpectrum,
+    "filtering_frequencyfilter": FrequencyFilter,
     "filtering_unsharpmask": UnsharpMask,
     "filtering_pyramidup": PyramidUp,
     "filtering_pyramiddown": PyramidDown,

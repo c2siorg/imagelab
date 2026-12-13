@@ -120,6 +120,8 @@ export const categories: CategoryInfo[] = [
       { type: "filtering_edgepreserving", label: "Edge-Preserving Filter" },
       { type: "filtering_emboss", label: "Emboss Filter" },
       { type: "filtering_lsd", label: "Line Segment Detector" },
+      { type: "filtering_fftspectrum", label: "2D FFT Spectrum" },
+      { type: "filtering_frequencyfilter", label: "Frequency Filter" },
     ],
   },
   {

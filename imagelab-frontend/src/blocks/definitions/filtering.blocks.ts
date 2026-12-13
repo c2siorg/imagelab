@@ -423,4 +423,60 @@ export const filteringBlocks = [
     tooltip:
       "Applies a directional 3x3 emboss relief filter to highlight edges with a 3D raised appearance. Configure light direction, relief strength, midtone bias (default 128), and optional grayscale output.",
   },
+  {
+    type: "filtering_fftspectrum",
+    message0: "2D FFT Spectrum",
+    previousStatement: null,
+    nextStatement: null,
+    style: "filtering_style",
+    tooltip: "Computes the centered 2D FFT log-magnitude spectrum for frequency-domain inspection.",
+  },
+  {
+    type: "filtering_frequencyfilter",
+    message0: "Frequency Filter %1 Type %2 %3 Mode %4 %5 Cutoff D0 %6 %7 Order (Butterworth) %8",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "filter_type",
+        options: [
+          ["Gaussian", "GAUSSIAN"],
+          ["Butterworth", "BUTTERWORTH"],
+          ["Ideal", "IDEAL"],
+        ],
+      },
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "pass_mode",
+        options: [
+          ["Low-Pass", "LOW_PASS"],
+          ["High-Pass", "HIGH_PASS"],
+        ],
+      },
+      { type: "input_dummy" },
+      {
+        type: "field_number",
+        name: "d0",
+        value: 30,
+        min: 1,
+        max: 500,
+        precision: 1,
+      },
+      { type: "input_dummy" },
+      {
+        type: "field_number",
+        name: "order",
+        value: 2,
+        min: 1,
+        max: 10,
+        precision: 1,
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "filtering_style",
+    tooltip:
+      "Applies Ideal, Butterworth, or Gaussian Low-Pass / High-Pass filtering in the 2D FFT frequency domain and reconstructs the image.",
+  },
 ];

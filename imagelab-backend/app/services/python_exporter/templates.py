@@ -2850,6 +2850,80 @@ def _qrcodedetection(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
+@register("filtering_fftspectrum")
+def _fft_spectrum(params: dict, var: str) -> tuple[list[str], bool]:
+    code = [
+        f"if {var}.ndim == 2:",
+        f"    _fft_gray = {var}",
+        f"elif {var}.shape[2] == 1:",
+        f"    _fft_gray = {var}[:, :, 0]",
+        "else:",
+        f"    _fft_gray = cv2.cvtColor({var}[:, :, :3], cv2.COLOR_BGR2GRAY)",
+        "_fft_mag = np.log1p(np.abs(np.fft.fftshift(np.fft.fft2(_fft_gray.astype(np.float32)))))",
+        "_fft_max = float(_fft_mag.max())",
+        "_fft_u8 = np.clip((_fft_mag / _fft_max) * 255.0 if _fft_max > 0 else _fft_mag, 0, 255).astype(np.uint8)",
+        f"if {var}.ndim == 2:",
+        f"    {var} = _fft_u8",
+        f"elif {var}.shape[2] == 1:",
+        f"    {var} = _fft_u8[:, :, np.newaxis]",
+        f"elif {var}.shape[2] == 4:",
+        f"    {var} = np.dstack((cv2.cvtColor(_fft_u8, cv2.COLOR_GRAY2BGR), {var}[:, :, 3]))",
+        "else:",
+        f"    {var} = cv2.cvtColor(_fft_u8, cv2.COLOR_GRAY2BGR)",
+    ]
+    return code, True
+
+
+@register("filtering_frequencyfilter")
+def _frequency_filter(params: dict, var: str) -> tuple[list[str], bool]:
+    filter_type = str(params.get("filter_type", "GAUSSIAN")).upper()
+    if filter_type not in ("IDEAL", "BUTTERWORTH", "GAUSSIAN"):
+        filter_type = "GAUSSIAN"
+    pass_mode = str(params.get("pass_mode", "LOW_PASS")).upper()
+    if pass_mode not in ("LOW_PASS", "HIGH_PASS"):
+        pass_mode = "LOW_PASS"
+    d0 = max(1.0, min(500.0, safe_float(params.get("d0", 30.0), 30.0)))
+    order = max(1, min(10, safe_int(params.get("order", 2), 2)))
+
+    code = [
+        f"_ff_r, _ff_c = {var}.shape[:2]",
+        "_ff_y = np.arange(_ff_r, dtype=np.float32)[:, np.newaxis] - (_ff_r // 2)",
+        "_ff_x = np.arange(_ff_c, dtype=np.float32)[np.newaxis, :] - (_ff_c // 2)",
+        "_ff_d = np.sqrt(_ff_x * _ff_x + _ff_y * _ff_y)",
+    ]
+    if filter_type == "IDEAL":
+        code.append(f"_ff_mask = (_ff_d <= {d0}).astype(np.float32)")
+    elif filter_type == "BUTTERWORTH":
+        code.extend(
+            [
+                "_ff_sd = np.where(_ff_d == 0, 1e-6, _ff_d)",
+                f"_ff_bw = 1.0 / (1.0 + (_ff_sd / {d0}) ** (2 * {order}))",
+                "_ff_mask = np.where(_ff_d == 0, 1.0, _ff_bw).astype(np.float32)",
+            ]
+        )
+    else:
+        code.append(f"_ff_mask = np.exp(-(_ff_d * _ff_d) / (2.0 * {d0} * {d0})).astype(np.float32)")
+    if pass_mode == "HIGH_PASS":
+        code.append("_ff_mask = 1.0 - _ff_mask")
+    code.extend(
+        [
+            "def _ff_apply(_ch):",
+            "    _f = np.fft.fftshift(np.fft.fft2(_ch.astype(np.float32))) * _ff_mask",
+            "    return np.clip(np.real(np.fft.ifft2(np.fft.ifftshift(_f))), 0, 255).astype(np.uint8)",
+            f"if {var}.ndim == 2:",
+            f"    {var} = _ff_apply({var})",
+            f"elif {var}.shape[2] == 1:",
+            f"    {var} = _ff_apply({var}[:, :, 0])[:, :, np.newaxis]",
+            f"elif {var}.shape[2] == 4:",
+            f"    _ff_bgr = np.stack([_ff_apply({var}[:, :, _c]) for _c in range(3)], axis=2)",
+            f"    {var} = np.dstack((_ff_bgr, {var}[:, :, 3]))",
+            "else:",
+            f"    {var} = np.stack([_ff_apply({var}[:, :, _c]) for _c in range(3)], axis=2)",
+        ]
+    )
+    return code, True
+
+
 # ── Arithmetic ────────────────────────────────────────────────────────────────
 @register("arithmetic_addweighted")
 def _add_weighted(params: dict, var: str) -> tuple[list[str], bool]:

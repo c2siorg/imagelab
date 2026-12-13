@@ -1571,4 +1571,26 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Detecting round or elongated objects in robotics and automated sorting.",
     ],
   },
+  filtering_fftspectrum: {
+    name: "2D FFT Spectrum",
+    description:
+      "Computes the centered 2D Fast Fourier Transform (FFT) and renders the log-scaled magnitude spectrum.",
+    parameters: [],
+    useCases: ["Inspecting dominant spatial frequencies and periodic noise patterns."],
+  },
+  filtering_frequencyfilter: {
+    name: "Frequency Filter",
+    description:
+      "Applies Ideal, Butterworth, or Gaussian Low-Pass / High-Pass filtering in the 2D frequency domain and reconstructs the spatial image via Inverse FFT.",
+    parameters: [
+      { name: "Type", description: "Filter shape: Gaussian, Butterworth, or Ideal." },
+      { name: "Mode", description: "Low-Pass (smoothing) or High-Pass (edge/detail emphasis)." },
+      { name: "Cutoff D0", description: "Cutoff frequency radius in pixels (1 to 500)." },
+      { name: "Order", description: "Filter roll-off order for Butterworth filters (1 to 10)." },
+    ],
+    useCases: [
+      "Removing high-frequency noise with Low-Pass filtering.",
+      "Isolating edges and fine details with High-Pass filtering.",
+    ],
+  },
 };
