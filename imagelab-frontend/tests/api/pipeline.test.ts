@@ -52,3 +52,47 @@ describe("executePipeline error handling", () => {
     );
   });
 });
+
+describe("exportPipelineAsNotebook", () => {
+  it("posts to /api/v1/pipeline/export-notebook and returns notebook payload", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          success: true,
+          code: '{"nbformat":4}',
+          filename: "test.ipynb",
+          unsupported_operators: [],
+        }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const { exportPipelineAsNotebook } = await import("../../src/api/pipeline");
+    const result = await exportPipelineAsNotebook({
+      pipeline: [],
+      pipeline_name: "Test",
+    });
+
+    expect(result.filename).toBe("test.ipynb");
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/pipeline/export-notebook"),
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("includes server error body when export fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        text: () => Promise.resolve("Invalid graph"),
+      }),
+    );
+
+    const { exportPipelineAsNotebook } = await import("../../src/api/pipeline");
+    await expect(exportPipelineAsNotebook({ pipeline: [], pipeline_name: "Test" })).rejects.toThrow(
+      "Exporting pipeline as Notebook failed (400): Invalid graph",
+    );
+  });
+});
