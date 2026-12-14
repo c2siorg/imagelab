@@ -18,6 +18,7 @@ from app.operators.conversions.bgr_to_ycrcb import BgrToYcrcb
 from app.operators.conversions.bit_plane_slicing import BitPlaneSlicing
 from app.operators.conversions.brightness_and_contrast import BrightnessAndContrast
 from app.operators.conversions.channel_split import ChannelSplit
+from app.operators.conversions.chroma_key import ChromaKey
 from app.operators.conversions.clahe import ClaheImage
 from app.operators.conversions.color_maps import ColorMaps
 from app.operators.conversions.color_to_binary import ColorToBinary
@@ -120,6 +121,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "imageconversions_brightnessandcontrast": BrightnessAndContrast,
     "imageconversions_gammacorrection": GammaCorrection,
     "imageconversions_bitplaneslicing": BitPlaneSlicing,
+    "imageconversions_chromakey": ChromaKey,
     "imageconversions_whitebalance": WhiteBalance,
     # Drawing
     "drawingoperations_drawline": DrawLine,

@@ -231,6 +231,32 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Warming or cooling photographic mood in post-processing pipelines.",
     ],
   },
+  imageconversions_chromakey: {
+    name: "Chroma Key",
+    description:
+      "Performs HSV-space chroma key background removal (green screen / blue screen), outputting a transparent BGRA image, a binary alpha mask, or a blacked-out background.",
+    parameters: [
+      { name: "Key Color", description: "Target backdrop hex color (default: #00ff00 green)." },
+      { name: "Hue Tolerance", description: "Allowed hue distance in OpenCV HSV units (1 to 60)." },
+      {
+        name: "Min Saturation",
+        description: "Minimum saturation floor (0 to 255) to avoid keying gray.",
+      },
+      {
+        name: "Min Value",
+        description: "Minimum brightness floor (0 to 255) to avoid keying shadows.",
+      },
+      { name: "Feather", description: "Optional Gaussian alpha edge feathering kernel (0 to 21)." },
+      {
+        name: "Output Mode",
+        description: "BGRA_TRANSPARENT, MASK, or DESPILL_BLACK.",
+      },
+    ],
+    useCases: [
+      "Green/blue screen studio backdrop removal and compositing.",
+      "Generating transparent-background foreground cutouts.",
+    ],
+  },
   imageconversions_colormaps: {
     name: "Color Maps",
     description:
