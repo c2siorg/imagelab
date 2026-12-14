@@ -26,6 +26,8 @@ class KMeansSegmentation(BaseOperator):
 
         criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, max_iter, epsilon)
         # Seed OpenCV's random starting centres so the same settings give the same result
+        # cv2.setRNGSeed sets OpenCV's global RNG for this thread, so other operators using it are
+        # affected too. This is fine because the seed is set again on every K-Means run.
         cv2.setRNGSeed(seed)
         _, labels, centers = cv2.kmeans(pixel_values, k, None, criteria, attempts, cv2.KMEANS_RANDOM_CENTERS)
 
