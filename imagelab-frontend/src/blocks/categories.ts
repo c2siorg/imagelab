@@ -104,6 +104,7 @@ export const categories: CategoryInfo[] = [
       { type: "filtering_bilateral", label: "Bilateral Filter" },
       { type: "filtering_sharpen", label: "Sharpen" },
       { type: "filtering_unsharpmask", label: "Unsharp Masking" },
+      { type: "filtering_dog", label: "Difference of Gaussians" },
       { type: "filtering_pyramidup", label: "Pyramid Up" },
       { type: "filtering_boxfilter", label: "Box Filter" },
       { type: "filtering_pyramiddown", label: "Pyramid Down" },

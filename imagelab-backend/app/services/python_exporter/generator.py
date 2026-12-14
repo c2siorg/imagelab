@@ -60,6 +60,7 @@ OPERATOR_NAMES: dict[str, str] = {
     "filtering_sharpen": "Sharpen Filter",
     "filtering_stylization": "Non-Photorealistic Stylization",
     "filtering_unsharpmask": "Unsharp Masking",
+    "filtering_dog": "Difference of Gaussians",
     "filtering_pyramiddown": "Pyramid Down",
     "filtering_pyramidup": "Pyramid Up",
     "filtering_erosion": "Erosion",

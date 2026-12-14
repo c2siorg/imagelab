@@ -310,6 +310,9 @@ export function validatePipelineGraph(
       // Calculate output channels for this node
       if (nodeType === "thresholding_inrange") {
         outputs[nodeId] = (node.params?.outputMode as string) === "masked_image" ? primary : 1;
+      } else if (nodeType === "filtering_dog") {
+        const mode = String(node.params?.output_mode ?? "GRAYSCALE").toUpperCase();
+        outputs[nodeId] = mode === "PRESERVE_CHANNELS" || primary === 4 ? primary : 1;
       } else if (
         nodeType === "detection_cornerdetection" ||
         nodeType === "detection_orb" ||
