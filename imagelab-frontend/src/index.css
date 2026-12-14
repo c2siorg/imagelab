@@ -75,3 +75,26 @@
   background-color: #1f2937 !important;
   color: #f9fafb !important;
 }
+
+/* Multi-select block outline */
+.blocklySvg .imagelab-multi-selected > .blocklyPath {
+  stroke: #06b6d4 !important;
+  stroke-width: 3px !important;
+  stroke-dasharray: 6 3;
+  filter: drop-shadow(0 0 4px rgba(6, 182, 212, 0.55));
+}
+
+/* Canvas marquee selection box */
+.imagelab-marquee-box {
+  position: absolute;
+  pointer-events: none;
+  z-index: 40;
+  border: 1.5px solid #06b6d4;
+  background-color: rgba(6, 182, 212, 0.14);
+  border-radius: 3px;
+}
+
+.dark .imagelab-marquee-box {
+  border-color: #22d3ee;
+  background-color: rgba(34, 211, 238, 0.18);
+}
