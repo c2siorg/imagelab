@@ -72,6 +72,7 @@ GRAY_TO_BGR_OPERATORS = {
     "drawingoperations_drawrectangle",
     "drawingoperations_drawtext",
     "detection_smiledetection",
+    "augmentation_duotone",
     "augmentation_sepiafilter",
 }
 CONTROL_BRANCHES = {"macro_blend": ("left", "right"), "macro_if_else": ("then", "else")}

@@ -1571,4 +1571,35 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Detecting round or elongated objects in robotics and automated sorting.",
     ],
   },
+  augmentation_duotone: {
+    name: "Duotone Filter",
+    category: "Augmentation",
+    summary:
+      "Maps image luminance to a smooth two-color gradient between user-chosen shadow and highlight colors.",
+    parameters: [
+      {
+        name: "Shadow Color",
+        description: "Color mapped to dark/shadow luminance values. Default: #1a1a40.",
+      },
+      {
+        name: "Highlight Color",
+        description: "Color mapped to bright/highlight luminance values. Default: #ff9933.",
+      },
+      {
+        name: "Strength",
+        description: "Blend factor between the original image (0.0) and full duotone output (1.0).",
+      },
+      {
+        name: "Contrast",
+        description: "Midpoint luminance contrast multiplier (0.5–2.0). Default: 1.0.",
+      },
+    ],
+    formula:
+      "t = clip((L/255 - 0.5) · contrast + 0.5, 0, 1); out = (1 - t)·C_shadow + t·C_highlight",
+    useCases: [
+      "Editorial and poster-style split-tone color grading.",
+      "Standardizing visual mood across dataset augmentations.",
+      "Highlighting tonal separation in grayscale photography.",
+    ],
+  },
 };
