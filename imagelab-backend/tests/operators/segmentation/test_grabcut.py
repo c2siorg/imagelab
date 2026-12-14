@@ -83,3 +83,30 @@ class TestGrabCutSegmentation:
             actual = _run_exported_pipeline(code, img.copy())
             assert actual.shape == expected.shape
             np.testing.assert_array_equal(actual, expected)
+
+    @staticmethod
+    def _ambiguous_image() -> np.ndarray:
+        # A soft object on a blurred, noisy background, where GrabCut's result depends on its random start
+        img = cv2.GaussianBlur(np.random.default_rng(0).integers(0, 256, (64, 64, 3), dtype=np.uint8), (9, 9), 0)
+        cv2.circle(img, (32, 32), 16, (60, 160, 90), -1)
+        return cv2.GaussianBlur(img, (5, 5), 0)
+
+    def test_same_result_whatever_the_rng_state(self):
+        image = self._ambiguous_image()
+        results = []
+        for seed in range(5):
+            cv2.setRNGSeed(seed)  # e.g. the state left behind by an earlier K-Means block
+            results.append(GrabCutSegmentation({"output_mode": "MASK"}).compute(image.copy()))
+        for result in results[1:]:
+            np.testing.assert_array_equal(result, results[0])
+
+    def test_exported_script_matches_whatever_the_rng_state(self):
+        image = self._ambiguous_image()
+        params = {"output_mode": "MASK"}
+        code, _ = export_pipeline_to_python([PipelineStep(type="segmentation_grabcut", params=params)])
+        assert "cv2.setRNGSeed(0)" in code
+
+        cv2.setRNGSeed(3)
+        expected = GrabCutSegmentation(params).compute(image.copy())
+        cv2.setRNGSeed(11)
+        np.testing.assert_array_equal(_run_exported_pipeline(code, image.copy()), expected)
