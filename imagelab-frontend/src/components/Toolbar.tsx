@@ -25,6 +25,7 @@ import { usePipelineStore } from "../store/pipelineStore";
 import { exportPipelineAsPython } from "../api/pipeline";
 import { extractExecutableGraph } from "../hooks/usePipeline";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
+import { useMultiSelect } from "../hooks/useMultiSelect";
 import { usePipelineRun } from "../hooks/usePipelineRun";
 import { getSelectedBlocks, getBlocksBetween } from "../utils/extractMacroGraph";
 import { loadWorkspaceState } from "../utils/workspaceLoad";
@@ -327,6 +328,11 @@ export default function Toolbar({ workspace }: ToolbarProps) {
     return () => window.removeEventListener("keydown", handler);
   }, [showSaveModal]);
 
+  const { selectedIds: multiSelectedIds, clearSelection: clearMultiSelect } = useMultiSelect(
+    workspace,
+    { enabled: selectionPhase === "idle" && !isReadOnly, readOnly: isReadOnly },
+  );
+
   // Register global keyboard shortcuts
   useKeyboardShortcuts({
     onRun: handleRun,
@@ -335,6 +341,8 @@ export default function Toolbar({ workspace }: ToolbarProps) {
     onRedo: handleRedo,
     workspace,
     disabled: showSaveModal,
+    multiSelectedIds,
+    onClearMultiSelect: clearMultiSelect,
   });
 
   const iconBtn =
