@@ -21,6 +21,7 @@ from app.services.python_exporter import (
     export_pipeline_to_python,
     slugify_filename,
 )
+from app.services.python_exporter.notebook import build_notebook_json
 from app.utils.image import decode_base64_image
 
 logger = logging.getLogger(__name__)
@@ -129,3 +130,44 @@ def export_python_pipeline(request: ExportPythonRequest, session: SessionDep):
     except Exception as e:
         logger.exception("Failed to export pipeline to Python")
         raise HTTPException(status_code=500, detail="Failed to export pipeline to Python script.") from e
+
+
+@router.post("/v1/pipeline/export-notebook", response_model=ExportPythonResponse)
+def export_notebook_pipeline(request: ExportPythonRequest, session: SessionDep):
+    """Export a pipeline or graph as a runnable Jupyter Notebook (.ipynb)."""
+    try:
+        if request.graph is not None:
+            code, unsupported = export_graph_to_python(
+                graph=request.graph,
+                session=session,
+                pipeline_name=request.pipeline_name,
+                input_default=request.input_filename,
+                output_default=request.output_filename,
+            )
+        else:
+            code, unsupported = export_pipeline_to_python(
+                steps=request.pipeline or [],
+                pipeline_name=request.pipeline_name,
+                input_default=request.input_filename,
+                output_default=request.output_filename,
+            )
+
+        py_filename = slugify_filename(request.pipeline_name)
+        ipynb_filename = py_filename[:-3] + ".ipynb" if py_filename.endswith(".py") else f"{py_filename}.ipynb"
+        notebook_json = build_notebook_json(
+            code=code,
+            pipeline_name=request.pipeline_name,
+            input_filename=request.input_filename,
+            output_filename=request.output_filename,
+        )
+        return ExportPythonResponse(
+            success=True,
+            code=notebook_json,
+            filename=ipynb_filename,
+            unsupported_operators=unsupported,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except Exception as e:
+        logger.exception("Failed to export pipeline to Jupyter Notebook")
+        raise HTTPException(status_code=500, detail="Failed to export pipeline to Jupyter Notebook.") from e

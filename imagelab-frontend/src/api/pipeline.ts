@@ -67,6 +67,20 @@ export async function inspectPipelineStep(
   return response.json();
 }
 
+export async function exportPipelineAsNotebook(
+  request: ExportPythonRequest,
+): Promise<ExportPythonResponse> {
+  const response = await fetch(`${API_URL}/api/v1/pipeline/export-notebook`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  if (!response.ok) {
+    throw new Error(`Notebook export failed with status ${response.status}`);
+  }
+  return response.json();
+}
+
 export async function exportPipelineAsPython(
   request: ExportPythonRequest,
 ): Promise<ExportPythonResponse> {
