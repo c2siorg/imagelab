@@ -22,6 +22,8 @@ class KMeansSegmentation(BaseOperator):
         seed = max(0, min(99999, int(self.params.get("seed", 0))))
 
         pixel_values = image.reshape((-1, 3))
+        if pixel_values.shape[0] < k:
+            raise ValueError(f"Requested {k} clusters, but the image has only {pixel_values.shape[0]} pixels.")
         pixel_values = np.float32(pixel_values)
 
         criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, max_iter, epsilon)
