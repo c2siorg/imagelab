@@ -133,6 +133,31 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Correcting skew, aligning images, generating training data with shear or rotation jitter.",
     ],
   },
+  geometric_shear: {
+    name: "Shear Transform",
+    description:
+      "Applies a centered 2D affine shear along the X and/or Y axes using cv2.warpAffine, slanting the image horizontally or vertically while keeping the center stationary.",
+    parameters: [
+      {
+        name: "Horizontal (X)",
+        description: "Horizontal shear factor (-1.0 to 1.0). Default: 0.2.",
+      },
+      {
+        name: "Vertical (Y)",
+        description: "Vertical shear factor (-1.0 to 1.0). Default: 0.0.",
+      },
+      {
+        name: "Border Mode",
+        description:
+          "Extrapolation mode for exposed borders (Constant, Replicate, or Reflect 101).",
+      },
+    ],
+    formula: "M = \\begin{bmatrix} 1 & s_x & -s_x c_y \\\\ s_y & 1 & -s_y c_x \\end{bmatrix}",
+    useCases: [
+      "Correcting italic slant or camera skew in OCR and document pipelines.",
+      "Geometric shear augmentation for vision training datasets.",
+    ],
+  },
   geometric_scaleimage: {
     name: "Scale Image",
     description: "Resizes the image to specified dimensions or scale factors using interpolation.",

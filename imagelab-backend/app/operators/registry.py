@@ -70,6 +70,7 @@ from app.operators.geometric.reflect_image import ReflectImage
 from app.operators.geometric.resize_image import ResizeImage
 from app.operators.geometric.rotate_image import RotateImage
 from app.operators.geometric.scale_image import ScaleImage
+from app.operators.geometric.shear_image import ShearImage
 from app.operators.segmentation.connected_components import ConnectedComponents
 from app.operators.segmentation.grabcut import GrabCutSegmentation
 from app.operators.segmentation.kmeans_segmentation import KMeansSegmentation
@@ -101,6 +102,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "geometric_scaleimage": ScaleImage,
     "geometric_affineimage": AffineImage,
     "geometric_perspectivetransform": PerspectiveTransform,
+    "geometric_shear": ShearImage,
     "geometric_cropimage": CropImage,
     # Conversions
     "imageconversions_clahe": ClaheImage,
