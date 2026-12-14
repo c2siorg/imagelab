@@ -57,3 +57,11 @@ def test_non_square_image_keeps_orientation():
     assert _bright_pixel_position(ReflectImage({"type": "X"}).compute(image)) == (27, 5)
     assert _bright_pixel_position(ReflectImage({"type": "Y"}).compute(image)) == (2, 84)
     assert _bright_pixel_position(ReflectImage({"type": "Both"}).compute(image)) == (27, 84)
+
+
+def test_single_channel_3d_preserves_shape():
+    hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+    for flip_type in ("X", "Y", "Both"):
+        result = ReflectImage({"type": flip_type}).compute(hw1)
+        assert result.shape == (12, 16, 1)
+        assert result.dtype == np.uint8
