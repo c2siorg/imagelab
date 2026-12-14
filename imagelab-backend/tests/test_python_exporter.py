@@ -1211,6 +1211,25 @@ def test_exported_pyramid_preserves_single_channel_3d(step_type, expected_shape)
 
 
 @pytest.mark.parametrize(
+    "params",
+    [
+        {"fx": 0.0, "fy": 1.0},
+        {"fx": 1.0, "fy": 0.0},
+        {"fx": -1.0, "fy": 1.0},
+        {"fx": 1.0, "fy": -0.5},
+    ],
+)
+def test_exported_scale_image_rejects_nonpositive_factors(params):
+    """ScaleImage.compute rejects these, so the export must not emit a 1-pixel resize instead."""
+    image = np.full((24, 24, 3), 128, dtype=np.uint8)
+    with pytest.raises(ValueError):
+        OPERATOR_REGISTRY["geometric_scaleimage"](params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="geometric_scaleimage", params=params)])
+    assert unsupported == ["geometric_scaleimage"]
+    assert "cv2.resize" not in code
+
+
+@pytest.mark.parametrize(
     ("params", "size"),
     [
         ({"fx": 0.01, "fy": 0.01}, (1080, 1920)),

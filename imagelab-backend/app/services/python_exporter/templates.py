@@ -1272,6 +1272,10 @@ def _rotate(params: dict, var: str) -> tuple[list[str], bool]:
 def _scale(params: dict, var: str) -> tuple[list[str], bool]:
     fx = safe_float(params.get("fx", 1.0), 1.0)
     fy = safe_float(params.get("fy", 1.0), 1.0)
+    if fx <= 0:
+        raise ValueError(f"fx must be greater than 0, got {fx}")
+    if fy <= 0:
+        raise ValueError(f"fy must be greater than 0, got {fy}")
     interp_name = str(params.get("interpolation", "LINEAR")).upper()
     interp = INTERPOLATION_MAP.get(interp_name, "cv2.INTER_LINEAR")
     code = [
