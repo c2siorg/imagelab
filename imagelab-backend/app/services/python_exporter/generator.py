@@ -48,6 +48,7 @@ OPERATOR_NAMES: dict[str, str] = {
     "blurring_applyblur": "Averaging Blur",
     "blurring_applygaussianblur": "Gaussian Blur",
     "blurring_applymedianblur": "Median Blur",
+    "blurring_stackblur": "Stack Blur",
     "filtering_boxfilter": "Box Filter",
     "filtering_bilateral": "Bilateral Filter",
     "filtering_cannyedge": "Canny Edge Detection",

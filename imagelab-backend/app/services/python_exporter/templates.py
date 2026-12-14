@@ -482,6 +482,23 @@ def _median_blur(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("blurring_stackblur")
+def _stack_blur(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.blurring.stack_blur import normalize_stack_blur_params
+
+    kw, kh = normalize_stack_blur_params(params)
+    code = [
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    {var} = np.dstack((cv2.stackBlur({var}[:, :, :3], ({kw}, {kh})), {var}[:, :, 3]))",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _sb_res = cv2.stackBlur({var}[:, :, 0], ({kw}, {kh}))",
+        f"    {var} = _sb_res[:, :, np.newaxis] if _sb_res.ndim == 2 else _sb_res",
+        "else:",
+        f"    {var} = cv2.stackBlur({var}, ({kw}, {kh}))",
+    ]
+    return code, True
+
+
 # ── Filtering ─────────────────────────────────────────────────────────────────
 @register("filtering_bilateral")
 def _bilateral(params: dict, var: str) -> tuple[list[str], bool]:
