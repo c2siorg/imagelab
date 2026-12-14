@@ -1571,4 +1571,39 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Detecting round or elongated objects in robotics and automated sorting.",
     ],
   },
+  filtering_dog: {
+    name: "Difference of Gaussians",
+    category: "Filtering",
+    summary:
+      "Band-pass edge enhancement filter computed by subtracting a wider Gaussian blur from a narrower Gaussian blur.",
+    parameters: [
+      {
+        name: "Sigma Low",
+        description: "Standard deviation of the narrower Gaussian blur (0.3–15.0). Default: 1.0.",
+      },
+      {
+        name: "Sigma High",
+        description: "Standard deviation of the wider Gaussian blur (0.5–25.0). Default: 2.5.",
+      },
+      {
+        name: "Kernel Size",
+        description: "Optional odd kernel size (0 lets OpenCV compute it from sigma).",
+      },
+      {
+        name: "Normalize",
+        description: "Scales the positive difference response to 0–255 when enabled.",
+      },
+      {
+        name: "Output Mode",
+        description:
+          "GRAYSCALE outputs a single-channel edge map (or BGRA with preserved alpha); PRESERVE_CHANNELS filters each color channel.",
+      },
+    ],
+    formula: "DoG(x, y) = max(G(σ_low) * I - G(σ_high) * I, 0)",
+    useCases: [
+      "Scale-space blob and edge enhancement.",
+      "Suppressing high-frequency sensor noise while highlighting mid-frequency contours.",
+      "Pre-processing before thresholding or feature extraction.",
+    ],
+  },
 };

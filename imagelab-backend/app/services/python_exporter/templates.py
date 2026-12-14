@@ -682,6 +682,74 @@ def _sharpen(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("filtering_dog")
+def _dog(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.filtering.difference_of_gaussians import normalize_dog_params
+
+    sigma_low, sigma_high, ksize, normalize, output_mode = normalize_dog_params(params)
+    code = [
+        f"_dog_has_alpha = {var}.ndim == 3 and {var}.shape[2] == 4",
+        f"_dog_ch1 = {var}.ndim == 3 and {var}.shape[2] == 1",
+    ]
+    if output_mode == "GRAYSCALE":
+        code.extend(
+            [
+                f"if {var}.ndim == 2:",
+                f"    _dog_work = {var}",
+                "elif _dog_ch1:",
+                f"    _dog_work = {var}[:, :, 0]",
+                "elif _dog_has_alpha:",
+                f"    _dog_work = cv2.cvtColor({var}, cv2.COLOR_BGRA2GRAY)",
+                "else:",
+                f"    _dog_work = cv2.cvtColor({var}, cv2.COLOR_BGR2GRAY)",
+            ]
+        )
+    else:
+        code.extend(
+            [
+                f"if {var}.ndim == 2:",
+                f"    _dog_work = {var}",
+                "elif _dog_ch1:",
+                f"    _dog_work = {var}[:, :, 0]",
+                "elif _dog_has_alpha:",
+                f"    _dog_work = {var}[:, :, :3]",
+                "else:",
+                f"    _dog_work = {var}",
+            ]
+        )
+    code.extend(
+        [
+            f"_dog_low = cv2.GaussianBlur(_dog_work, ({ksize}, {ksize}), sigmaX={sigma_low}, sigmaY={sigma_low})"
+            ".astype(np.float32)",
+            f"_dog_high = cv2.GaussianBlur(_dog_work, ({ksize}, {ksize}), sigmaX={sigma_high}, sigmaY={sigma_high})"
+            ".astype(np.float32)",
+            "_dog_diff = np.maximum(_dog_low - _dog_high, 0.0)",
+        ]
+    )
+    if normalize:
+        code.extend(
+            [
+                "_dog_max = float(_dog_diff.max())",
+                "_dog_out = np.clip((_dog_diff / _dog_max) * 255.0, 0, 255).astype(np.uint8)"
+                " if _dog_max > 0 else np.zeros_like(_dog_work, dtype=np.uint8)",
+            ]
+        )
+    else:
+        code.append("_dog_out = np.clip(_dog_diff, 0, 255).astype(np.uint8)")
+    code.extend(
+        [
+            "if _dog_ch1:",
+            f"    {var} = _dog_out[:, :, np.newaxis]",
+            "elif _dog_has_alpha:",
+            "    _dog_bgr = cv2.cvtColor(_dog_out, cv2.COLOR_GRAY2BGR) if _dog_out.ndim == 2 else _dog_out",
+            f"    {var} = np.dstack((_dog_bgr, {var}[:, :, 3]))",
+            "else:",
+            f"    {var} = _dog_out",
+        ]
+    )
+    return code, True
+
+
 @register("filtering_unsharpmask")
 def _unsharpmask(params: dict, var: str) -> tuple[list[str], bool]:
     kernel_size = safe_int(params.get("kernel_size", 5), 5)
