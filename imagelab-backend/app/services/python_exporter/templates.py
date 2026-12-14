@@ -539,7 +539,7 @@ def _boxfilter(params: dict, var: str) -> tuple[list[str], bool]:
         f"_was_single_channel_3d = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"{var} = cv2.boxFilter({var}, {depth}, ({w}, {h}), anchor=({px}, {py}))",
         f"if _was_single_channel_3d and {var}.ndim == 2:",
-        f"    {var} = {var}[:, :, np.newaxis]",
+        f"    {var} = {var}[..., None]",
     ]
     return code, False
 
@@ -1247,7 +1247,7 @@ def _resize(params: dict, var: str) -> tuple[list[str], bool]:
         f"_was_single_channel_3d = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"{var} = cv2.resize({var}, ({w}, {h}), interpolation={interp})",
         f"if _was_single_channel_3d and {var}.ndim == 2:",
-        f"    {var} = {var}[:, :, np.newaxis]",
+        f"    {var} = {var}[..., None]",
     ]
     return code, False
 
@@ -1269,7 +1269,7 @@ def _rotate(params: dict, var: str) -> tuple[list[str], bool]:
         f"_was_single_channel_3d = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"{var} = cv2.warpAffine({var}, _m, (_new_w, _new_h))",
         f"if _was_single_channel_3d and {var}.ndim == 2:",
-        f"    {var} = {var}[:, :, np.newaxis]",
+        f"    {var} = {var}[..., None]",
     ]
     return code, False
 
