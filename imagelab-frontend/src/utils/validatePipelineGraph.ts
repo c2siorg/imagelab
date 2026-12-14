@@ -75,6 +75,7 @@ const GRAY_TO_BGR_OPERATORS = new Set([
   "drawingoperations_drawtext",
   "drawingoperations_gridoverlay",
   "detection_smiledetection",
+  "augmentation_duotone",
   "augmentation_sepiafilter",
 ]);
 

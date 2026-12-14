@@ -35,6 +35,37 @@ export const augmentationBlocks = [
       "Adds salt and pepper noise to the image - Randomly sets a proportion of pixels to either white (salt) or black (pepper), simulating corrupted pixels from transmission errors or faulty sensors. The density parameter (0–1) controls the fraction of affected pixels — for example, 0.05 means 5% of pixels are corrupted. Useful for teaching median blur as a denoising technique.",
   },
   {
+    type: "augmentation_duotone",
+    message0: "Duotone Filter %1 Shadow %2 Highlight %3 %4 Strength %5 Contrast %6",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_colour", name: "shadow_color", colour: "#1a1a40" },
+      { type: "field_colour", name: "highlight_color", colour: "#ff9933" },
+      { type: "input_dummy" },
+      {
+        type: "field_number",
+        name: "strength",
+        value: 1.0,
+        min: 0,
+        max: 1,
+        precision: 0.1,
+      },
+      {
+        type: "field_number",
+        name: "contrast",
+        value: 1.0,
+        min: 0.5,
+        max: 2.0,
+        precision: 0.1,
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "augmentation_style",
+    tooltip:
+      "Maps image luminance to a two-color duotone gradient between shadow and highlight colors, with adjustable contrast and blend strength.",
+  },
+  {
     type: "augmentation_sepiafilter",
     message0: "Apply Sepia Filter %1 Intensity %2",
     args0: [
