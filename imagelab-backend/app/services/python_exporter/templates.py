@@ -2096,6 +2096,40 @@ def _salt_pepper(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("augmentation_duotone")
+def _duotone(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.augmentation.duotone import normalize_duotone_params
+
+    shadow_bgr, highlight_bgr, strength, contrast = normalize_duotone_params(params)
+    code = [
+        f"_dt_has_alpha = {var}.ndim == 3 and {var}.shape[2] == 4",
+        f"if {var}.ndim == 2:",
+        f"    _dt_bgr = cv2.cvtColor({var}, cv2.COLOR_GRAY2BGR)",
+        f"elif {var}.shape[2] == 1:",
+        f"    _dt_bgr = cv2.cvtColor({var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
+        "elif _dt_has_alpha:",
+        f"    _dt_bgr = {var}[:, :, :3]",
+        "else:",
+        f"    _dt_bgr = {var}",
+    ]
+    if strength == 0.0:
+        code.append(f"{var} = np.dstack((_dt_bgr.copy(), {var}[:, :, 3])) if _dt_has_alpha else _dt_bgr.copy()")
+        return code, True
+    code.extend(
+        [
+            "_dt_lum = cv2.cvtColor(_dt_bgr, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0",
+            f"_dt_t = np.clip((_dt_lum - 0.5) * {contrast} + 0.5, 0.0, 1.0)[:, :, np.newaxis]",
+            f"_dt_sh = np.array({list(shadow_bgr)!r}, dtype=np.float32).reshape(1, 1, 3)",
+            f"_dt_hi = np.array({list(highlight_bgr)!r}, dtype=np.float32).reshape(1, 1, 3)",
+            "_dt_map = (1.0 - _dt_t) * _dt_sh + _dt_t * _dt_hi",
+            f"_dt_out = np.clip((1.0 - {strength}) * _dt_bgr.astype(np.float32) + {strength} * _dt_map, 0, 255)"
+            ".astype(np.uint8)",
+            f"{var} = np.dstack((_dt_out, {var}[:, :, 3])) if _dt_has_alpha else _dt_out",
+        ]
+    )
+    return code, True
+
+
 @register("augmentation_sepiafilter")
 def _sepia(params: dict, var: str) -> tuple[list[str], bool]:
     # Same steps as the SepiaFilter operator: the matrix is in BGR order, the result is

@@ -99,6 +99,7 @@ OPERATOR_NAMES: dict[str, str] = {
     "augmentation_gaussiannoise": "Gaussian Noise",
     "augmentation_motionblur": "Motion Blur",
     "augmentation_saltpeppernoise": "Salt & Pepper Noise",
+    "augmentation_duotone": "Duotone Filter",
     "augmentation_sepiafilter": "Sepia Filter",
     "augmentation_vignette": "Vignette Filter",
     "detection_blobdetection": "Simple Blob Detection",

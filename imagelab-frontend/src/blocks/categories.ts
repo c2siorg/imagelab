@@ -67,6 +67,7 @@ export const categories: CategoryInfo[] = [
       { type: "augmentation_gaussiannoise", label: "Gaussian Noise" },
       { type: "augmentation_saltpeppernoise", label: "Salt & Pepper Noise" },
       { type: "augmentation_sepiafilter", label: "Sepia Filter" },
+      { type: "augmentation_duotone", label: "Duotone Filter" },
       { type: "augmentation_vignette", label: "Vignette Filter" },
       { type: "augmentation_motionblur", label: "Motion Blur" },
       { type: "augmentation_cutout", label: "Cutout" },

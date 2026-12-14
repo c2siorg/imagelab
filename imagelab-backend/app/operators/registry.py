@@ -1,5 +1,6 @@
 from app.operators.arithmetic.add_weighted import ArithmeticAddWeighted
 from app.operators.augmentation.cutout import Cutout
+from app.operators.augmentation.duotone import DuotoneFilter
 from app.operators.augmentation.gaussian_noise import GaussianNoise
 from app.operators.augmentation.lens_distortion import LensDistortion
 from app.operators.augmentation.motion_blur import MotionBlur
@@ -152,6 +153,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "filtering_lsd": LineSegmentDetector,
     # Augmentation
     "augmentation_cutout": Cutout,
+    "augmentation_duotone": DuotoneFilter,
     "augmentation_gaussiannoise": GaussianNoise,
     "augmentation_lensdistortion": LensDistortion,
     "augmentation_motionblur": MotionBlur,
