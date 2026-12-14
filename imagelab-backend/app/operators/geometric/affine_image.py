@@ -27,7 +27,10 @@ class AffineImage(BaseOperator):
             return image
 
         M = cv2.getAffineTransform(src, dst)
-        return cv2.warpAffine(image, M, (cols, rows))
+        result = cv2.warpAffine(image, M, (cols, rows))
+        if image.ndim == 3 and image.shape[2] == 1 and result.ndim == 2:
+            result = result[:, :, np.newaxis]
+        return result
 
     def _point(self, prefix: str, index: int, default_x: float, default_y: float) -> list[float]:
         x = float(self.params.get(f"{prefix}_x{index}", default_x))
