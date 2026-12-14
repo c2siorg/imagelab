@@ -192,3 +192,33 @@ def test_execution_inspect_supports_block_ids_with_slashes(client, png_b64):
     )
     assert inspect.status_code == 200
     assert inspect.json()["block_id"] == "block/with/slash"
+
+    def test_pipeline_request_openapi_example_is_valid(client):
+        """Ensure the Swagger UI example for PipelineRequest is valid and runnable."""
+
+    from app.models.pipeline import PipelineRequest
+    from app.operators.registry import OPERATOR_REGISTRY
+
+    schema = PipelineRequest.model_json_schema()
+    example = schema.get("example")
+    assert example is not None, "PipelineRequest must define an OpenAPI 'example'"
+
+    req = PipelineRequest.model_validate(example)
+    assert req.pipeline, "Example pipeline should contain at least one step"
+
+    for step in req.pipeline:
+        assert step.type in OPERATOR_REGISTRY, f"Unknown operator in OpenAPI example: {step.type}"
+
+    r = client.post(EXECUTE_URL, json=example)
+    assert r.status_code == 200
+    assert r.json()["success"] is True
+
+
+def test_pipeline_step_schema_has_descriptions():
+    """Ensure PipelineStep fields include OpenAPI descriptions for Swagger UI."""
+    from app.models.pipeline import PipelineStep
+
+    schema = PipelineStep.model_json_schema()
+    props = schema.get("properties") or schema["$defs"]["PipelineStep"]["properties"]
+    for field_name in ("type", "block_id", "params", "branches", "macro_stack"):
+        assert props[field_name].get("description"), f"PipelineStep.{field_name} is missing a description"
