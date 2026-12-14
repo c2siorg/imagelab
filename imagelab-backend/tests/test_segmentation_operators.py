@@ -145,6 +145,16 @@ class TestKMeansSegmentation:
         result = self._op({"attempts": 0}).compute(make_bgr())
         assert result.shape == (100, 100, 3)
 
+    def test_k_equal_to_pixel_count_succeeds(self):
+        image = np.arange(12, dtype=np.uint8).reshape(2, 2, 3)
+        result = self._op({"k": 4}).compute(image)
+        assert result.shape == (2, 2, 3)
+
+    def test_k_exceeding_pixel_count_raises_value_error(self):
+        image = np.arange(12, dtype=np.uint8).reshape(2, 2, 3)
+        with pytest.raises(ValueError, match="Requested 5 clusters, but the image has only 4 pixels"):
+            self._op({"k": 5}).compute(image)
+
 
 # Watershed
 
