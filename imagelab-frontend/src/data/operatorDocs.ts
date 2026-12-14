@@ -1571,4 +1571,39 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Detecting round or elongated objects in robotics and automated sorting.",
     ],
   },
+  geometric_polarwarp: {
+    name: "Polar / Log-Polar Warp",
+    category: "Geometric",
+    summary:
+      "Remaps an image between Cartesian and polar or log-polar coordinate spaces using deterministic cv2.remap coordinate tables.",
+    parameters: [
+      {
+        name: "Mode",
+        description: "LINEAR_POLAR maps radius linearly; LOG_POLAR maps radius logarithmically.",
+      },
+      {
+        name: "Direction",
+        description:
+          "FORWARD converts Cartesian to polar; INVERSE converts polar back to Cartesian.",
+      },
+      {
+        name: "Center X (%)",
+        description: "Horizontal warp center as a percentage of image width (0–100). Default: 50.",
+      },
+      {
+        name: "Center Y (%)",
+        description: "Vertical warp center as a percentage of image height (0–100). Default: 50.",
+      },
+      {
+        name: "Max Radius (%)",
+        description: "Bounding radius as a percentage of min(width, height) (5–100). Default: 50.",
+      },
+    ],
+    formula: "r = sqrt((x - cx)² + (y - cy)²), θ = atan2(y - cy, x - cx)",
+    useCases: [
+      "Unwrapping circular gauges, dials, irises, or ring defects into horizontal strips.",
+      "Rotation- and scale-invariant feature representation via log-polar transforms.",
+      "Synthesizing radial tunnel and vortex effects.",
+    ],
+  },
 };

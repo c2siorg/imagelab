@@ -1283,6 +1283,56 @@ def _scale(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
+@register("geometric_polarwarp")
+def _polarwarp(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.geometric.polar_warp import normalize_polar_warp_params
+
+    mode, direction, center_x_pct, center_y_pct, max_radius_pct = normalize_polar_warp_params(params)
+    code = [
+        f"_pw_ch1 = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"_pw_h, _pw_w = {var}.shape[:2]",
+        f"_pw_cx, _pw_cy = _pw_w * {center_x_pct} / 100.0, _pw_h * {center_y_pct} / 100.0",
+        f"_pw_rad = max(1.0, min(_pw_w, _pw_h) * {max_radius_pct} / 100.0)",
+    ]
+    if direction == "FORWARD":
+        code.append("_pw_theta = (np.arange(_pw_h, dtype=np.float32) * (2.0 * np.pi / _pw_h))[:, np.newaxis]")
+        if mode == "LOG_POLAR":
+            code.append(
+                "_pw_rho = (np.exp(np.arange(_pw_w, dtype=np.float32) * (np.log(_pw_rad + 1.0) / _pw_w)) - 1.0)"
+                "[np.newaxis, :]"
+            )
+        else:
+            code.append("_pw_rho = (np.arange(_pw_w, dtype=np.float32) * (_pw_rad / _pw_w))[np.newaxis, :]")
+        code.extend(
+            [
+                "_pw_mx = (_pw_cx + _pw_rho * np.cos(_pw_theta)).astype(np.float32)",
+                "_pw_my = (_pw_cy + _pw_rho * np.sin(_pw_theta)).astype(np.float32)",
+            ]
+        )
+    else:
+        code.extend(
+            [
+                "_pw_xs = np.arange(_pw_w, dtype=np.float32)[np.newaxis, :] - _pw_cx",
+                "_pw_ys = np.arange(_pw_h, dtype=np.float32)[:, np.newaxis] - _pw_cy",
+                "_pw_r = np.hypot(_pw_xs, _pw_ys)",
+                "_pw_theta = np.mod(np.arctan2(_pw_ys, _pw_xs), 2.0 * np.pi)",
+                "_pw_my = (_pw_theta * (_pw_h / (2.0 * np.pi))).astype(np.float32)",
+            ]
+        )
+        if mode == "LOG_POLAR":
+            code.append("_pw_mx = (np.log(_pw_r + 1.0) * (_pw_w / np.log(_pw_rad + 1.0))).astype(np.float32)")
+        else:
+            code.append("_pw_mx = (_pw_r * (_pw_w / _pw_rad)).astype(np.float32)")
+    code.extend(
+        [
+            f"{var} = cv2.remap({var}, _pw_mx, _pw_my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)",
+            f"if _pw_ch1 and {var}.ndim == 2:",
+            f"    {var} = {var}[:, :, np.newaxis]",
+        ]
+    )
+    return code, True
+
+
 @register("geometric_affineimage")
 def _affine(params: dict, var: str) -> tuple[list[str], bool]:
     has_points = any(f"{p}_{coord}{i}" in params for p in ("src", "dst") for coord in ("x", "y") for i in (1, 2, 3))
