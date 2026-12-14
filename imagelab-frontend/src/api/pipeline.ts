@@ -67,6 +67,33 @@ export async function inspectPipelineStep(
   return response.json();
 }
 
+export interface QualityMetricsResponse {
+  mse: number;
+  mae: number;
+  psnr: number | null;
+  ssim: number;
+}
+
+export async function fetchQualityMetrics(
+  originalImage: string,
+  processedImage: string,
+  signal?: AbortSignal,
+): Promise<QualityMetricsResponse> {
+  const response = await fetch(`${API_URL}/api/v1/pipeline/metrics`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      original_image: originalImage,
+      processed_image: processedImage,
+    }),
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(`Quality metrics failed with status ${response.status}`);
+  }
+  return response.json();
+}
+
 export async function exportPipelineAsPython(
   request: ExportPythonRequest,
 ): Promise<ExportPythonResponse> {
