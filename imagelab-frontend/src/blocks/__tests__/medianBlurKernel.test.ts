@@ -29,6 +29,10 @@ describe("Median Blur kernel size field", () => {
     [3, 3],
     [4, 5],
     [7, 7],
+    [255, 255],
+    [256, 255],
+    [257, 255],
+    [363, 255],
   ])("normalizes %d to %d", (input, expected) => {
     expect(setKernelSize(input)).toBe(expected);
   });

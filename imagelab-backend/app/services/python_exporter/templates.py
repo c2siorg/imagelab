@@ -10,6 +10,7 @@ from typing import Any
 
 import cv2
 
+from app.operators.blurring.validation import MEDIAN_MAX_KERNEL_SIZE
 from app.utils.color import hex_to_bgr
 
 
@@ -473,6 +474,8 @@ def _gaussian_blur(params: dict, var: str) -> tuple[list[str], bool]:
 def _median_blur(params: dict, var: str) -> tuple[list[str], bool]:
     k = safe_int(params.get("kernelSize", 3), 3)
     k = k if k % 2 != 0 else k + 1
+    # cv2.medianBlur fails or returns wrong pixels above 255 on 8-bit images
+    k = min(k, MEDIAN_MAX_KERNEL_SIZE)
     code = [
         f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"{var} = cv2.medianBlur({var}, {k})",

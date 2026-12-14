@@ -1195,6 +1195,18 @@ def test_exported_median_blur_preserves_single_channel_3d():
     np.testing.assert_array_equal(result, expected)
 
 
+@pytest.mark.parametrize(("saved_size", "emitted_size"), [(255, 255), (256, 255), (363, 255), (1001, 255)])
+def test_exported_median_blur_limits_saved_kernel_size(saved_size, emitted_size):
+    """A saved kernel size above the OpenCV limit is clamped in the exported script."""
+    step = PipelineStep(type="blurring_applymedianblur", params={"kernelSize": saved_size})
+    code, unsupported = export_pipeline_to_python([step])
+    assert unsupported == []
+    assert "cv2.medianBlur(" in code and f", {emitted_size})" in code
+    edge = np.zeros((300, 300, 3), dtype=np.uint8)
+    edge[:, 150:] = 255
+    np.testing.assert_array_equal(_run_exported_pipeline(code, edge.copy()), edge)
+
+
 @pytest.mark.parametrize(
     ("step_type", "expected_shape"),
     [("filtering_pyramidup", (24, 32, 1)), ("filtering_pyramiddown", (6, 8, 1))],
