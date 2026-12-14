@@ -4,6 +4,8 @@ import numpy as np
 from app.operators.base import BaseOperator
 from app.utils.color import hex_to_bgr
 
+GRABCUT_SEED = 0
+
 
 def _safe_int(val: object, default: int) -> int:
     try:
@@ -60,6 +62,9 @@ class GrabCutSegmentation(BaseOperator):
         mask = np.zeros((h, w), np.uint8)
         bgd_model = np.zeros((1, 65), np.float64)
         fgd_model = np.zeros((1, 65), np.float64)
+        # grabCut starts its colour models from OpenCV's random number generator, so seed it
+        # to give the same result for the same image and settings on every run
+        cv2.setRNGSeed(GRABCUT_SEED)
         cv2.grabCut(bgr, mask, rect, bgd_model, fgd_model, iterations, cv2.GC_INIT_WITH_RECT)
 
         fg_mask = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), np.uint8(255), np.uint8(0))

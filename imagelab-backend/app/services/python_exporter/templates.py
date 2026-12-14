@@ -2244,8 +2244,10 @@ def _kmeans(params: dict, var: str) -> tuple[list[str], bool]:
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
         f"_data = {var}.reshape((-1, 3)).astype(np.float32)",
+        f"if _data.shape[0] < {k}:",
+        f'    raise ValueError(f"Requested {k} clusters, but the image has only {{_data.shape[0]}} pixels.")',
         f"_criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, {max_iter}, {eps})",
-        f"cv2.setRNGSeed({seed})",
+        f"cv2.setRNGSeed({seed})",  # <-- ADD THIS LINE BACK RIGHT HERE!
         f"_, _labels, _centers = cv2.kmeans(_data, {k}, None, _criteria, {attempts}, cv2.KMEANS_RANDOM_CENTERS)",
         f"{var} = _centers[_labels.flatten()].reshape({var}.shape).astype(np.uint8)",
     ]
@@ -2322,6 +2324,8 @@ def _watershed(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("segmentation_grabcut")
 def _grabcut(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.segmentation.grabcut import GRABCUT_SEED
+
     margin_pct = max(5, min(45, safe_int(params.get("margin_percent", 10), 10)))
     iterations = max(1, min(10, safe_int(params.get("iterations", 3), 3)))
     output_mode = str(params.get("output_mode", "FOREGROUND")).upper()
@@ -2347,6 +2351,7 @@ def _grabcut(params: dict, var: str) -> tuple[list[str], bool]:
         "_gc_mask = np.zeros((_gc_h, _gc_w), np.uint8)",
         "_gc_bgd = np.zeros((1, 65), np.float64)",
         "_gc_fgd = np.zeros((1, 65), np.float64)",
+        f"cv2.setRNGSeed({GRABCUT_SEED})",
         f"cv2.grabCut(_gc_bgr, _gc_mask, _gc_rect, _gc_bgd, _gc_fgd, {iterations}, cv2.GC_INIT_WITH_RECT)",
         "_gc_fg = np.where((_gc_mask == cv2.GC_FGD) | (_gc_mask == cv2.GC_PR_FGD), np.uint8(255), np.uint8(0))",
     ]
