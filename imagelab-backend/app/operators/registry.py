@@ -66,6 +66,7 @@ from app.operators.filtering.unsharp_mask import UnsharpMask
 from app.operators.geometric.affine_image import AffineImage
 from app.operators.geometric.crop_image import CropImage
 from app.operators.geometric.perspective_transform import PerspectiveTransform
+from app.operators.geometric.polar_warp import PolarWarp
 from app.operators.geometric.reflect_image import ReflectImage
 from app.operators.geometric.resize_image import ResizeImage
 from app.operators.geometric.rotate_image import RotateImage
@@ -101,6 +102,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "geometric_scaleimage": ScaleImage,
     "geometric_affineimage": AffineImage,
     "geometric_perspectivetransform": PerspectiveTransform,
+    "geometric_polarwarp": PolarWarp,
     "geometric_cropimage": CropImage,
     # Conversions
     "imageconversions_clahe": ClaheImage,
