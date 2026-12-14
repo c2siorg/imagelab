@@ -9,6 +9,10 @@ import { usePipelineStore } from "../../src/store/pipelineStore";
 import type { StepResult } from "../../src/types/pipeline";
 import { imagelabTheme, imagelabThemeDark } from "../../src/blocks/theme";
 import { saveImageState } from "../../src/hooks/imagePersistence";
+import {
+  loadPersistedWorkspaceState,
+  saveWorkspaceState,
+} from "../../src/hooks/workspacePersistence";
 
 // Blockly.inject needs real SVG layout, which jsdom does not provide. Replace it
 // with a fake workspace so the hook's own change listener can be driven directly.
@@ -233,5 +237,52 @@ describe("useBlocklyWorkspace Read Image label after reload", () => {
 
     expect(block.getFieldValue("filename_label")).toBe("photo.png");
     expect(usePipelineStore.getState().originalImage).toBe("AAAA");
+  });
+});
+
+describe("useBlocklyWorkspace with a share link open", () => {
+  const ownWorkspace = {
+    blocks: { languageVersion: 0, blocks: [{ type: "filtering_cannyedge" }] },
+  };
+  const sharedWorkspace = {
+    blocks: { languageVersion: 0, blocks: [{ type: "imageconversions_grayimage" }] },
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+    usePipelineStore.getState().clearShareContext();
+    saveWorkspaceState(ownWorkspace);
+    vi.mocked(Blockly.serialization.workspaces.load).mockClear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    usePipelineStore.getState().clearShareContext();
+  });
+
+  it("keeps the shared pipeline across the read-only rebuild without saving it", () => {
+    const { hook } = renderWorkspaceHook();
+    vi.mocked(Blockly.serialization.workspaces.save).mockReturnValue(sharedWorkspace);
+
+    usePipelineStore.getState().setShareViewContext("Shared", 1, "token");
+    hook.rerender({ isDark: false, readOnly: true });
+
+    expect(Blockly.serialization.workspaces.load).toHaveBeenLastCalledWith(
+      sharedWorkspace,
+      expect.anything(),
+    );
+    expect(loadPersistedWorkspaceState()).toEqual(ownWorkspace);
+  });
+
+  it("does not autosave while a share link is open", () => {
+    vi.useFakeTimers();
+    const { create } = renderWorkspaceHook();
+    vi.mocked(Blockly.serialization.workspaces.save).mockReturnValue(sharedWorkspace);
+    usePipelineStore.getState().setShareEditContext("id", "Shared", 1, "token");
+
+    create(fakeBlock("gray-1", "imageconversions_grayimage"));
+    vi.advanceTimersByTime(500);
+
+    expect(loadPersistedWorkspaceState()).toEqual(ownWorkspace);
   });
 });
