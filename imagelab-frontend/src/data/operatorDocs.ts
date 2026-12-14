@@ -328,6 +328,26 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Visual annotation and marking target regions using interactive canvas selection.",
     ],
   },
+  drawingoperations_gridoverlay: {
+    name: "Grid & Crosshair Overlay",
+    description:
+      "Renders a customizable alignment grid (such as a 3x3 rule-of-thirds composition grid) and optional center crosshair blended over the image.",
+    parameters: [
+      { name: "Rows", description: "Number of horizontal grid cells (1 to 50). Default: 3." },
+      { name: "Columns", description: "Number of vertical grid cells (1 to 50). Default: 3." },
+      { name: "Crosshair", description: "Draws a centered alignment crosshair when enabled." },
+      {
+        name: "Color",
+        description: "Hex color of the grid and crosshair lines. Default: #00ff00.",
+      },
+      { name: "Thickness", description: "Line thickness in pixels (1 to 20). Default: 1." },
+      { name: "Opacity", description: "Overlay blending opacity (0.1 to 1.0). Default: 0.7." },
+    ],
+    useCases: [
+      "Photography rule-of-thirds composition guides and horizon alignment.",
+      "Calibration reticles and spatial reference grids for microscopy and robotics.",
+    ],
+  },
 
   // --- Blurring ---
   blurring_applyblur: {
