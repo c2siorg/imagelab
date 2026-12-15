@@ -47,6 +47,7 @@ from app.operators.filtering.bilateral_filter import BilateralFilter
 from app.operators.filtering.box_filter import BoxFilter
 from app.operators.filtering.canny_edge import CannyEdge
 from app.operators.filtering.contour_detection import ContourDetection
+from app.operators.filtering.custom_kernel import CustomKernel
 from app.operators.filtering.dilation import Dilation
 from app.operators.filtering.edge_preserving import EdgePreservingFilter
 from app.operators.filtering.emboss import EmbossFilter
@@ -140,6 +141,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "filtering_houghcircles": HoughCircles,
     "filtering_sharpen": Sharpen,
     "filtering_stylization": Stylization,
+    "filtering_customkernel": CustomKernel,
     "filtering_unsharpmask": UnsharpMask,
     "filtering_pyramidup": PyramidUp,
     "filtering_pyramiddown": PyramidDown,

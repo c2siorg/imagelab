@@ -423,4 +423,39 @@ export const filteringBlocks = [
     tooltip:
       "Applies a directional 3x3 emboss relief filter to highlight edges with a 3D raised appearance. Configure light direction, relief strength, midtone bias (default 128), and optional grayscale output.",
   },
+  {
+    type: "filtering_customkernel",
+    message0: "Custom 2D Kernel %1 Preset %2 %3 Kernel (3x3 or 5x5) %4 %5 Normalize %6",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "preset",
+        options: [
+          ["Custom", "CUSTOM"],
+          ["Sharpen", "SHARPEN"],
+          ["Edge Detect", "EDGE"],
+          ["Emboss", "EMBOSS"],
+          ["Box Blur", "BOX"],
+        ],
+      },
+      { type: "input_dummy" },
+      {
+        type: "field_input",
+        name: "kernel",
+        text: "0,-1,0; -1,5,-1; 0,-1,0",
+      },
+      { type: "input_dummy" },
+      {
+        type: "field_checkbox",
+        name: "normalize",
+        checked: false,
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "filtering_style",
+    tooltip:
+      "Applies a custom 3x3 or 5x5 2D convolution kernel (or preset) using cv2.filter2D. Separate rows with semicolons and values with commas.",
+  },
 ];

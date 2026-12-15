@@ -2850,6 +2850,46 @@ def _qrcodedetection(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
+@register("filtering_customkernel")
+def _custom_kernel(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.filtering.custom_kernel import _PRESETS, parse_kernel_string
+
+    preset = str(params.get("preset", "CUSTOM")).upper()
+    if preset in _PRESETS:
+        kernel_list = _PRESETS[preset]
+    else:
+        kernel_list = parse_kernel_string(params.get("kernel", "0,-1,0; -1,5,-1; 0,-1,0")).tolist()
+
+    normalize_raw = params.get("normalize", False)
+    normalize = str(normalize_raw).lower() == "true" if isinstance(normalize_raw, str) else bool(normalize_raw)
+
+    code = [
+        f"_ck_kernel = np.array({kernel_list!r}, dtype=np.float32)",
+    ]
+    if normalize:
+        code.extend(
+            [
+                "_ck_sum = float(np.sum(_ck_kernel))",
+                "if _ck_sum != 0.0:",
+                "    _ck_kernel = _ck_kernel / _ck_sum",
+            ]
+        )
+    code.extend(
+        [
+            f"if {var}.ndim == 2:",
+            f"    {var} = cv2.filter2D({var}, -1, _ck_kernel)",
+            f"elif {var}.shape[2] == 1:",
+            f"    {var} = cv2.filter2D({var}[:, :, 0], -1, _ck_kernel)[:, :, np.newaxis]",
+            f"elif {var}.shape[2] == 4:",
+            f"    _ck_bgr = cv2.filter2D({var}[:, :, :3], -1, _ck_kernel)",
+            f"    {var} = np.dstack((_ck_bgr, {var}[:, :, 3]))",
+            "else:",
+            f"    {var} = cv2.filter2D({var}, -1, _ck_kernel)",
+        ]
+    )
+    return code, True
+
+
 # ── Arithmetic ────────────────────────────────────────────────────────────────
 @register("arithmetic_addweighted")
 def _add_weighted(params: dict, var: str) -> tuple[list[str], bool]:
