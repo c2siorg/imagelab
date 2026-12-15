@@ -34,4 +34,7 @@ class InvertImage(BaseOperator):
             alpha = image[:, :, 3:4]
             return np.concatenate([cv2.bitwise_not(bgr), alpha], axis=2)
 
-        return cv2.bitwise_not(image)
+        result = cv2.bitwise_not(image)
+        if image.ndim == 3 and image.shape[2] == 1:
+            result = result[:, :, np.newaxis]
+        return result
