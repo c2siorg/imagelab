@@ -58,3 +58,20 @@ def test_alpha_channel_is_preserved():
 def test_invalid_gamma_is_rejected(gamma):
     with pytest.raises(ValueError, match="'gamma' must be between"):
         GammaCorrection({"gamma": gamma}).compute(_gradient_image())
+
+
+def test_single_channel_3d_preserves_shape_and_matches_exporter():
+    import cv2
+
+    from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+    hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+    expected = GammaCorrection({"gamma": 2.0}).compute(hw1.copy())
+    assert expected.shape == (12, 16, 1)
+
+    lines, needs_np = OPERATOR_TEMPLATES["imageconversions_gammacorrection"]({"gamma": 2.0}, "img")
+    assert needs_np is True
+    scope = {"cv2": cv2, "np": np, "img": hw1.copy()}
+    exec("\n".join(lines), scope)
+    assert scope["img"].shape == (12, 16, 1)
+    np.testing.assert_array_equal(scope["img"], expected)

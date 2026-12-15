@@ -276,7 +276,10 @@ def _gamma_correction(params: dict, var: str) -> tuple[list[str], bool]:
         f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
         f"    {var} = np.concatenate([cv2.LUT({var}[:, :, :3], _gamma_table), {var}[:, :, 3:4]], axis=2)",
         "else:",
+        f"    _had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"    {var} = cv2.LUT({var}, _gamma_table)",
+        "    if _had_singleton:",
+        f"        {var} = {var}[:, :, np.newaxis]",
     ]
     return code, True
 
