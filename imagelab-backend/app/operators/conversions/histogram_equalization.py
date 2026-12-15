@@ -19,7 +19,10 @@ class HistogramEqualization(BaseOperator):
         # Grayscale image (2D or single-channel 3D)
         if len(image.shape) == 2 or (len(image.shape) == 3 and image.shape[2] == 1):
             gray = image[:, :, 0] if len(image.shape) == 3 else image
-            return cv2.equalizeHist(gray)
+            result = cv2.equalizeHist(gray)
+            if len(image.shape) == 3:
+                result = result[:, :, np.newaxis]
+            return result
 
         # Color image (BGR)
         if len(image.shape) == 3 and image.shape[2] == 3:

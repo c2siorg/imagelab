@@ -102,8 +102,8 @@ def test_histogram_equalization_1ch_3d(gray_2d, gray_3d_1ch):
     op = HistogramEqualization({})
     res_2d = op.compute(gray_2d)
     res_3d = op.compute(gray_3d_1ch)
-    assert res_3d.shape == (64, 64)
-    np.testing.assert_array_equal(res_2d, res_3d)
+    assert res_3d.shape == (64, 64, 1)
+    np.testing.assert_array_equal(res_2d, res_3d[:, :, 0])
 
 
 @pytest.mark.parametrize(
