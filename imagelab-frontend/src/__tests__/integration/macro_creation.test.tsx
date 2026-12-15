@@ -141,6 +141,38 @@ describe("Macro Creation Integration Tests", () => {
     });
   });
 
+  describe("Create Macro Modal with a disabled block", () => {
+    it("saves the macro without the disabled block", async () => {
+      const chainBlock = (id: string, type: string, next: Blockly.Block | null) =>
+        ({
+          id,
+          type,
+          inputList: [],
+          getNextBlock: () => next,
+          getFieldValue: vi.fn(() => null),
+        }) as unknown as Blockly.Block;
+      const b3 = chainBlock("b3", "filtering_cannyedge", null);
+      const b2 = chainBlock("b2", "blurring_applyblur", b3);
+      (b2 as unknown as { isEnabled: () => boolean }).isEnabled = () => false;
+      const b1 = chainBlock("b1", "geometric_reflectimage", b2);
+      const mockAddMacro = vi.fn().mockResolvedValue({});
+      useMacroStore.setState({ addMacro: mockAddMacro });
+
+      render(<CreateMacroModal selectedBlocks={[b1, b2, b3]} onClose={vi.fn()} />);
+      fireEvent.change(screen.getByLabelText(/Macro Name/i), { target: { value: "No Blur" } });
+      fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
+
+      expect(mockAddMacro).toHaveBeenCalledTimes(1);
+      const saved = mockAddMacro.mock.calls[0]![0];
+      expect(saved.pipeline_json.nodes.map((node: { id: string }) => node.id)).toEqual([
+        "b1",
+        "b3",
+      ]);
+      expect(saved.pipeline_json.edges).toEqual([{ from: "b1", to: "b3" }]);
+      expect(saved.workspace_json.block_ids).toEqual(["b1", "b3"]);
+    });
+  });
+
   describe("Create Macro Modal Error Handling", () => {
     it("modal_handles_validation_error_from_block_extraction", () => {
       // Create blocks that might cause extraction errors

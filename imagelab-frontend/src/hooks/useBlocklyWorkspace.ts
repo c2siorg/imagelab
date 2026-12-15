@@ -94,6 +94,8 @@ export function useBlocklyWorkspace({
 
     const ws = Blockly.inject(containerRef.current, {
       readOnly,
+      // Show "Disable Block" in the right-click menu; disabled blocks are skipped when running
+      disable: true,
       media: BLOCKLY_MEDIA_URL,
       move: {
         scrollbars: true,
