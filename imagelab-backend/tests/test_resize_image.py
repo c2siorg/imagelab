@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from app.operators.geometric.resize_image import ResizeImage
 
@@ -94,3 +95,22 @@ def test_resize_exporter_single_channel_3d_without_numpy():
     scope = {"cv2": cv2, "img": hw1.copy()}
     exec("\n".join(lines), scope)
     assert scope["img"].shape == (20, 30, 1)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{}, {"width": 0, "height": 30}, {"width": -5, "height": 20}, {"width": 25, "height": 0}],
+)
+def test_resize_exporter_falls_back_to_original_dims(params):
+    import cv2
+
+    from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+    img = np.full((15, 25, 3), 90, dtype=np.uint8)
+    expected = ResizeImage(params=params).compute(img.copy())
+    lines, needs_np = OPERATOR_TEMPLATES["geometric_resizeimage"](params, "img")
+    assert needs_np is False
+    scope = {"cv2": cv2, "img": img.copy()}
+    exec("\n".join(lines), scope)
+    assert scope["img"].shape == expected.shape
+    np.testing.assert_array_equal(scope["img"], expected)
