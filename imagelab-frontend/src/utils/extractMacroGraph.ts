@@ -21,6 +21,11 @@ export function isExcludedMacroBlock(block: Blockly.Block): boolean {
   return EXCLUDED_BLOCK_TYPE_SET.has(block.type);
 }
 
+/** Blocks switched off with right-click > Disable Block are skipped when the pipeline runs. */
+function isBlockEnabled(block: Blockly.Block): boolean {
+  return typeof block.isEnabled !== "function" || block.isEnabled();
+}
+
 export function filterMacroBlocks(blocks: Blockly.Block[]): Blockly.Block[] {
   return blocks.filter((block) => !isExcludedMacroBlock(block));
 }
@@ -155,6 +160,10 @@ function extractStatementBranch(startBlock: Blockly.Block | null): PipelineGraph
   let curr = startBlock;
   let previousId: string | null = null;
   while (curr) {
+    if (!isBlockEnabled(curr)) {
+      curr = typeof curr.getNextBlock === "function" ? curr.getNextBlock() : null;
+      continue;
+    }
     const childParams: Record<string, unknown> = {};
     const childBranches: Record<string, PipelineGraph> = {};
     if (Array.isArray(curr.inputList)) {
@@ -375,19 +384,39 @@ export function extractMacroGraph(
   return { nodes, edges };
 }
 
+/** Drop disabled nodes and connect each one's upstream blocks straight to its downstream blocks. */
+function skipDisabledNodes(graph: PipelineGraph, disabledIds: Set<string>): PipelineGraph {
+  if (disabledIds.size === 0) return graph;
+  let edges = graph.edges;
+  for (const id of disabledIds) {
+    const incoming = edges.filter((edge) => edge.to === id);
+    const outgoing = edges.filter((edge) => edge.from === id);
+    edges = edges.filter((edge) => edge.from !== id && edge.to !== id);
+    for (const inEdge of incoming) {
+      for (const outEdge of outgoing) {
+        edges.push({ ...outEdge, from: inEdge.from });
+      }
+    }
+  }
+  return { nodes: graph.nodes.filter((node) => !disabledIds.has(node.id)), edges };
+}
+
 /** The one workspace-to-graph serializer used for execution and persistence. */
 export function extractWorkspaceGraph(workspace: Blockly.WorkspaceSvg): PipelineGraph {
   const root = workspace
     .getTopBlocks(true)
     .find((block) => EXCLUDED_BLOCK_TYPE_SET.has(block.type));
-  if (!root) return { nodes: [], edges: [] };
+  if (!root || !isBlockEnabled(root)) return { nodes: [], edges: [] };
   const blocks: Blockly.Block[] = [];
   let current: Blockly.Block | null = root;
   while (current) {
     blocks.push(current);
     current = typeof current.getNextBlock === "function" ? current.getNextBlock() : null;
   }
-  return extractMacroGraph(blocks, true, true);
+  const disabledIds = new Set(
+    blocks.filter((block) => !isBlockEnabled(block)).map((block) => block.id),
+  );
+  return skipDisabledNodes(extractMacroGraph(blocks, true, true), disabledIds);
 }
 export function getCleanBlockDisplayName(block: Blockly.Block): string {
   // 1. Check if the block has a human-readable title field on the canvas
