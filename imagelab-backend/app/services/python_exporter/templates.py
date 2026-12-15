@@ -1233,15 +1233,19 @@ def _crop(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("geometric_resizeimage")
 def _resize(params: dict, var: str) -> tuple[list[str], bool]:
-    w = safe_int(params.get("width", 300), 300)
-    h = safe_int(params.get("height", 300), 300)
+    w = int(round(safe_float(params.get("width", 0), 0.0))) if params.get("width") is not None else 0
+    h = int(round(safe_float(params.get("height", 0), 0.0))) if params.get("height") is not None else 0
     interp_name = str(params.get("interpolation", "LINEAR")).upper()
     interp = INTERPOLATION_MAP.get(interp_name, "cv2.INTER_LINEAR")
+    w_expr = str(w) if w >= 1 else f"{var}.shape[1]"
+    h_expr = str(h) if h >= 1 else f"{var}.shape[0]"
     code = [
         f"_was_single_channel_3d = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.resize({var}, ({w}, {h}), interpolation={interp})",
-        f"if _was_single_channel_3d and {var}.ndim == 2:",
-        f"    {var} = {var}[..., None]",
+        f"_target_w, _target_h = {w_expr}, {h_expr}",
+        f"if _target_w != {var}.shape[1] or _target_h != {var}.shape[0]:",
+        f"    {var} = cv2.resize({var}, (_target_w, _target_h), interpolation={interp})",
+        f"    if _was_single_channel_3d and {var}.ndim == 2:",
+        f"        {var} = {var}[..., None]",
     ]
     return code, False
 
