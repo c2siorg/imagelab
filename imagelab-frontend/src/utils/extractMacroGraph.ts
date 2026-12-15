@@ -21,6 +21,15 @@ export function isExcludedMacroBlock(block: Blockly.Block): boolean {
   return EXCLUDED_BLOCK_TYPE_SET.has(block.type);
 }
 
+/**
+ * Blocks switched off with right-click > Disable Block are skipped when the pipeline runs.
+ * A block inside a disabled block (e.g. border settings attached to it) counts as disabled too.
+ */
+export function isBlockEnabled(block: Blockly.Block): boolean {
+  if (typeof block.isEnabled === "function" && !block.isEnabled()) return false;
+  return typeof block.getInheritedDisabled !== "function" || !block.getInheritedDisabled();
+}
+
 export function filterMacroBlocks(blocks: Blockly.Block[]): Blockly.Block[] {
   return blocks.filter((block) => !isExcludedMacroBlock(block));
 }
@@ -151,7 +160,7 @@ function backfillEmptyControlBranches(
 
 /** Copy the fields of an attached value block (e.g. border settings) into its parent's params. */
 function collectValueBlockParams(valueBlock: Blockly.Block, params: Record<string, unknown>): void {
-  if (!Array.isArray(valueBlock.inputList)) return;
+  if (!isBlockEnabled(valueBlock) || !Array.isArray(valueBlock.inputList)) return;
   valueBlock.inputList.forEach((input) => {
     if (!Array.isArray(input.fieldRow)) return;
     input.fieldRow.forEach((field) => {
@@ -171,6 +180,10 @@ function extractStatementBranch(startBlock: Blockly.Block | null): PipelineGraph
   let curr = startBlock;
   let previousId: string | null = null;
   while (curr) {
+    if (!isBlockEnabled(curr)) {
+      curr = typeof curr.getNextBlock === "function" ? curr.getNextBlock() : null;
+      continue;
+    }
     const childParams: Record<string, unknown> = {};
     const childBranches: Record<string, PipelineGraph> = {};
     if (Array.isArray(curr.inputList)) {
@@ -392,14 +405,38 @@ export function extractMacroGraph(
     );
   }
 
-  return { nodes, edges };
+  const disabledIds = new Set(
+    includedBlocks.filter((block) => !isBlockEnabled(block)).map((block) => block.id),
+  );
+  const graph = skipDisabledNodes({ nodes, edges }, disabledIds);
+  if (graph.nodes.length < (allowSingle ? 1 : 2)) {
+    throw new Error("At least two enabled blocks must be selected to create a macro");
+  }
+  return graph;
+}
+
+/** Drop disabled nodes and connect each one's upstream blocks straight to its downstream blocks. */
+function skipDisabledNodes(graph: PipelineGraph, disabledIds: Set<string>): PipelineGraph {
+  if (disabledIds.size === 0) return graph;
+  let edges = graph.edges;
+  for (const id of disabledIds) {
+    const incoming = edges.filter((edge) => edge.to === id);
+    const outgoing = edges.filter((edge) => edge.from === id);
+    edges = edges.filter((edge) => edge.from !== id && edge.to !== id);
+    for (const inEdge of incoming) {
+      for (const outEdge of outgoing) {
+        edges.push({ ...outEdge, from: inEdge.from });
+      }
+    }
+  }
+  return { nodes: graph.nodes.filter((node) => !disabledIds.has(node.id)), edges };
 }
 
 /** The one workspace-to-graph serializer used for execution and persistence. */
 export function extractWorkspaceGraph(workspace: Blockly.WorkspaceSvg): PipelineGraph {
   const root = workspace
     .getTopBlocks(true)
-    .find((block) => EXCLUDED_BLOCK_TYPE_SET.has(block.type));
+    .find((block) => EXCLUDED_BLOCK_TYPE_SET.has(block.type) && isBlockEnabled(block));
   if (!root) return { nodes: [], edges: [] };
   const blocks: Blockly.Block[] = [];
   let current: Blockly.Block | null = root;
@@ -470,7 +507,7 @@ export function extractExposedParamCandidates(selectedBlocks: Blockly.Block[]): 
   const seenKeys = new Set<string>();
 
   for (const block of filterMacroBlocks(selectedBlocks)) {
-    if (!block || !Array.isArray(block.inputList)) continue;
+    if (!block || !isBlockEnabled(block) || !Array.isArray(block.inputList)) continue;
 
     const displayBlockType = getCleanBlockDisplayName(block);
 

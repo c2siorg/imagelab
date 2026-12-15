@@ -436,3 +436,210 @@ describe("extractMacroGraph", () => {
     });
   });
 });
+
+// Marks a mock block as switched off with right-click > Disable Block
+function disable(block: MockBlock): MockBlock {
+  (block as MockBlock & { isEnabled?: () => boolean }).isEnabled = () => false;
+  return block;
+}
+
+// A workspace with a Read Image block followed by one block per type (ids b1, b2, ...)
+function workspaceWith(...types: string[]) {
+  const blocks: MockBlock[] = [];
+  let next: MockBlock | null = null;
+  for (let i = types.length - 1; i >= 0; i--) {
+    next = createMockBlock(`b${i + 1}`, types[i]!, [], next);
+    blocks.unshift(next);
+  }
+  const read = createMockBlock("read", "basic_readimage", [], next);
+  const workspace = { getTopBlocks: () => [read] } as unknown as Blockly.WorkspaceSvg;
+  return { read, blocks, workspace };
+}
+
+function summary(workspace: Blockly.WorkspaceSvg) {
+  const graph = extractExecutableGraph(workspace);
+  return {
+    nodes: graph.nodes.map((node) => node.id),
+    edges: graph.edges.map((edge) => `${edge.from}->${edge.to}`),
+  };
+}
+
+describe("disabled blocks", () => {
+  const TYPES = ["geometric_reflectimage", "blurring_applyblur", "filtering_cannyedge"];
+
+  it("runs every block when nothing is disabled", () => {
+    const { workspace } = workspaceWith(...TYPES);
+
+    expect(summary(workspace)).toEqual({
+      nodes: ["read", "b1", "b2", "b3"],
+      edges: ["read->b1", "b1->b2", "b2->b3"],
+    });
+  });
+
+  it("skips a disabled block in the middle and connects its neighbours", () => {
+    const { blocks, workspace } = workspaceWith(...TYPES);
+    disable(blocks[1]!);
+
+    expect(summary(workspace)).toEqual({
+      nodes: ["read", "b1", "b3"],
+      edges: ["read->b1", "b1->b3"],
+    });
+  });
+
+  it("skips a disabled block at the end", () => {
+    const { blocks, workspace } = workspaceWith(...TYPES);
+    disable(blocks[2]!);
+
+    expect(summary(workspace)).toEqual({
+      nodes: ["read", "b1", "b2"],
+      edges: ["read->b1", "b1->b2"],
+    });
+  });
+
+  it("skips two disabled blocks in a row", () => {
+    const { blocks, workspace } = workspaceWith(...TYPES);
+    disable(blocks[0]!);
+    disable(blocks[1]!);
+
+    expect(summary(workspace)).toEqual({ nodes: ["read", "b3"], edges: ["read->b3"] });
+  });
+
+  it("returns an empty pipeline when the Read Image block is disabled", () => {
+    const { read, workspace } = workspaceWith(...TYPES);
+    disable(read);
+
+    expect(summary(workspace)).toEqual({ nodes: [], edges: [] });
+  });
+
+  it("skips a disabled block inside an if/else branch", () => {
+    const third = createMockBlock("ic3", "filtering_cannyedge");
+    const second = disable(createMockBlock("ic2", "blurring_applyblur", [], third));
+    const first = createMockBlock("ic1", "imageconversions_grayimage", [], second);
+    const ifElse = createMockBlock("ifelse", "macro_if_else", [
+      createMockInput("IF_BRANCH", [], { type: 3, connected: first }),
+    ]);
+    const read = createMockBlock("read", "basic_readimage", [], ifElse);
+    const workspace = { getTopBlocks: () => [read] } as unknown as Blockly.WorkspaceSvg;
+
+    const branch = extractExecutableGraph(workspace).nodes[1]!.branches!.then!;
+
+    expect(branch.nodes.map((node) => node.id)).toEqual(["ic1", "ic3"]);
+    expect(branch.edges).toEqual([{ from: "ic1", to: "ic3" }]);
+  });
+});
+
+describe("disabled blocks outside a plain chain", () => {
+  it("ignores a disabled border settings block attached to Apply Borders", () => {
+    const border = disable(
+      createMockBlock("border", "border_for_all", [
+        createMockInput(undefined, [createMockField("border_all_sides", 20)]),
+      ]),
+    );
+    const apply = createMockBlock("apply", "thresholding_applyborders", [
+      createMockInput("BORDER", [], { type: INPUT_TYPE_VALUE, connected: border }),
+    ]);
+    const read = createMockBlock("read", "basic_readimage", [], apply);
+    const workspace = { getTopBlocks: () => [read] } as unknown as Blockly.WorkspaceSvg;
+
+    const node = extractExecutableGraph(workspace).nodes.find((n) => n.id === "apply")!;
+
+    expect(node.params).not.toHaveProperty("border_all_sides");
+  });
+
+  it("ignores a disabled border settings block inside a branch", () => {
+    const border = disable(
+      createMockBlock("border", "border_for_all", [
+        createMockInput(undefined, [createMockField("border_all_sides", 20)]),
+      ]),
+    );
+    const apply = createMockBlock("apply", "thresholding_applyborders", [
+      createMockInput("BORDER", [], { type: INPUT_TYPE_VALUE, connected: border }),
+    ]);
+    const ifElse = createMockBlock("ifelse", "macro_if_else", [
+      createMockInput("IF_BRANCH", [], { type: 3, connected: apply }),
+    ]);
+    const read = createMockBlock("read", "basic_readimage", [], ifElse);
+    const workspace = { getTopBlocks: () => [read] } as unknown as Blockly.WorkspaceSvg;
+
+    const branch = extractExecutableGraph(workspace).nodes[1]!.branches!.then!;
+
+    expect(branch.nodes[0]!.params).not.toHaveProperty("border_all_sides");
+  });
+
+  it("treats a block inside a disabled block as disabled", () => {
+    const border = createMockBlock("border", "border_for_all", [
+      createMockInput(undefined, [createMockField("border_all_sides", 20)]),
+    ]);
+    (border as MockBlock & { getInheritedDisabled?: () => boolean }).getInheritedDisabled = () =>
+      true;
+    const apply = createMockBlock("apply", "thresholding_applyborders", [
+      createMockInput("BORDER", [], { type: INPUT_TYPE_VALUE, connected: border }),
+    ]);
+    const read = createMockBlock("read", "basic_readimage", [], apply);
+    const workspace = { getTopBlocks: () => [read] } as unknown as Blockly.WorkspaceSvg;
+
+    const node = extractExecutableGraph(workspace).nodes.find((n) => n.id === "apply")!;
+
+    expect(node.params).not.toHaveProperty("border_all_sides");
+  });
+
+  it("runs the enabled Read Image stack when another one is disabled", () => {
+    const first = disable(
+      createMockBlock("read1", "basic_readimage", [], createMockBlock("a", "blurring_applyblur")),
+    );
+    const second = createMockBlock(
+      "read2",
+      "basic_readimage",
+      [],
+      createMockBlock("b", "geometric_reflectimage"),
+    );
+    const workspace = { getTopBlocks: () => [first, second] } as unknown as Blockly.WorkspaceSvg;
+
+    expect(summary(workspace)).toEqual({ nodes: ["read2", "b"], edges: ["read2->b"] });
+  });
+});
+
+describe("Create Macro with disabled blocks", () => {
+  function chain() {
+    const b3 = createMockBlock("b3", "filtering_cannyedge", [
+      createMockInput(undefined, [createMockField("threshold1", 100)]),
+    ]);
+    const b2 = disable(
+      createMockBlock(
+        "b2",
+        "blurring_applyblur",
+        [createMockInput(undefined, [createMockField("kernel_size", 5)])],
+        b3,
+      ),
+    );
+    const b1 = createMockBlock(
+      "b1",
+      "geometric_reflectimage",
+      [createMockInput(undefined, [createMockField("flip", "X")])],
+      b2,
+    );
+    return [b1, b2, b3] as unknown as Blockly.Block[];
+  }
+
+  it("leaves a disabled step out of the macro graph and connects its neighbours", () => {
+    const graph = extractMacroGraph(chain());
+
+    expect(graph.nodes.map((node) => node.id)).toEqual(["b1", "b3"]);
+    expect(graph.edges).toEqual([{ from: "b1", to: "b3" }]);
+  });
+
+  it("does not offer the params of a disabled step for exposing", () => {
+    const params = extractExposedParamCandidates(chain());
+
+    expect(params.map((param) => param.blockId)).toEqual(["b1", "b3"]);
+  });
+
+  it("refuses a selection with fewer than two enabled blocks", () => {
+    const b2 = disable(createMockBlock("b2", "blurring_applyblur"));
+    const b1 = createMockBlock("b1", "geometric_reflectimage", [], b2);
+
+    expect(() => extractMacroGraph([b1, b2] as unknown as Blockly.Block[])).toThrow(
+      "At least two enabled blocks must be selected to create a macro",
+    );
+  });
+});
