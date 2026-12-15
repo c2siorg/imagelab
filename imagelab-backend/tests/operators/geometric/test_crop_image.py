@@ -67,3 +67,34 @@ def test_default_parameters_return_full_single_channel_image() -> None:
 
     assert result.shape == image.shape
     np.testing.assert_array_equal(result, image)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {},
+        {"x1": -5, "y1": -5, "x2": 1000, "y2": 1000},
+        {"x1": 1, "y1": 1, "x2": 4, "y2": 3},
+    ],
+)
+def test_crop_exporter_clamps_bounds_and_matches_operator(params: dict[str, int]) -> None:
+    from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+    image = _rgb_image()
+    expected = CropImage(params).compute(image.copy())
+    lines, needs_np = OPERATOR_TEMPLATES["geometric_cropimage"](params, "img")
+    assert needs_np is False
+    scope = {"img": image.copy()}
+    exec("\n".join(lines), scope)
+    assert scope["img"].shape == expected.shape
+    np.testing.assert_array_equal(scope["img"], expected)
+
+
+def test_crop_exporter_empty_rectangle_raises_value_error() -> None:
+    from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+    image = _rgb_image()
+    lines, _ = OPERATOR_TEMPLATES["geometric_cropimage"]({"x1": 5, "y1": 0, "x2": 2, "y2": 3}, "img")
+    scope = {"img": image.copy()}
+    with pytest.raises(ValueError, match="CropImage: crop rectangle"):
+        exec("\n".join(lines), scope)
