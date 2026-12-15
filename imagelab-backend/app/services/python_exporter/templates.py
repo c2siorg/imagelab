@@ -1226,9 +1226,19 @@ def _crop(params: dict, var: str) -> tuple[list[str], bool]:
     y1 = safe_int(params.get("y1", 0), 0)
     x2 = params.get("x2")
     y2 = params.get("y2")
-    x2_str = str(safe_int(x2, 0)) if x2 is not None else f"{var}.shape[1]"
-    y2_str = str(safe_int(y2, 0)) if y2 is not None else f"{var}.shape[0]"
-    return [f"{var} = {var}[{y1}:{y2_str}, {x1}:{x2_str}]"], False
+    x2_str = str(safe_int(x2, 0)) if x2 is not None else "_crop_w"
+    y2_str = str(safe_int(y2, 0)) if y2 is not None else "_crop_h"
+    code = [
+        f"_crop_h, _crop_w = {var}.shape[:2]",
+        f"_left = max(0, min({x1}, _crop_w))",
+        f"_top = max(0, min({y1}, _crop_h))",
+        f"_right = max(0, min({x2_str}, _crop_w))",
+        f"_bottom = max(0, min({y2_str}, _crop_h))",
+        "if _left >= _right or _top >= _bottom:",
+        "    raise ValueError(f'CropImage: crop rectangle is empty for a {_crop_w}x{_crop_h} image.')",
+        f"{var} = {var}[_top:_bottom, _left:_right]",
+    ]
+    return code, False
 
 
 @register("geometric_resizeimage")
