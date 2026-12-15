@@ -4,6 +4,7 @@ import {
   Camera,
   Crop,
   Crosshair,
+  Download,
   Image,
   ImageDown,
   SplitSquareHorizontal,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { usePipelineStore } from "../../store/pipelineStore";
 import { blobToBase64, getImageFormatFromMimeType } from "../../utils/imageData";
+import { exportImageWithFormat, type ExportImageFormat } from "../../utils/download";
 import CanvasRoiAnnotator from "./CanvasRoiAnnotator";
 import ImageComparisonModal from "./ImageComparisonModal";
 import ImageComparisonSlider from "./ImageComparisonSlider";
@@ -84,6 +86,9 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
   const [isCompareActive, setIsCompareActive] = useState<boolean>(false);
   const [isComparisonModalOpen, setIsComparisonModalOpen] = useState<boolean>(false);
   const [isInspectorActive, setIsInspectorActive] = useState<boolean>(false);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState<boolean>(false);
+  const [exportFormat, setExportFormat] = useState<ExportImageFormat>("png");
+  const [exportQuality, setExportQuality] = useState<number>(90);
 
   const [originalZoom, setOriginalZoom] = useState<number | null>(null);
   const [processedZoom, setProcessedZoom] = useState<number | null>(null);
@@ -256,7 +261,129 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
             )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="relative flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setIsExportMenuOpen((prev) => !prev)}
+              disabled={!targetImage}
+              className={`p-1 rounded cursor-pointer transition-colors ${
+                isExportMenuOpen
+                  ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 ring-1 ring-indigo-500/30"
+                  : "hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              } disabled:opacity-40 disabled:cursor-not-allowed`}
+              title="Download Processed Image (PNG / JPEG / WebP)"
+              aria-label="Download Processed Image (PNG / JPEG / WebP)"
+            >
+              <Download size={14} />
+            </button>
+            {isExportMenuOpen && targetImage && (
+              <div className="absolute right-0 top-full mt-1 z-30 w-52 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg p-2.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-gray-700 dark:text-gray-200">
+                    Export Format
+                  </span>
+                  <select
+                    value={exportFormat}
+                    onChange={(e) => setExportFormat(e.target.value as ExportImageFormat)}
+                    aria-label="Export format"
+                    className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-1.5 py-0.5 text-xs text-gray-800 dark:text-gray-100"
+                  >
+                    <option value="png">PNG</option>
+                    <option value="jpeg">JPEG</option>
+                    <option value="webp">WebP</option>
+                  </select>
+                </div>
+                {exportFormat !== "png" && (
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-gray-600 dark:text-gray-300">
+                      <span>Quality</span>
+                      <span className="font-mono">{exportQuality}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={5}
+                      value={exportQuality}
+                      onChange={(e) => setExportQuality(Number(e.target.value))}
+                      aria-label="Export quality"
+                      className="w-full accent-indigo-600"
+                    />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void exportImageWithFormat(processedSrc, exportFormat, exportQuality);
+                    setIsExportMenuOpen(false);
+                  }}
+                  className="w-full py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-medium cursor-pointer transition-colors"
+                >
+                  Download .{exportFormat === "jpeg" ? "jpg" : exportFormat}
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsExportMenuOpen((prev) => !prev)}
+              disabled={!targetImage}
+              className={`p-1 rounded cursor-pointer transition-colors ${
+                isExportMenuOpen
+                  ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 ring-1 ring-indigo-500/30"
+                  : "hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              } disabled:opacity-40 disabled:cursor-not-allowed`}
+              title="Download Processed Image (PNG / JPEG / WebP)"
+              aria-label="Download Processed Image (PNG / JPEG / WebP)"
+            >
+              <Download size={14} />
+            </button>
+            {isExportMenuOpen && targetImage && (
+              <div className="absolute right-0 top-full mt-1 z-30 w-52 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg p-2.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-gray-700 dark:text-gray-200">
+                    Export Format
+                  </span>
+                  <select
+                    value={exportFormat}
+                    onChange={(e) => setExportFormat(e.target.value as ExportImageFormat)}
+                    aria-label="Export format"
+                    className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-1.5 py-0.5 text-xs text-gray-800 dark:text-gray-100"
+                  >
+                    <option value="png">PNG</option>
+                    <option value="jpeg">JPEG</option>
+                    <option value="webp">WebP</option>
+                  </select>
+                </div>
+                {exportFormat !== "png" && (
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-gray-600 dark:text-gray-300">
+                      <span>Quality</span>
+                      <span className="font-mono">{exportQuality}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={5}
+                      value={exportQuality}
+                      onChange={(e) => setExportQuality(Number(e.target.value))}
+                      aria-label="Export quality"
+                      className="w-full accent-indigo-600"
+                    />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    void exportImageWithFormat(processedSrc, exportFormat, exportQuality);
+                    setIsExportMenuOpen(false);
+                  }}
+                  className="w-full py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-medium cursor-pointer transition-colors"
+                >
+                  Download .{exportFormat === "jpeg" ? "jpg" : exportFormat}
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setIsCompareActive((prev) => !prev)}
