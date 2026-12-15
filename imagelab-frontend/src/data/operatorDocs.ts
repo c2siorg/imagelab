@@ -1813,4 +1813,25 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     ],
     useCases: ["Balancing high-contrast backlit photos."],
   },
+  filtering_customkernel: {
+    name: "Custom 2D Kernel",
+    description:
+      "Applies a user-defined 3x3 or 5x5 2D convolution kernel (or preset: Sharpen, Edge Detect, Emboss, Box Blur) using cv2.filter2D.",
+    parameters: [
+      { name: "Preset", description: "Choose Custom or a built-in convolution preset." },
+      {
+        name: "Kernel",
+        description:
+          "Semicolon-separated rows of comma-separated weights (e.g. 0,-1,0; -1,5,-1; 0,-1,0). Applies only when Preset is Custom.",
+      },
+      {
+        name: "Normalize",
+        description: "Divide kernel weights by their sum when non-zero to preserve brightness.",
+      },
+    ],
+    useCases: [
+      "Teaching how 2D convolution kernel weights affect edges, sharpness, and smoothing.",
+      "Prototyping custom directional or high-pass filters.",
+    ],
+  },
 };
