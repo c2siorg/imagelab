@@ -456,10 +456,24 @@ class TestHistogramEqualization:
         res_2d = HistogramEqualization({}).compute(gray_2d)
         res_3d = HistogramEqualization({}).compute(gray_3d)
 
-        assert res_3d.shape == (64, 64)
+        assert res_3d.shape == (64, 64, 1)
         assert res_3d.dtype == np.uint8
-        np.testing.assert_array_equal(res_2d, res_3d)
-        assert not np.array_equal(res_3d, gray_2d)
+        np.testing.assert_array_equal(res_2d, res_3d[:, :, 0])
+        assert not np.array_equal(res_3d[:, :, 0], gray_2d)
+
+    def test_exporter_single_channel_3d_matches_operator(self):
+        import cv2
+
+        from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+        hw1 = np.random.default_rng(42).integers(100, 141, (32, 32, 1), dtype=np.uint8)
+        expected = HistogramEqualization({}).compute(hw1.copy())
+        lines, needs_np = OPERATOR_TEMPLATES["imageconversions_histogramequalization"]({}, "img")
+        assert needs_np is True
+        scope = {"cv2": cv2, "np": np, "img": hw1.copy()}
+        exec("\n".join(lines), scope)
+        assert scope["img"].shape == (32, 32, 1)
+        np.testing.assert_array_equal(scope["img"], expected)
 
 
 class TestBrightnessAndContrast:
