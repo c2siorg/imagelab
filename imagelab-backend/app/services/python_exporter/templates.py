@@ -243,7 +243,10 @@ def _invertimage(params: dict, var: str) -> tuple[list[str], bool]:
         f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
         f"    {var} = np.concatenate([cv2.bitwise_not({var}[:, :, :3]), {var}[:, :, 3:4]], axis=2)",
         "else:",
+        f"    _had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"    {var} = cv2.bitwise_not({var})",
+        "    if _had_singleton:",
+        f"        {var} = {var}[:, :, np.newaxis]",
     ]
     return code, True
 
