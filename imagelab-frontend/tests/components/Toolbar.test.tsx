@@ -305,3 +305,23 @@ describe("Toolbar narrow-window layout", () => {
     expect(badge.closest(".shrink-0")).not.toBeNull();
   });
 });
+
+describe("Toolbar macro range picker and multi-select coexistence", () => {
+  it("enters and exits Select Range mode cleanly without blocking range selection", () => {
+    addBlurBlock(workspace, "blur-1", 5);
+    addBlurBlock(workspace, "blur-2", 7);
+    usePipelineStore.setState({ blockCount: 2 });
+
+    render(<Toolbar workspace={toolbarWorkspace()} />);
+
+    const selectRangeBtn = screen.getByRole("button", { name: "Select Range" });
+    fireEvent.click(selectRangeBtn);
+
+    expect(screen.getByText(/Click the START block on the canvas/)).toBeDefined();
+    const cancelBtn = screen.getByRole("button", { name: "Cancel Selection" });
+    fireEvent.click(cancelBtn);
+
+    expect(screen.queryByText(/Click the START block on the canvas/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Select Range" })).toBeDefined();
+  });
+});
