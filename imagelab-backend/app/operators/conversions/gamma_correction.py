@@ -28,4 +28,7 @@ class GammaCorrection(BaseOperator):
         if image.ndim == 3 and image.shape[2] == 4:
             bgr = cv2.LUT(image[:, :, :3], table)
             return np.concatenate([bgr, image[:, :, 3:4]], axis=2)
-        return cv2.LUT(image, table)
+        result = cv2.LUT(image, table)
+        if image.ndim == 3 and image.shape[2] == 1:
+            result = result[:, :, np.newaxis]
+        return result
