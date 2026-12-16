@@ -509,3 +509,112 @@ def test_rate_limiting(client):
             assert res.json()["detail"] == "Too many requests. Please try again later."
             break
     assert blocked, "Rate limiter did not block request after 30 hits"
+
+
+def test_list_pipelines_excludes_macros(client):
+    macro_res = client.post(
+        "/api/v1/macros",
+        json={
+            "name": "Grayscale Macro",
+            "pipeline_json": {
+                "nodes": [
+                    {"id": "in_1", "type": "macro_input"},
+                    {"id": "gray_1", "type": "imageconversions_grayimage"},
+                    {"id": "out_1", "type": "macro_output"},
+                ],
+                "edges": [
+                    {"from": "in_1", "to": "gray_1"},
+                    {"from": "gray_1", "to": "out_1"},
+                ],
+            },
+        },
+    )
+    assert macro_res.status_code == 201
+    macro_id = macro_res.json()["macro_id"]
+
+    pipeline_res = client.post(
+        "/api/pipelines/",
+        json={"name": "Regular Pipeline", "workspace_json": {}, "pipeline_json": {}, "change_note": "v1"},
+    )
+    assert pipeline_res.status_code == 201
+    pipeline_id = pipeline_res.json()["pipeline_id"]
+
+    res = client.get("/api/pipelines/")
+    assert res.status_code == 200
+    listed_ids = {p["id"] for p in res.json()}
+    assert listed_ids == {pipeline_id}
+    assert macro_id not in listed_ids
+
+
+def test_pipeline_routes_reject_macro_ids_and_preserve_in_use_macro(client):
+    macro_res = client.post(
+        "/api/v1/macros",
+        json={
+            "name": "Reusable Macro",
+            "pipeline_json": {
+                "nodes": [
+                    {"id": "in_1", "type": "macro_input"},
+                    {"id": "gray_1", "type": "imageconversions_grayimage"},
+                    {"id": "out_1", "type": "macro_output"},
+                ],
+                "edges": [
+                    {"from": "in_1", "to": "gray_1"},
+                    {"from": "gray_1", "to": "out_1"},
+                ],
+            },
+        },
+    )
+    assert macro_res.status_code == 201
+    macro_id = macro_res.json()["macro_id"]
+
+    parent_res = client.post(
+        "/api/pipelines/",
+        json={
+            "name": "Parent Pipeline",
+            "workspace_json": {},
+            "pipeline_json": {
+                "nodes": [
+                    {"id": "read", "type": "basic_readimage"},
+                    {"id": "m_ref", "type": "macro_ref", "params": {"macro_id": macro_id}},
+                ],
+                "edges": [{"from": "read", "to": "m_ref"}],
+            },
+            "change_note": "v1",
+        },
+    )
+    assert parent_res.status_code == 201
+    parent_id = parent_res.json()["pipeline_id"]
+
+    standalone_res = client.post(
+        "/api/pipelines/",
+        json={"name": "Standalone Pipeline", "workspace_json": {}, "pipeline_json": {}, "change_note": "v1"},
+    )
+    assert standalone_res.status_code == 201
+    standalone_id = standalone_res.json()["pipeline_id"]
+
+    responses = [
+        client.get(f"/api/pipelines/{macro_id}"),
+        client.delete(f"/api/pipelines/{macro_id}"),
+        client.get(f"/api/pipelines/{macro_id}/versions"),
+        client.post(f"/api/pipelines/{macro_id}/versions", json={"workspace_json": {}, "pipeline_json": {}}),
+        client.get(f"/api/pipelines/{macro_id}/versions/1"),
+        client.post(f"/api/pipelines/{macro_id}/restore/1"),
+        client.post(f"/api/pipelines/{macro_id}/share", json={"version_number": 1, "permission": "view"}),
+    ]
+    for res in responses:
+        assert res.status_code == 404
+        assert res.json()["detail"] == "Pipeline not found"
+
+    macro_get_res = client.get(f"/api/v1/macros/{macro_id}")
+    assert macro_get_res.status_code == 200
+
+    parent_get_res = client.get(f"/api/pipelines/{parent_id}")
+    assert parent_get_res.status_code == 200
+    assert parent_get_res.json()["pipeline_json"]["nodes"][1]["params"]["macro_id"] == macro_id
+
+    macro_delete_res = client.delete(f"/api/v1/macros/{macro_id}")
+    assert macro_delete_res.status_code == 409
+
+    standalone_delete_res = client.delete(f"/api/pipelines/{standalone_id}")
+    assert standalone_delete_res.status_code == 204
+    assert client.get(f"/api/pipelines/{standalone_id}").status_code == 404
