@@ -1208,3 +1208,37 @@ def test_exported_pyramid_preserves_single_channel_3d(step_type, expected_shape)
     result = _run_exported_pipeline(code, hw1.copy())
     assert result.shape == expected_shape
     np.testing.assert_array_equal(result, expected)
+
+
+# Random output: the app and an exported script cannot match pixel for pixel.
+RANDOM_OPERATORS = {"augmentation_cutout", "augmentation_gaussiannoise", "augmentation_saltpeppernoise"}
+# The block always sends these fields; without them the operator and its template fall back to different defaults.
+BLOCK_PARAMS = {
+    "blurring_applymedianblur": {"kernelSize": 5},
+    "geometric_resizeimage": {"width": 640, "height": 480},
+}
+PARITY_IMAGES = {
+    "bgr": lambda: _bgra_image()[:, :, :3].copy(),
+    "gray": _gray_image,
+    "bgra": _bgra_image,
+}
+
+
+@pytest.mark.parametrize("kind", PARITY_IMAGES)
+@pytest.mark.parametrize("op_type", sorted(set(OPERATOR_REGISTRY) - RANDOM_OPERATORS))
+def test_every_exported_operator_matches_the_app(op_type, kind):
+    """Every exportable operator's script must reproduce the app's output exactly (#698)."""
+    params = BLOCK_PARAMS.get(op_type, {})
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=op_type, params=params)])
+    if unsupported:
+        pytest.skip(f"{op_type} cannot be exported")
+    image = PARITY_IMAGES[kind]()
+    try:
+        expected = OPERATOR_REGISTRY[op_type](dict(params)).compute(image.copy())
+    except Exception:
+        pytest.skip(f"{op_type} does not accept {kind} input")
+
+    result = _run_exported_pipeline(code, image.copy())
+
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
