@@ -128,7 +128,7 @@ SessionDep = Annotated[Session, Depends(get_db)]
 
 def _get_pipeline_or_404(session: Session, pipeline_id: uuid.UUID) -> Pipeline:
     pipeline = session.get(Pipeline, pipeline_id)
-    if pipeline is None:
+    if pipeline is None or pipeline.is_macro:
         raise HTTPException(status_code=404, detail="Pipeline not found")
     return pipeline
 
@@ -220,7 +220,7 @@ def create_pipeline(body: PipelineCreate, session: SessionDep) -> VersionOut:
     summary="List all pipelines",
 )
 def list_pipelines(session: SessionDep) -> list[PipelineOut]:
-    pipelines = session.exec(select(Pipeline)).all()  # type: ignore[arg-type]
+    pipelines = session.exec(select(Pipeline).where(Pipeline.is_macro == False)).all()  # noqa: E712
     return [PipelineOut.model_validate(p) for p in pipelines]
 
 
