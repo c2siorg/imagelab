@@ -2850,6 +2850,80 @@ def _qrcodedetection(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
+@register("restoration_whitebalance")
+def _white_balance(params: dict, var: str) -> tuple[list[str], bool]:
+    strength = max(0.0, min(1.0, safe_float(params.get("strength", 1.0), 1.0)))
+    code = [
+        f"if {strength} > 0.0 and {var}.ndim == 3 and {var}.shape[2] >= 3:",
+        f"    _wb_bgr = {var}[:, :, :3].astype(np.float32)",
+        "    _wb_means = _wb_bgr.mean(axis=(0, 1))",
+        "    _wb_gray = float(_wb_means.mean())",
+        "    _wb_scales = np.where(_wb_means > 1e-5, _wb_gray / _wb_means, 1.0)",
+        "    _wb_bal = np.clip(_wb_bgr * _wb_scales, 0, 255)",
+        f"    _wb_out = np.clip((1.0 - {strength}) * _wb_bgr + {strength} * _wb_bal, 0, 255).astype(np.uint8)",
+        f"    {var} = np.dstack((_wb_out, {var}[:, :, 3])) if {var}.shape[2] == 4 else _wb_out",
+    ]
+    return code, True
+
+
+@register("restoration_dehaze")
+def _dehaze(params: dict, var: str) -> tuple[list[str], bool]:
+    strength = max(0.0, min(1.0, safe_float(params.get("strength", 0.75), 0.75)))
+    code = [
+        f"if {strength} > 0.0:",
+        f"    if {var}.ndim == 2:",
+        f"        _dh_bgr = cv2.cvtColor({var}, cv2.COLOR_GRAY2BGR)",
+        f"    elif {var}.shape[2] == 1:",
+        f"        _dh_bgr = cv2.cvtColor({var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
+        "    else:",
+        f"        _dh_bgr = {var}[:, :, :3]",
+        "    _dh_f = _dh_bgr.astype(np.float32) / 255.0",
+        "    _dh_dark = cv2.erode(np.min(_dh_f, axis=2), cv2.getStructuringElement(cv2.MORPH_RECT, (15, 15)))",
+        "    _dh_atm = np.maximum(np.percentile(_dh_f.reshape(-1, 3), 99.0, axis=0), 0.1)",
+        f"    _dh_t = np.clip(1.0 - {strength} * 0.95 * _dh_dark, 0.15, 1.0)[:, :, np.newaxis]",
+        "    _dh_out = (np.clip((_dh_f - _dh_atm) / _dh_t + _dh_atm, 0.0, 1.0) * 255.0).astype(np.uint8)",
+        f"    if {var}.ndim == 2:",
+        f"        {var} = cv2.cvtColor(_dh_out, cv2.COLOR_BGR2GRAY)",
+        f"    elif {var}.shape[2] == 1:",
+        f"        {var} = cv2.cvtColor(_dh_out, cv2.COLOR_BGR2GRAY)[:, :, np.newaxis]",
+        f"    elif {var}.shape[2] == 4:",
+        f"        {var} = np.dstack((_dh_out, {var}[:, :, 3]))",
+        "    else:",
+        f"        {var} = _dh_out",
+    ]
+    return code, True
+
+
+@register("restoration_shadowhighlight")
+def _shadow_highlight(params: dict, var: str) -> tuple[list[str], bool]:
+    shadows = max(0.0, min(100.0, safe_float(params.get("shadows", 40.0), 40.0))) / 100.0
+    highlights = max(0.0, min(100.0, safe_float(params.get("highlights", 30.0), 30.0))) / 100.0
+    code = [
+        f"if {shadows} > 0.0 or {highlights} > 0.0:",
+        f"    if {var}.ndim == 2:",
+        f"        _sh_bgr = cv2.cvtColor({var}, cv2.COLOR_GRAY2BGR)",
+        f"    elif {var}.shape[2] == 1:",
+        f"        _sh_bgr = cv2.cvtColor({var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
+        "    else:",
+        f"        _sh_bgr = {var}[:, :, :3]",
+        "    _sh_f = _sh_bgr.astype(np.float32) / 255.0",
+        "    _sh_lum = 0.114 * _sh_f[:, :, 0] + 0.587 * _sh_f[:, :, 1] + 0.299 * _sh_f[:, :, 2]",
+        "    _sh_sm = np.clip(1.0 - _sh_lum * 2.0, 0.0, 1.0)",
+        "    _sh_hm = np.clip((_sh_lum - 0.5) * 2.0, 0.0, 1.0)",
+        f"    _sh_gain = 1.0 + {shadows} * _sh_sm - {highlights} * 0.5 * _sh_hm",
+        "    _sh_out = np.clip(_sh_f * _sh_gain[:, :, np.newaxis] * 255.0, 0, 255).astype(np.uint8)",
+        f"    if {var}.ndim == 2:",
+        f"        {var} = cv2.cvtColor(_sh_out, cv2.COLOR_BGR2GRAY)",
+        f"    elif {var}.shape[2] == 1:",
+        f"        {var} = cv2.cvtColor(_sh_out, cv2.COLOR_BGR2GRAY)[:, :, np.newaxis]",
+        f"    elif {var}.shape[2] == 4:",
+        f"        {var} = np.dstack((_sh_out, {var}[:, :, 3]))",
+        "    else:",
+        f"        {var} = _sh_out",
+    ]
+    return code, True
+
+
 # ── Arithmetic ────────────────────────────────────────────────────────────────
 @register("arithmetic_addweighted")
 def _add_weighted(params: dict, var: str) -> tuple[list[str], bool]:

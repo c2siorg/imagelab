@@ -15,6 +15,7 @@ import {
   Zap,
   Layers,
   Package,
+  Sparkles,
   Workflow,
   ScanFace,
 } from "lucide-react";
@@ -35,6 +36,7 @@ const iconMap: Record<string, React.ComponentType<{ size?: number; color?: strin
   Zap,
   Layers,
   Package,
+  Sparkles,
   Workflow,
   ScanFace,
 };
