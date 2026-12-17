@@ -210,4 +210,13 @@ export const categories: CategoryInfo[] = [
       { type: "macro_if_else", label: "Conditional (If/Else)" },
     ],
   },
+  {
+    name: "Restoration",
+    icon: "Sparkles",
+    colour: "#0ea5e9",
+    blocks: [
+      { type: "restoration_dehaze", label: "Dehaze" },
+      { type: "restoration_shadowhighlight", label: "Shadow / Highlight" },
+    ],
+  },
 ];

@@ -101,6 +101,8 @@ OPERATOR_NAMES: dict[str, str] = {
     "segmentation_grabcut": "GrabCut Foreground Extraction",
     "frequency_dftspectrum": "DFT Magnitude Spectrum",
     "frequency_filter": "Frequency Filter",
+    "restoration_dehaze": "Dehaze",
+    "restoration_shadowhighlight": "Shadow / Highlight",
     "augmentation_cutout": "Cutout Augmentation",
     "augmentation_lensdistortion": "Lens Distortion",
     "augmentation_posterize": "Posterize & Solarize",
