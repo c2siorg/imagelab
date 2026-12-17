@@ -1796,4 +1796,21 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Comparing the ringing of an ideal filter with a smooth Gaussian filter.",
     ],
   },
+  restoration_dehaze: {
+    name: "Dehaze",
+    description:
+      "Applies fast Dark-Channel Prior dehazing to recover contrast and clarity in hazy photos.",
+    parameters: [{ name: "Strength", description: "Dehazing strength from 0.0 to 1.0." }],
+    useCases: ["Improving visibility in foggy or atmospheric-haze landscapes."],
+  },
+  restoration_shadowhighlight: {
+    name: "Shadow / Highlight",
+    description:
+      "Brightens dark shadows and recovers blown-out highlights using adaptive luminance tone mapping.",
+    parameters: [
+      { name: "Shadows", description: "Shadow lift amount (0 to 100)." },
+      { name: "Highlights", description: "Highlight recovery amount (0 to 100)." },
+    ],
+    useCases: ["Balancing high-contrast backlit photos."],
+  },
 };

@@ -78,6 +78,8 @@ from app.operators.geometric.resize_image import ResizeImage
 from app.operators.geometric.rotate_image import RotateImage
 from app.operators.geometric.scale_image import ScaleImage
 from app.operators.geometric.shear_image import ShearImage
+from app.operators.restoration.dehaze import Dehaze
+from app.operators.restoration.shadow_highlight import ShadowHighlight
 from app.operators.segmentation.connected_components import ConnectedComponents
 from app.operators.segmentation.grabcut import GrabCutSegmentation
 from app.operators.segmentation.kmeans_segmentation import KMeansSegmentation
@@ -212,6 +214,9 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "frequency_filter": FrequencyFilter,
     "laplacian": FilteringLaplacian,
     "arithmetic_addweighted": ArithmeticAddWeighted,
+    # Restoration
+    "restoration_dehaze": Dehaze,
+    "restoration_shadowhighlight": ShadowHighlight,
 }
 
 # Deliberate legacy alias table for backward compatibility with saved pipelines
