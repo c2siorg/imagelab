@@ -70,6 +70,9 @@ from app.operators.geometric.reflect_image import ReflectImage
 from app.operators.geometric.resize_image import ResizeImage
 from app.operators.geometric.rotate_image import RotateImage
 from app.operators.geometric.scale_image import ScaleImage
+from app.operators.restoration.dehaze import Dehaze
+from app.operators.restoration.shadow_highlight import ShadowHighlight
+from app.operators.restoration.white_balance import WhiteBalance as RestorationWhiteBalance
 from app.operators.segmentation.connected_components import ConnectedComponents
 from app.operators.segmentation.grabcut import GrabCutSegmentation
 from app.operators.segmentation.kmeans_segmentation import KMeansSegmentation
@@ -140,6 +143,10 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "filtering_houghcircles": HoughCircles,
     "filtering_sharpen": Sharpen,
     "filtering_stylization": Stylization,
+    # Restoration
+    "restoration_whitebalance": RestorationWhiteBalance,
+    "restoration_dehaze": Dehaze,
+    "restoration_shadowhighlight": ShadowHighlight,
     "filtering_unsharpmask": UnsharpMask,
     "filtering_pyramidup": PyramidUp,
     "filtering_pyramiddown": PyramidDown,
