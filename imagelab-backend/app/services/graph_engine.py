@@ -10,6 +10,7 @@ from app.models.persistence import Pipeline, PipelineVersion
 from app.models.pipeline import PipelineRequest, PipelineResponse, PipelineStep
 from app.operators.registry import resolve_operator_name
 from app.utils.image import decode_base64_image
+from app.utils.params import safe_bool
 
 MAX_MACRO_DEPTH = 10
 
@@ -354,6 +355,12 @@ def _validate_graph(
                 )
         if node_type == "thresholding_inrange":
             outputs[node_id] = 1 if node.params.get("outputMode", "mask") == "mask" else primary
+        elif node_type == "filtering_emboss":
+            grayscale = safe_bool(node.params.get("grayscale", False), False)
+            outputs[node_id] = 1 if grayscale and primary == 3 else primary
+        elif node_type == "segmentation_grabcut":
+            overlay = str(node.params.get("output_mode", "FOREGROUND")).upper() == "OVERLAY"
+            outputs[node_id] = 3 if overlay and primary == 1 else primary
         elif node_type in CONTROL_BRANCHES:
             required = CONTROL_BRANCHES[node_type]
             if set(node.branches) != set(required):
