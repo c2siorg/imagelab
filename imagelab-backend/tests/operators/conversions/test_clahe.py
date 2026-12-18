@@ -42,3 +42,10 @@ def test_tile_grid_size_bounds_are_accepted(value):
     result = make_op({"tileGridSizeX": value, "tileGridSizeY": value}).compute(img)
     assert result.shape == img.shape
     assert result.dtype == np.uint8
+
+
+def test_single_channel_3d_preserves_shape():
+    hw1 = np.random.randint(0, 256, (32, 48, 1), dtype=np.uint8)
+    result = make_op().compute(hw1)
+    assert result.shape == (32, 48, 1)
+    assert result.dtype == np.uint8

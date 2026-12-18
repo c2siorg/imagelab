@@ -372,7 +372,10 @@ def _clahe(params: dict, var: str) -> tuple[list[str], bool]:
         "    _bgr = cv2.cvtColor(_lab, cv2.COLOR_LAB2BGR)",
         f"    {var} = np.dstack([_bgr, {var}[:, :, 3]]) if {var}.shape[2] == 4 else _bgr",
         "else:",
+        f"    _had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"    {var} = _clahe.apply({var}[:, :, 0] if {var}.ndim == 3 else {var})",
+        "    if _had_singleton:",
+        f"        {var} = {var}[:, :, np.newaxis]",
     ]
     return code, True
 
