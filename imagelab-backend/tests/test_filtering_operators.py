@@ -64,6 +64,14 @@ class TestBilateralFilter:
         with pytest.raises(ValueError, match="finite"):
             BilateralFilter({param: value}).compute(color_image)
 
+    def test_filter_size_at_max_is_accepted(self, color_image):
+        result = BilateralFilter({"filterSize": 31}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    def test_filter_size_above_max_raises_value_error(self, color_image):
+        with pytest.raises(ValueError, match="'filterSize' must be at most 31, got 32"):
+            BilateralFilter({"filterSize": 32}).compute(color_image)
+
 
 # BoxFilter
 
@@ -220,6 +228,15 @@ class TestSharpen:
 
 
 class TestErosion:
+    def test_kernel_size_at_max_is_accepted(self, color_image):
+        result = Erosion({"kernelSize": 99}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("kernel_size", [100, 1001])
+    def test_kernel_size_above_max_raises_value_error(self, color_image, kernel_size):
+        with pytest.raises(ValueError, match="'kernelSize' must be at most 99"):
+            Erosion({"kernelSize": kernel_size}).compute(color_image)
+
     def test_default_params_output_shape(self, color_image):
         result = Erosion({}).compute(color_image)
         assert result.shape == color_image.shape
@@ -231,6 +248,15 @@ class TestErosion:
     def test_multiple_iterations(self, color_image):
         result = Erosion({"iteration": 3}).compute(color_image)
         assert result.shape == color_image.shape
+
+    def test_iteration_at_max_is_accepted(self, color_image):
+        result = Erosion({"iteration": 100}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("iteration", [101, 10_000_000])
+    def test_iteration_above_max_raises_value_error(self, color_image, iteration):
+        with pytest.raises(ValueError, match=f"'iteration' must be at most 100, got {iteration}"):
+            Erosion({"iteration": iteration}).compute(color_image)
 
     def test_output_is_uint8(self, color_image):
         result = Erosion({}).compute(color_image)
@@ -263,6 +289,15 @@ class TestErosion:
 
 
 class TestDilation:
+    def test_kernel_size_at_max_is_accepted(self, color_image):
+        result = Dilation({"kernelSize": 99}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("kernel_size", [100, 1001])
+    def test_kernel_size_above_max_raises_value_error(self, color_image, kernel_size):
+        with pytest.raises(ValueError, match="'kernelSize' must be at most 99"):
+            Dilation({"kernelSize": kernel_size}).compute(color_image)
+
     def test_default_params_output_shape(self, color_image):
         result = Dilation({}).compute(color_image)
         assert result.shape == color_image.shape
@@ -274,6 +309,15 @@ class TestDilation:
     def test_multiple_iterations(self, color_image):
         result = Dilation({"iteration": 3}).compute(color_image)
         assert result.shape == color_image.shape
+
+    def test_iteration_at_max_is_accepted(self, color_image):
+        result = Dilation({"iteration": 100}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("iteration", [101, 10_000_000])
+    def test_iteration_above_max_raises_value_error(self, color_image, iteration):
+        with pytest.raises(ValueError, match=f"'iteration' must be at most 100, got {iteration}"):
+            Dilation({"iteration": iteration}).compute(color_image)
 
     def test_output_is_uint8(self, color_image):
         result = Dilation({}).compute(color_image)
