@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from app.exceptions import MemoryLimitExceededException
 from app.operators.thresholding.apply_borders import ApplyBorders
 
 
@@ -113,3 +114,26 @@ class TestApplyBordersExporter:
         scope = {"cv2": cv2, "np": np, "img": color_image.copy()}
         exec("\n".join(code), scope)
         np.testing.assert_array_equal(scope["img"], ApplyBorders(params=params).compute(color_image))
+
+
+class TestApplyBordersOutputMemoryLimit:
+    def test_oversized_border_rejected_before_allocating(self, monkeypatch):
+        def fail(*args, **kwargs):
+            raise AssertionError("cv2.copyMakeBorder must not run for an oversized output")
+
+        monkeypatch.setattr("app.operators.thresholding.apply_borders.cv2.copyMakeBorder", fail)
+        image = np.zeros((480, 640, 3), dtype=np.uint8)
+        with pytest.raises(MemoryLimitExceededException, match="1809561600 bytes"):
+            ApplyBorders(params={"border_all_sides": 12000}).compute(image)
+
+    def test_oversized_single_side_rejected(self, color_image, monkeypatch):
+        def fail(*args, **kwargs):
+            raise AssertionError("cv2.copyMakeBorder must not run for an oversized output")
+
+        monkeypatch.setattr("app.operators.thresholding.apply_borders.cv2.copyMakeBorder", fail)
+        with pytest.raises(MemoryLimitExceededException):
+            ApplyBorders(params={"borderRight": 1_000_000}).compute(color_image)
+
+    def test_border_within_limit_still_works(self, color_image):
+        result = ApplyBorders(params={"border_all_sides": 100}).compute(color_image)
+        assert result.shape == (250, 250, 3)
