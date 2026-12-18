@@ -792,6 +792,37 @@ async def test_batch_zip_contains_expected_members(temp_jobs_dir):
     assert len(output_files) >= 1, "batch.zip must include at least one processed output image"
 
 
+@pytest.mark.anyio
+async def test_batch_zip_is_complete_before_final_status_is_written(temp_jobs_dir):
+    """The download route serves batch.zip once the status is final, so the ZIP must exist first."""
+    job_id = "test_zip_before_status"
+    job_dir = os.path.join(str(temp_jobs_dir), job_id)
+    inputs_dir = os.path.join(job_dir, "inputs")
+    os.makedirs(inputs_dir)
+    with open(os.path.join(inputs_dir, "img.png"), "wb") as f:
+        f.write(_make_png_bytes())
+
+    zip_path = os.path.join(job_dir, "batch.zip")
+    zip_valid_at_final_status = []
+    real_write_summary = batch_executor.write_summary_atomic
+
+    def spy_write_summary(jid, data):
+        if data["status"] in ("completed", "failed"):
+            zip_valid_at_final_status.append(os.path.exists(zip_path) and zipfile.is_zipfile(zip_path))
+        real_write_summary(jid, data)
+
+    with (
+        patch("app.services.batch_executor.JOBS_DIR", str(temp_jobs_dir)),
+        patch("app.services.batch_executor.write_summary_atomic", spy_write_summary),
+    ):
+        await batch_executor.run_batch_job(job_id, ["img.png"], [], "png")
+
+    assert zip_valid_at_final_status == [True]
+    assert not os.path.exists(zip_path + ".tmp")
+    with zipfile.ZipFile(zip_path) as zipf:
+        assert json.loads(zipf.read("summary.json"))["status"] == "completed"
+
+
 # ---------------------------------------------------------------------------
 # Concurrency limit verification
 # ---------------------------------------------------------------------------
