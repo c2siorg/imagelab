@@ -1,6 +1,6 @@
 import pytest
 
-from app.operators.filtering.validation import validate_anchor_point, validate_output_depth
+from app.operators.filtering.validation import validate_anchor_point, validate_max_value, validate_output_depth
 
 
 class TestValidateAnchorPoint:
@@ -41,3 +41,21 @@ class TestValidateOutputDepth:
     def test_non_integer_raises_type_error(self, non_int):
         with pytest.raises(TypeError, match="'depth'"):
             validate_output_depth(non_int, "depth")  # type: ignore[arg-type]
+
+
+class TestValidateMaxValue:
+    """validate_max_value — used by BilateralFilter for filterSize and Erosion and Dilation for iteration."""
+
+    @pytest.mark.parametrize("value", [1, 30, 31])
+    def test_values_up_to_max_pass(self, value):
+        validate_max_value(value, 31, "filterSize")
+
+    @pytest.mark.parametrize("value", [32, 501])
+    def test_values_above_max_raise(self, value):
+        with pytest.raises(ValueError, match=f"'filterSize' must be at most 31, got {value}"):
+            validate_max_value(value, 31, "filterSize")
+
+    @pytest.mark.parametrize("non_int", [5.0, "5", None])
+    def test_non_integer_raises_type_error(self, non_int):
+        with pytest.raises(TypeError, match="'iteration'"):
+            validate_max_value(non_int, 100, "iteration")  # type: ignore[arg-type]

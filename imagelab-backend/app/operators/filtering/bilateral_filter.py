@@ -3,9 +3,12 @@ import numpy as np
 
 from app.operators.base import BaseOperator
 from app.operators.filtering.validation import (
+    validate_max_value,
     validate_positive_kernel_dim,
     validate_positive_number,
 )
+
+MAX_FILTER_SIZE = 31
 
 
 class BilateralFilter(BaseOperator):
@@ -16,6 +19,7 @@ class BilateralFilter(BaseOperator):
 
         # Validate parameters before passing to OpenCV
         validate_positive_kernel_dim(filter_size, "filterSize")
+        validate_max_value(filter_size, MAX_FILTER_SIZE, "filterSize")
         validate_positive_number(sigma_color, "sigmaColor")
         validate_positive_number(sigma_space, "sigmaSpace")
 
