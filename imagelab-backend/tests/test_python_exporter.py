@@ -13,6 +13,7 @@ import pytest
 from app.models.graph import GraphEdge, GraphNode, PipelineGraph
 from app.models.pipeline import PipelineStep
 from app.operators.registry import OPERATOR_REGISTRY, get_operator
+from app.services.pipeline_executor import execute_pipeline_array
 from app.services.python_exporter import (
     export_graph_to_python,
     export_pipeline_to_python,
@@ -66,6 +67,25 @@ def test_macro_blend_code_generation():
     assert "0.6" in code
     assert "0.4" in code
     ast.parse(code)
+
+
+@pytest.mark.parametrize("gray_branch", ["left", "right"])
+@pytest.mark.parametrize("channels", [3, 4])
+def test_exported_blend_of_gray_and_colour_branches_matches_app(gray_branch, channels):
+    """A grayscale branch is promoted to the colour branch's channels in either order, same as the app."""
+    image = _bgra_image()[:, :, :channels].copy()
+    gray = [PipelineStep(type="imageconversions_grayimage", params={})]
+    branches = {"left": [], "right": []}
+    branches[gray_branch] = gray
+    steps = [PipelineStep(type="macro_blend", params={"alpha": 0.5}, branches=branches)]
+
+    expected = execute_pipeline_array(image.copy(), steps)
+    code, unsupported = export_pipeline_to_python(steps)
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+
+    assert expected.shape == image.shape
+    np.testing.assert_array_equal(result, expected)
 
 
 def test_macro_if_else_code_generation():
