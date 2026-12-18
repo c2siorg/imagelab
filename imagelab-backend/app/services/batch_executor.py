@@ -481,28 +481,22 @@ async def run_batch_job(job_id: str, filenames: list[str], graph: PipelineGraph,
     summary["total_frames_estimate"] = None
     summary["updated_at"] = time.time()
     summary["duration_seconds"] = time.time() - t_start
-    await persist_summary()
 
-    if failure_count > 0:
-
-        def write_errors():
-            errors_path = os.path.join(JOBS_DIR, job_id, "errors.csv")
-            with open(errors_path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.writer(f)
-                writer.writerow(["filename", "error"])
-                for r in results:
-                    if not r["success"]:
-                        writer.writerow([r["filename"], r["error"]])
-
-        await asyncio.to_thread(write_errors)
+    def write_errors():
+        errors_path = os.path.join(JOBS_DIR, job_id, "errors.csv")
+        with open(errors_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(["filename", "error"])
+            for r in results:
+                if not r["success"]:
+                    writer.writerow([r["filename"], r["error"]])
 
     def create_zip_file():
         job_dir = os.path.join(JOBS_DIR, job_id)
         zip_path = os.path.join(job_dir, "batch.zip")
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-            summary_path = os.path.join(job_dir, "summary.json")
-            if os.path.exists(summary_path):
-                zipf.write(summary_path, "summary.json")
+        temp_path = os.path.join(job_dir, "batch.zip.tmp")
+        with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+            zipf.writestr("summary.json", json.dumps(summary, indent=2))
             errors_path = os.path.join(job_dir, "errors.csv")
             if os.path.exists(errors_path):
                 zipf.write(errors_path, "errors.csv")
@@ -513,5 +507,13 @@ async def run_batch_job(job_id: str, filenames: list[str], graph: PipelineGraph,
                         file_path = os.path.join(root, file)
                         arcname = os.path.join("outputs", file)
                         zipf.write(file_path, arcname)
+        os.replace(temp_path, zip_path)
 
-    await asyncio.to_thread(create_zip_file)
+    # The download route serves batch.zip as soon as the status is final, so
+    # publish that status only after the archive is complete.
+    try:
+        if failure_count > 0:
+            await asyncio.to_thread(write_errors)
+        await asyncio.to_thread(create_zip_file)
+    finally:
+        await persist_summary()
