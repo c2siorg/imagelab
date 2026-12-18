@@ -8,6 +8,7 @@ import {
 } from "../extractMacroGraph";
 import { extractExecutableGraph } from "../../hooks/usePipeline";
 import { useMacroStore } from "../../store/useMacroStore";
+import { validatePipelineGraph } from "../validatePipelineGraph";
 
 const INPUT_TYPE_VALUE = 1;
 
@@ -313,5 +314,125 @@ describe("extractMacroGraph", () => {
     expect(graph.nodes[0]!.branches).toBeDefined();
     expect(graph.nodes[0]!.branches!.then).toBeDefined();
     expect(graph.nodes[0]!.branches!.else).toBeDefined();
+  });
+
+  it.each([
+    ["empty Else", "IF_BRANCH", "ELSE_BRANCH", "then", "else"],
+    ["empty Then", "ELSE_BRANCH", "IF_BRANCH", "else", "then"],
+  ])(
+    "serializes empty branch as an empty graph for macro_if_else with %s",
+    (_label, populatedInput, emptyInput, populatedBranch, emptyBranch) => {
+      const op = createMockBlock("op1", "imageconversions_invertimage");
+      const ifElse = createMockBlock("ifelse1", "macro_if_else", [
+        createMockInput(populatedInput, [], { type: 3, connected: op }),
+        createMockInput(emptyInput, [], { type: 3, connected: null }),
+      ]);
+      const read = createMockBlock("read", "basic_readimage", [], ifElse);
+      const mockWs = { getTopBlocks: () => [read] } as unknown as Blockly.WorkspaceSvg;
+
+      const graph = extractExecutableGraph(mockWs);
+      const branches = graph.nodes[1]!.branches!;
+
+      expect(branches[populatedBranch]!.nodes.map((n) => n.type)).toEqual([
+        "imageconversions_invertimage",
+      ]);
+      expect(branches[emptyBranch]).toEqual({ nodes: [], edges: [] });
+      expect(validatePipelineGraph(graph, 3)).toMatchObject({ valid: true, warnings: [] });
+    },
+  );
+
+  it("serializes both branches as empty graphs when macro_if_else has no branch blocks", () => {
+    const ifElse = createMockBlock("ifelse_empty", "macro_if_else", [
+      createMockInput("IF_BRANCH", [], { type: 3, connected: null }),
+      createMockInput("ELSE_BRANCH", [], { type: 3, connected: null }),
+    ]);
+    const read = createMockBlock("read", "basic_readimage", [], ifElse);
+    const mockWs = { getTopBlocks: () => [read] } as unknown as Blockly.WorkspaceSvg;
+
+    const graph = extractExecutableGraph(mockWs);
+
+    expect(graph.nodes[1]!.branches).toEqual({
+      then: { nodes: [], edges: [] },
+      else: { nodes: [], edges: [] },
+    });
+    expect(validatePipelineGraph(graph, 3)).toMatchObject({ valid: true, warnings: [] });
+  });
+
+  it.each([
+    ["empty OP2", "OP1", "OP2", "left", "right"],
+    ["empty OP1", "OP2", "OP1", "right", "left"],
+  ])(
+    "serializes empty branch as an empty graph for macro_blend with %s",
+    (_label, populatedInput, emptyInput, populatedBranch, emptyBranch) => {
+      const op = createMockBlock("op1", "imageconversions_invertimage");
+      const blend = createMockBlock("blend1", "macro_blend", [
+        createMockInput(undefined, [createMockField("alpha", 0.5)]),
+        createMockInput(populatedInput, [], { type: 3, connected: op }),
+        createMockInput(emptyInput, [], { type: 3, connected: null }),
+      ]);
+      const read = createMockBlock("read", "basic_readimage", [], blend);
+      const mockWs = { getTopBlocks: () => [read] } as unknown as Blockly.WorkspaceSvg;
+
+      const graph = extractExecutableGraph(mockWs);
+      const branches = graph.nodes[1]!.branches!;
+
+      expect(branches[populatedBranch]!.nodes.map((n) => n.type)).toEqual([
+        "imageconversions_invertimage",
+      ]);
+      expect(branches[emptyBranch]).toEqual({ nodes: [], edges: [] });
+      expect(validatePipelineGraph(graph, 3)).toMatchObject({ valid: true, warnings: [] });
+    },
+  );
+
+  it("serializes empty sub-branches inside nested control-flow blocks", () => {
+    const innerInvert = createMockBlock("inner_inv", "imageconversions_invertimage");
+    const nestedIfElse = createMockBlock("nested_if", "macro_if_else", [
+      createMockInput("IF_BRANCH", [], { type: 3, connected: innerInvert }),
+      createMockInput("ELSE_BRANCH", [], { type: 3, connected: null }),
+    ]);
+    const outerBlend = createMockBlock("outer_blend", "macro_blend", [
+      createMockInput("OP1", [], { type: 3, connected: nestedIfElse }),
+      createMockInput("OP2", [], { type: 3, connected: null }),
+    ]);
+    const read = createMockBlock("read", "basic_readimage", [], outerBlend);
+    const mockWs = { getTopBlocks: () => [read] } as unknown as Blockly.WorkspaceSvg;
+
+    const graph = extractExecutableGraph(mockWs);
+    const outerBranches = graph.nodes[1]!.branches!;
+
+    expect(outerBranches.right).toEqual({ nodes: [], edges: [] });
+    expect(outerBranches.left!.nodes[0]!.branches).toEqual({
+      then: {
+        nodes: [
+          {
+            id: "inner_inv",
+            type: "imageconversions_invertimage",
+            op: "imageconversions_invertimage",
+            params: {},
+          },
+        ],
+        edges: [],
+      },
+      else: { nodes: [], edges: [] },
+    });
+    expect(validatePipelineGraph(graph, 3)).toMatchObject({ valid: true, warnings: [] });
+  });
+
+  it("preserves graph edge mapping when a selected branch block is part of macro selection", () => {
+    const branchOp = createMockBlock("branch_op", "imageconversions_invertimage");
+    const ifElse = createMockBlock("ifelse_sel", "macro_if_else", [
+      createMockInput("IF_BRANCH", [], { type: 3, connected: branchOp }),
+      createMockInput("ELSE_BRANCH", [], { type: 3, connected: null }),
+    ]);
+
+    const graph = extractMacroGraph([
+      ifElse as unknown as Blockly.Block,
+      branchOp as unknown as Blockly.Block,
+    ]);
+
+    expect(graph.edges).toEqual([{ from: "branch_op", to: "ifelse_sel", input_port: "IF_BRANCH" }]);
+    expect(graph.nodes[0]!.branches).toEqual({
+      else: { nodes: [], edges: [] },
+    });
   });
 });
