@@ -166,6 +166,23 @@ class TestSkeletonization:
         assert result.shape == (80, 80)
         assert cv2.countNonZero(result) == 0
 
+    def test_empty_mask_preserves_alpha(self):
+        bgra = np.full((40, 60, 4), 60, dtype=np.uint8)
+        bgra[:, :, 3] = 255
+        bgra[10:30, 20:40, 3] = 90
+        params = {"threshold": 127, "output_mode": "BINARY_MASK"}
+
+        result = Skeletonization(params).compute(bgra)
+        assert result.shape == (40, 60, 4)
+        assert not np.any(result[:, :, :3])
+        assert np.array_equal(result[:, :, 3], bgra[:, :, 3])
+
+        step = PipelineStep(id="s1", type="transformation_skeletonization", params=params)
+        code, _ = export_pipeline_to_python([step])
+        scope = {}
+        exec(code, scope)
+        assert np.array_equal(scope["run_pipeline"](bgra.copy()), result)
+
     def test_all_white_image_safe_bounding(self):
         white = np.full((60, 60), 255, dtype=np.uint8)
         op = Skeletonization({"threshold": 127, "max_iterations": 5, "output_mode": "BINARY_MASK"})

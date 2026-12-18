@@ -142,7 +142,10 @@ class Skeletonization(BaseOperator):
             if image.ndim == 3 and image.shape[2] == 1:
                 return np.zeros((image.shape[0], image.shape[1], 1), dtype=np.uint8)
             if image.ndim == 3 and image.shape[2] == 4:
-                return np.zeros((image.shape[0], image.shape[1], 4), dtype=np.uint8)
+                # Keep the input alpha, same as the non-empty BINARY_MASK path
+                result = np.zeros_like(image)
+                result[:, :, 3] = image[:, :, 3]
+                return result
             return np.zeros((image.shape[0], image.shape[1], 3), dtype=np.uint8)
 
         # Iterative morphological skeletonization with hard safety ceiling against runaway DoS
