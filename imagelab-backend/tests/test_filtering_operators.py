@@ -58,6 +58,14 @@ class TestBilateralFilter:
         result = BilateralFilter({}).compute(color_image)
         assert result.dtype == np.uint8
 
+    def test_filter_size_at_max_is_accepted(self, color_image):
+        result = BilateralFilter({"filterSize": 31}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    def test_filter_size_above_max_raises_value_error(self, color_image):
+        with pytest.raises(ValueError, match="'filterSize' must be at most 31, got 32"):
+            BilateralFilter({"filterSize": 32}).compute(color_image)
+
 
 # BoxFilter
 
@@ -206,6 +214,15 @@ class TestErosion:
         result = Erosion({"iteration": 3}).compute(color_image)
         assert result.shape == color_image.shape
 
+    def test_iteration_at_max_is_accepted(self, color_image):
+        result = Erosion({"iteration": 100}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("iteration", [101, 10_000_000])
+    def test_iteration_above_max_raises_value_error(self, color_image, iteration):
+        with pytest.raises(ValueError, match=f"'iteration' must be at most 100, got {iteration}"):
+            Erosion({"iteration": iteration}).compute(color_image)
+
     def test_output_is_uint8(self, color_image):
         result = Erosion({}).compute(color_image)
         assert result.dtype == np.uint8
@@ -242,6 +259,15 @@ class TestDilation:
     def test_multiple_iterations(self, color_image):
         result = Dilation({"iteration": 3}).compute(color_image)
         assert result.shape == color_image.shape
+
+    def test_iteration_at_max_is_accepted(self, color_image):
+        result = Dilation({"iteration": 100}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("iteration", [101, 10_000_000])
+    def test_iteration_above_max_raises_value_error(self, color_image, iteration):
+        with pytest.raises(ValueError, match=f"'iteration' must be at most 100, got {iteration}"):
+            Dilation({"iteration": iteration}).compute(color_image)
 
     def test_output_is_uint8(self, color_image):
         result = Dilation({}).compute(color_image)

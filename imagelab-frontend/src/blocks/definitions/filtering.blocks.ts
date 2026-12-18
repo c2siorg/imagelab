@@ -4,7 +4,7 @@ export const filteringBlocks = [
     message0: "Apply bilateral %1 no. of iterations %2 %3 Sigma color %4 %5 Sigma space %6",
     args0: [
       { type: "input_dummy" },
-      { type: "field_number", name: "filterSize", value: 5, min: 0 },
+      { type: "field_number", name: "filterSize", value: 5, min: 0, max: 31 },
       { type: "input_dummy" },
       { type: "field_number", name: "sigmaColor", value: 75, min: 0 },
       { type: "input_dummy" },
@@ -55,7 +55,7 @@ export const filteringBlocks = [
     type: "filtering_erosion",
     message0: "Apply erosion with %1 iterations %2 , pointX %3 , pointY %4",
     args0: [
-      { type: "field_number", name: "iteration", value: 1, min: 0 },
+      { type: "field_number", name: "iteration", value: 1, min: 0, max: 100 },
       { type: "input_dummy" },
       { type: "field_number", name: "point_x", value: -1, min: -1 },
       { type: "field_number", name: "point_y", value: -1, min: -1 },
@@ -70,7 +70,7 @@ export const filteringBlocks = [
     type: "filtering_dilation",
     message0: "Apply dilation with %1 iterations %2 , pointX %3 , pointY %4",
     args0: [
-      { type: "field_number", name: "iteration", value: 1, min: 0 },
+      { type: "field_number", name: "iteration", value: 1, min: 0, max: 100 },
       { type: "input_dummy" },
       { type: "field_number", name: "point_x", value: -1, min: -1 },
       { type: "field_number", name: "point_y", value: -1, min: -1 },

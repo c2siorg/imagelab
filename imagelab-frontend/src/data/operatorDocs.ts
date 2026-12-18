@@ -364,7 +364,10 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     name: "Bilateral Filter",
     description: "A highly effective noise-reducing filter that preserves sharp edges.",
     parameters: [
-      { name: "Diameter", description: "Diameter of each pixel neighborhood." },
+      {
+        name: "Diameter",
+        description: "Diameter of each pixel neighborhood. Range: 1 to 31. Default: 5.",
+      },
       { name: "Sigma Color", description: "Filter sigma in the color space." },
       { name: "Sigma Space", description: "Filter sigma in the coordinate space." },
     ],
@@ -468,14 +471,24 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     name: "Erosion",
     description:
       "Erodes away the boundaries of foreground object. The pixel in the original image will be considered 1 only if all the pixels under the kernel is 1.",
-    parameters: [{ name: "Iterations", description: "Number of times erosion is applied." }],
+    parameters: [
+      {
+        name: "Iterations",
+        description: "Number of times erosion is applied. Range: 1 to 100. Default: 1.",
+      },
+    ],
     useCases: ["Removing small white noises, detaching two connected objects."],
   },
   filtering_dilation: {
     name: "Dilation",
     description:
       "Increases the white region in the image or size of foreground object. Opposite of erosion.",
-    parameters: [{ name: "Iterations", description: "Number of times dilation is applied." }],
+    parameters: [
+      {
+        name: "Iterations",
+        description: "Number of times dilation is applied. Range: 1 to 100. Default: 1.",
+      },
+    ],
     useCases: ["Joining broken parts of an object, accentuating features."],
   },
   filtering_morphological: {
