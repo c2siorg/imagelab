@@ -42,6 +42,21 @@ class TestApplyThreshold:
         expected = np.array([[0, 0, 255, 255]], dtype=np.uint8)
         np.testing.assert_array_equal(result, expected)
 
+    def test_single_channel_3d_preserves_shape(self):
+        hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
+        result = ApplyThreshold({"maxValue": 255, "thresholdValue": 100}).compute(hw1)
+        assert result.shape == (12, 16, 1)
+        assert result.dtype == np.uint8
+
+    def test_bgra_preserves_alpha_channel(self):
+        bgra = np.full((12, 16, 4), 200, dtype=np.uint8)
+        bgra[:, :, 3] = 50
+        bgra[:6, :8, 3] = 180
+        result = ApplyThreshold({"maxValue": 255, "thresholdValue": 127}).compute(bgra)
+        assert result.shape == bgra.shape
+        np.testing.assert_array_equal(result[:, :, :3], 255)
+        np.testing.assert_array_equal(result[:, :, 3], bgra[:, :, 3])
+
 
 class TestAdaptiveThreshold:
     def test_default_params_output_shape(self, color_image):
