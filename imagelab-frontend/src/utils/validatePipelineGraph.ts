@@ -319,6 +319,16 @@ export function validatePipelineGraph(
         outputs[nodeId] = primary === 4 ? 4 : 3;
       } else if (GRAY_TO_BGR_OPERATORS.has(nodeType)) {
         outputs[nodeId] = primary === 1 ? 3 : primary;
+      } else if (nodeType === "filtering_emboss") {
+        const grayscale = String(node.params?.grayscale ?? false)
+          .trim()
+          .toLowerCase();
+        outputs[nodeId] =
+          ["true", "1", "yes", "on"].includes(grayscale) && primary === 3 ? 1 : primary;
+      } else if (nodeType === "segmentation_grabcut") {
+        const overlay =
+          String(node.params?.output_mode ?? "FOREGROUND").toUpperCase() === "OVERLAY";
+        outputs[nodeId] = overlay && primary === 1 ? 3 : primary;
       } else {
         outputs[nodeId] = OPERATOR_OUTPUT_CHANNELS[nodeType] ?? primary;
       }
