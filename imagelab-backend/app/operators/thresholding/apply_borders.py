@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
+from app.utils.image import check_output_memory
 
 
 class ApplyBorders(BaseOperator):
@@ -45,6 +46,7 @@ class ApplyBorders(BaseOperator):
         else:
             kwargs = {}
 
+        check_output_memory(image, image.shape[1] + left + right, image.shape[0] + top + bottom)
         result = cv2.copyMakeBorder(image, top, bottom, left, right, border_type, **kwargs)
         if image.ndim == 3 and image.shape[2] == 1 and result.ndim == 2:
             result = result[:, :, np.newaxis]
