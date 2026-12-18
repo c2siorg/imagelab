@@ -1,5 +1,6 @@
 import base64
 
+import cv2
 import numpy as np
 import pytest
 
@@ -316,7 +317,7 @@ def test_mean_brightness_on_grayscale(shape):
     ],
 )
 def test_macro_blend_channel_depth_combinations(img1_shape, img2_shape):
-    """macro_blend harmonizes channels between branches without raising cv2.error or ValueError."""
+    """macro_blend promotes both branches to the larger channel count, whichever branch has it."""
     img1 = np.full(img1_shape, 128, dtype=np.uint8)
     img2 = np.full(img2_shape, 200, dtype=np.uint8)
 
@@ -338,7 +339,7 @@ def test_macro_blend_channel_depth_combinations(img1_shape, img2_shape):
         mp.setattr(pipeline_executor, "_run_sub_pipeline", fake_sub_pipeline)
         res = pipeline_executor._execute_macro_blend(step, img1)
         assert isinstance(res, np.ndarray)
-        expected_channels = 1 if img1.ndim == 2 else img1.shape[2]
+        expected_channels = max(1 if img.ndim == 2 else img.shape[2] for img in (img1, img2))
         actual_channels = 1 if res.ndim == 2 else res.shape[2]
         assert actual_channels == expected_channels
 
@@ -360,7 +361,7 @@ def test_arithmetic_add_weighted_operator():
     op_mixed = ArithmeticAddWeighted({"image2": bgra})
     res_mixed = op_mixed.compute(bgr)
     assert isinstance(res_mixed, np.ndarray)
-    assert res_mixed.shape == (40, 40, 3)
+    assert res_mixed.shape == (40, 40, 4)
 
     # 3. BGRA image + BGR image2
     op_bgra = ArithmeticAddWeighted({"image2": bgr})
@@ -373,7 +374,25 @@ def test_arithmetic_add_weighted_operator():
     op_gray = ArithmeticAddWeighted({"image2": bgr})
     res_gray = op_gray.compute(gray)
     assert isinstance(res_gray, np.ndarray)
-    assert res_gray.shape == (40, 40)
+    assert res_gray.shape == (40, 40, 3)
+
+
+@pytest.mark.parametrize("gray_first", [True, False])
+def test_macro_blend_keeps_colour_whichever_branch_is_grayscale(gray_first):
+    """Gray + colour blends to the same colour image in either branch order, as the graph compiler expects."""
+    bgr = np.zeros((40, 40, 3), dtype=np.uint8)
+    bgr[:, :20] = (0, 0, 255)
+    bgr[:, 20:] = (255, 0, 0)
+    gray = [PipelineStep(type="imageconversions_grayimage", params={})]
+    branches = {"left": gray, "right": []} if gray_first else {"left": [], "right": gray}
+    step = PipelineStep(type="macro_blend", params={"alpha": 0.5}, branches=branches)
+
+    res = execute_pipeline_array(bgr, [step])
+
+    expected = cv2.addWeighted(
+        cv2.cvtColor(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR), 0.5, bgr, 0.5, 0
+    )
+    np.testing.assert_array_equal(res, expected)
 
 
 def test_run_sub_pipeline_enforces_memory_limit(monkeypatch):

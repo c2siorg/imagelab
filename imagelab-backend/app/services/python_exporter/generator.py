@@ -219,6 +219,8 @@ def _emit_steps(
 
             left_var = f"_branch_left_{blend_id}"
             right_var = f"_branch_right_{blend_id}"
+            left_ch = f"_ch_left_{blend_id}"
+            right_ch = f"_ch_right_{blend_id}"
 
             lines.append(f"{indent}# Step {idx}: Blend Branches (alpha={alpha}, beta={beta}, gamma={gamma})")
             lines.append(f"{indent}{left_var} = {var_name}.copy()")
@@ -245,11 +247,19 @@ def _emit_steps(
                     f"{indent}        ({left_var}.shape[1], {left_var}.shape[0]),",
                     f"{indent}        interpolation=cv2.INTER_AREA,",
                     f"{indent}    )",
-                    f"{indent}if {left_var}.ndim != {right_var}.ndim:",
-                    f"{indent}    if {left_var}.ndim == 2 and {right_var}.ndim == 3:",
-                    f"{indent}        {right_var} = cv2.cvtColor({right_var}, cv2.COLOR_BGR2GRAY)",
-                    f"{indent}    elif {left_var}.ndim == 3 and {right_var}.ndim == 2:",
-                    f"{indent}        {right_var} = cv2.cvtColor({right_var}, cv2.COLOR_GRAY2BGR)",
+                    f"{indent}{left_ch} = 1 if {left_var}.ndim == 2 else {left_var}.shape[2]",
+                    f"{indent}{right_ch} = 1 if {right_var}.ndim == 2 else {right_var}.shape[2]",
+                    f"{indent}if {left_ch} != {right_ch}:",
+                    f"{indent}    # Promote the branch with fewer channels so colour or alpha is kept",
+                    f"{indent}    _codes = {{",
+                    f"{indent}        (1, 3): cv2.COLOR_GRAY2BGR,",
+                    f"{indent}        (1, 4): cv2.COLOR_GRAY2BGRA,",
+                    f"{indent}        (3, 4): cv2.COLOR_BGR2BGRA,",
+                    f"{indent}    }}",
+                    f"{indent}    if {left_ch} < {right_ch}:",
+                    f"{indent}        {left_var} = cv2.cvtColor({left_var}, _codes[({left_ch}, {right_ch})])",
+                    f"{indent}    else:",
+                    f"{indent}        {right_var} = cv2.cvtColor({right_var}, _codes[({right_ch}, {left_ch})])",
                     f"{indent}if {right_var}.dtype != {left_var}.dtype:",
                     f"{indent}    {right_var} = {right_var}.astype({left_var}.dtype)",
                     f"{indent}{var_name} = cv2.addWeighted({left_var}, {alpha}, {right_var}, {beta}, {gamma})",

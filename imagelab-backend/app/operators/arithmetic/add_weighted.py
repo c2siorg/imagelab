@@ -24,11 +24,13 @@ class ArithmeticAddWeighted(BaseOperator):
             if src2.shape[:2] != image.shape[:2]:
                 src2 = cv2.resize(src2, (image.shape[1], image.shape[0]), interpolation=cv2.INTER_AREA)
 
-            # 2. Match Color Channels
+            # 2. Match Color Channels: promote to the larger count so colour or alpha in either input is kept
             ch_img = 1 if image.ndim == 2 else image.shape[2]
             ch_src2 = 1 if src2.ndim == 2 else src2.shape[2]
             if ch_src2 != ch_img:
-                src2 = harmonize_image_channels(src2, ch_img)
+                target = max(ch_img, ch_src2)
+                image = harmonize_image_channels(image, target)
+                src2 = harmonize_image_channels(src2, target)
 
             # 3. Match Data Types & Ensure Memory Contiguity
             if src2.dtype != image.dtype:
