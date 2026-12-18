@@ -68,3 +68,70 @@ describe("value blocks inside control flow branches", () => {
     });
   });
 });
+
+describe("empty control flow branches in a real Blockly workspace", () => {
+  it.each([
+    ["macro_if_else", "IF_BRANCH", "then", "else"],
+    ["macro_if_else", "ELSE_BRANCH", "else", "then"],
+    ["macro_blend", "OP1", "left", "right"],
+    ["macro_blend", "OP2", "right", "left"],
+  ])(
+    "serializes empty branch as an empty graph for %s with only %s connected",
+    (control, populatedInput, populatedBranch, emptyBranch) => {
+      workspace = new Blockly.Workspace();
+      const read = workspace.newBlock("basic_readimage");
+      const controlBlock = workspace.newBlock(control);
+      const invert = workspace.newBlock("imageconversions_invertimage");
+
+      read.nextConnection!.connect(controlBlock.previousConnection!);
+      controlBlock.getInput(populatedInput)!.connection!.connect(invert.previousConnection!);
+
+      const graph = extractWorkspaceGraph(workspace as Blockly.WorkspaceSvg);
+      const branches = graph.nodes[1].branches!;
+
+      expect(branches[populatedBranch].nodes.map((n) => n.type)).toEqual([
+        "imageconversions_invertimage",
+      ]);
+      expect(branches[emptyBranch]).toEqual({ nodes: [], edges: [] });
+      expect(validatePipelineGraph(graph)).toMatchObject({ valid: true, warnings: [] });
+    },
+  );
+
+  it("serializes both branches as empty graphs when macro_if_else has no branch blocks", () => {
+    workspace = new Blockly.Workspace();
+    const read = workspace.newBlock("basic_readimage");
+    const ifElse = workspace.newBlock("macro_if_else");
+
+    read.nextConnection!.connect(ifElse.previousConnection!);
+
+    const graph = extractWorkspaceGraph(workspace as Blockly.WorkspaceSvg);
+
+    expect(graph.nodes[1].branches).toEqual({
+      then: { nodes: [], edges: [] },
+      else: { nodes: [], edges: [] },
+    });
+    expect(validatePipelineGraph(graph)).toMatchObject({ valid: true, warnings: [] });
+  });
+
+  it("serializes empty sub-branches on nested control flow blocks", () => {
+    workspace = new Blockly.Workspace();
+    const read = workspace.newBlock("basic_readimage");
+    const outerBlend = workspace.newBlock("macro_blend");
+    const innerIfElse = workspace.newBlock("macro_if_else");
+    const invert = workspace.newBlock("imageconversions_invertimage");
+
+    read.nextConnection!.connect(outerBlend.previousConnection!);
+    outerBlend.getInput("OP1")!.connection!.connect(innerIfElse.previousConnection!);
+    innerIfElse.getInput("IF_BRANCH")!.connection!.connect(invert.previousConnection!);
+
+    const graph = extractWorkspaceGraph(workspace as Blockly.WorkspaceSvg);
+    const outerBranches = graph.nodes[1].branches!;
+
+    expect(outerBranches.right).toEqual({ nodes: [], edges: [] });
+    expect(outerBranches.left.nodes[0].branches!.then.nodes.map((n) => n.type)).toEqual([
+      "imageconversions_invertimage",
+    ]);
+    expect(outerBranches.left.nodes[0].branches!.else).toEqual({ nodes: [], edges: [] });
+    expect(validatePipelineGraph(graph)).toMatchObject({ valid: true, warnings: [] });
+  });
+});

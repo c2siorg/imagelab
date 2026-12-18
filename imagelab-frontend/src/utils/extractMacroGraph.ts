@@ -133,6 +133,34 @@ const CONTROL_BRANCH_NAME: Record<string, Record<string, string>> = {
   macro_if_else: { IF_BRANCH: "then", ELSE_BRANCH: "else" },
 };
 
+function readStatementBranchInput(
+  blockType: string,
+  input: Blockly.Input,
+  branches: Record<string, PipelineGraph>,
+): void {
+  if ((input.type as number) !== INPUT_TYPE_STATEMENT) return;
+  const branchName = CONTROL_BRANCH_NAME[blockType]?.[input.name ?? ""];
+  if (!branchName) return;
+  const subTarget = input.connection?.targetBlock ? input.connection.targetBlock() : null;
+  branches[branchName] = extractStatementBranch(subTarget);
+}
+
+/** Ensure every expected control-flow branch is emitted, defaulting unconnected ones to empty graphs. */
+function backfillEmptyControlBranches(
+  blockType: string,
+  branches: Record<string, PipelineGraph>,
+  edgeMappedInputs?: Set<string>,
+): void {
+  const mapping = CONTROL_BRANCH_NAME[blockType];
+  if (!mapping) return;
+  for (const [inputName, branchName] of Object.entries(mapping)) {
+    if (edgeMappedInputs?.has(inputName)) continue;
+    if (!(branchName in branches)) {
+      branches[branchName] = { nodes: [], edges: [] };
+    }
+  }
+}
+
 /** Copy the fields of an attached value block (e.g. border settings) into its parent's params. */
 function collectValueBlockParams(valueBlock: Blockly.Block, params: Record<string, unknown>): void {
   if (!Array.isArray(valueBlock.inputList)) return;
@@ -172,19 +200,10 @@ function extractStatementBranch(startBlock: Blockly.Block | null): PipelineGraph
           const valueBlock = inItem.connection.targetBlock();
           if (valueBlock) collectValueBlockParams(valueBlock, childParams);
         }
-        if ((inItem.type as number) === INPUT_TYPE_STATEMENT && inItem.connection?.targetBlock) {
-          const subTarget = inItem.connection.targetBlock();
-          if (subTarget) {
-            const subBranch = extractStatementBranch(subTarget);
-            // Fallback to an empty string if curr or type is missing
-            const branchName = CONTROL_BRANCH_NAME[curr?.type ?? ""]?.[inItem.name ?? ""];
-            if (branchName) {
-              childBranches[branchName] = subBranch;
-            }
-          }
-        }
+        readStatementBranchInput(curr?.type ?? "", inItem, childBranches);
       });
     }
+    backfillEmptyControlBranches(curr.type ?? "", childBranches);
     nodes.push({
       id: curr.id,
       type: curr.type,
@@ -244,6 +263,7 @@ export function extractMacroGraph(
   for (const block of includedBlocks) {
     const params: Record<string, unknown> = {};
     const branches: Record<string, PipelineGraph> = {};
+    const edgeMappedInputs = new Set<string>();
 
     if (Array.isArray(block.inputList)) {
       block.inputList.forEach((input) => {
@@ -265,21 +285,19 @@ export function extractMacroGraph(
 
         // Check input connection (upstream provider)
         const connected = input.connection?.targetBlock ? input.connection.targetBlock() : null;
-        if (connected) {
-          if (selectedIds.has(connected.id)) {
-            // Directed edge from connected block to current block on this input port
-            addEdge(connected.id, block.id, input.name || null);
-          } else if ((input.type as number) === INPUT_TYPE_STATEMENT) {
-            const statementBranch = extractStatementBranch(connected);
-            const branchName = CONTROL_BRANCH_NAME[block.type]?.[input.name ?? ""];
-            if (branchName) branches[branchName] = statementBranch;
-          } else if ((input.type as number) === INPUT_TYPE_VALUE) {
-            // Unselected value block attached as parameter provider
-            collectValueBlockParams(connected, params);
-          }
+        if (connected && selectedIds.has(connected.id)) {
+          // Directed edge from connected block to current block on this input port
+          addEdge(connected.id, block.id, input.name || null);
+          if (input.name) edgeMappedInputs.add(input.name);
+        } else if ((input.type as number) === INPUT_TYPE_STATEMENT) {
+          readStatementBranchInput(block.type, input, branches);
+        } else if (connected && (input.type as number) === INPUT_TYPE_VALUE) {
+          // Unselected value block attached as parameter provider
+          collectValueBlockParams(connected, params);
         }
       });
     }
+    backfillEmptyControlBranches(block.type, branches, edgeMappedInputs);
 
     // Check next connection (downstream block in sequence)
     const nextBlock =
