@@ -285,8 +285,7 @@ class TestMorphological:
     def test_rgba_input_preserves_alpha(self, rgba_image, morph_type):
         result = Morphological({"type": morph_type}).compute(rgba_image)
         assert result.shape == rgba_image.shape
-        if morph_type in ("GRADIENT", "TOPHAT", "BLACKHAT"):
-            np.testing.assert_array_equal(result[:, :, 3], rgba_image[:, :, 3])
+        np.testing.assert_array_equal(result[:, :, 3], rgba_image[:, :, 3])
 
     @pytest.mark.parametrize("morph_type", ["OPEN", "CLOSE", "GRADIENT", "TOPHAT", "BLACKHAT"])
     def test_single_channel_3d_input_preserves_shape(self, morph_type):
