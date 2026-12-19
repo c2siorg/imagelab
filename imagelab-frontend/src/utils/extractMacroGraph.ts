@@ -133,6 +133,22 @@ const CONTROL_BRANCH_NAME: Record<string, Record<string, string>> = {
   macro_if_else: { IF_BRANCH: "then", ELSE_BRANCH: "else" },
 };
 
+/** Ensure every expected control-flow branch is emitted, defaulting unconnected ones to empty graphs. */
+function backfillEmptyControlBranches(
+  blockType: string,
+  branches: Record<string, PipelineGraph>,
+  edgeMappedInputs?: Set<string>,
+): void {
+  const mapping = CONTROL_BRANCH_NAME[blockType];
+  if (!mapping) return;
+  for (const [inputName, branchName] of Object.entries(mapping)) {
+    if (edgeMappedInputs?.has(inputName)) continue;
+    if (!(branchName in branches)) {
+      branches[branchName] = { nodes: [], edges: [] };
+    }
+  }
+}
+
 /** Copy the fields of an attached value block (e.g. border settings) into its parent's params. */
 function collectValueBlockParams(valueBlock: Blockly.Block, params: Record<string, unknown>): void {
   if (!Array.isArray(valueBlock.inputList)) return;
@@ -185,6 +201,7 @@ function extractStatementBranch(startBlock: Blockly.Block | null): PipelineGraph
         }
       });
     }
+    backfillEmptyControlBranches(curr.type ?? "", childBranches);
     nodes.push({
       id: curr.id,
       type: curr.type,
@@ -244,6 +261,7 @@ export function extractMacroGraph(
   for (const block of includedBlocks) {
     const params: Record<string, unknown> = {};
     const branches: Record<string, PipelineGraph> = {};
+    const edgeMappedInputs = new Set<string>();
 
     if (Array.isArray(block.inputList)) {
       block.inputList.forEach((input) => {
@@ -269,6 +287,7 @@ export function extractMacroGraph(
           if (selectedIds.has(connected.id)) {
             // Directed edge from connected block to current block on this input port
             addEdge(connected.id, block.id, input.name || null);
+            if (input.name) edgeMappedInputs.add(input.name);
           } else if ((input.type as number) === INPUT_TYPE_STATEMENT) {
             const statementBranch = extractStatementBranch(connected);
             const branchName = CONTROL_BRANCH_NAME[block.type]?.[input.name ?? ""];
@@ -280,6 +299,7 @@ export function extractMacroGraph(
         }
       });
     }
+    backfillEmptyControlBranches(block.type, branches, edgeMappedInputs);
 
     // Check next connection (downstream block in sequence)
     const nextBlock =
