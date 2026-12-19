@@ -24,7 +24,7 @@ export const geometricBlocks = [
     message0: "Rotate image with angle of %1 and rescale by %2",
     args0: [
       { type: "field_angle", name: "angle", value: 90 },
-      { type: "field_number", name: "scale", value: 1, min: 0 },
+      { type: "field_number", name: "scale", value: 1, min: 0.01 },
     ],
     previousStatement: null,
     nextStatement: null,
