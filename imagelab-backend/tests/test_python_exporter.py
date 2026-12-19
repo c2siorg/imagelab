@@ -1111,6 +1111,38 @@ def test_exported_script_loads_jpeg_like_the_app(orientation):
         np.testing.assert_array_equal(cv2.imread(output_path, cv2.IMREAD_UNCHANGED), expected)
 
 
+@pytest.mark.parametrize("orientation", [1, 3, 6, 8])
+def test_exported_script_loads_png_like_the_app(orientation):
+    """A PNG with an EXIF orientation tag must come out of the script the same way as in the app."""
+    from app.utils.image import decode_base64_image
+    from tests.test_exif_orientation import EXPECTED, _b64, _exif_block, _png_with_exif
+
+    image = np.zeros((16, 32, 4), dtype=np.uint8)
+    image[:8, :16] = 255
+    image[:, :, 3] = np.arange(16 * 32, dtype=np.uint8).reshape(16, 32)
+    png = _png_with_exif(image, _exif_block(orientation))
+    expected = decode_base64_image(_b64(png))
+    np.testing.assert_array_equal(expected, EXPECTED[orientation](image))
+
+    code, _ = export_pipeline_to_python([], "EXIF Test")
+    with tempfile.TemporaryDirectory() as tmpdir:
+        script_path = os.path.join(tmpdir, "run_script.py")
+        input_path = os.path.join(tmpdir, "photo.png")
+        output_path = os.path.join(tmpdir, "output.png")
+        with open(input_path, "wb") as f:
+            f.write(png)
+        with open(script_path, "w", encoding="utf-8") as f:
+            f.write(code)
+
+        result = subprocess.run(
+            [sys.executable, script_path, "--input", input_path, "--output", output_path],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, f"Script failed: {result.stderr}"
+        np.testing.assert_array_equal(cv2.imread(output_path, cv2.IMREAD_UNCHANGED), expected)
+
+
 def test_exported_affine_transformation_matches_app():
     """Verify exported Affine Transformation matches operator for points, collinearity, and translation."""
     affine_cases = [

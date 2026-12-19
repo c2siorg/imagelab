@@ -391,7 +391,7 @@ Usage:
     python {script_filename} --input {doc_input} --output {doc_output}
 """'''
 
-    imports = ["import argparse", "import os", "import sys", "import warnings", "", "import cv2"]
+    imports = ["import argparse", "import os", "import struct", "import sys", "import warnings", "", "import cv2"]
     if needs_numpy:
         imports.append("import numpy as np")
     imports_str = "\n".join(imports)
@@ -407,7 +407,34 @@ Usage:
     else:
         pipeline_func = f"{run_pipeline_header}\n{run_pipeline_doc}\n    return image"
 
-    process_func = '''def process_image(input_path: str, output_path: str) -> None:
+    process_func = '''def exif_orientation(exif: bytes) -> int:
+    """Return the orientation tag (1-8) from an EXIF block, or 1 if it has none."""
+    if exif[:6] == b"Exif\\x00\\x00":
+        exif = exif[6:]
+    order = {b"II": "<", b"MM": ">"}.get(exif[:2])
+    if order is None:
+        return 1
+    try:
+        (offset,) = struct.unpack_from(order + "I", exif, 4)
+        (count,) = struct.unpack_from(order + "H", exif, offset)
+        for i in range(count):
+            tag, _, _, value = struct.unpack_from(order + "HHIH", exif, offset + 2 + 12 * i)
+            if tag == 0x0112:
+                return value if 1 <= value <= 8 else 1
+    except struct.error:
+        pass
+    return 1
+
+
+def apply_exif_orientation(image, orientation: int):
+    """Turn a stored image the way a viewer shows it for the given EXIF orientation."""
+    if orientation >= 5:
+        image = cv2.transpose(image)
+    flip_code = {2: 1, 3: -1, 4: 0, 6: 1, 7: -1, 8: 0}.get(orientation)
+    return image if flip_code is None else cv2.flip(image, flip_code)
+
+
+def process_image(input_path: str, output_path: str) -> None:
     """Load image from disk, process it, and save the result."""
     if not os.path.exists(input_path):
         raise FileNotFoundError(f"Input image not found: {input_path}")
@@ -416,7 +443,14 @@ Usage:
     # so for JPEG these flags keep the same pixels and also apply the rotation.
     is_jpeg = input_path.lower().endswith((".jpg", ".jpeg"))
     flags = cv2.IMREAD_ANYCOLOR | cv2.IMREAD_ANYDEPTH if is_jpeg else cv2.IMREAD_UNCHANGED
-    image = cv2.imread(input_path, flags)
+    if input_path.lower().endswith(".png") and hasattr(cv2, "imreadWithMetadata"):
+        # Browsers also apply the EXIF orientation of a PNG, so read it and rotate here.
+        image, types, metadata = cv2.imreadWithMetadata(input_path, flags=flags)
+        for kind, block in zip(list(types), metadata, strict=True):
+            if image is not None and kind == cv2.IMAGE_METADATA_EXIF:
+                image = apply_exif_orientation(image, exif_orientation(block.tobytes()))
+    else:
+        image = cv2.imread(input_path, flags)
     if image is None:
         raise ValueError(f"Failed to read image from: {input_path}")
 

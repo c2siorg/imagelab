@@ -1,4 +1,5 @@
 import base64
+import struct
 
 import cv2
 import numpy as np
@@ -8,6 +9,33 @@ from app.exceptions import MemoryLimitExceededException
 MAX_IMAGE_MEMORY_BYTES = 50 * 1024 * 1024  # 50 MB default threshold
 
 
+def _exif_orientation(exif: bytes) -> int:
+    """Return the orientation tag (1-8) from an EXIF block, or 1 if it has none."""
+    if exif[:6] == b"Exif\x00\x00":
+        exif = exif[6:]
+    order = {b"II": "<", b"MM": ">"}.get(exif[:2])
+    if order is None:
+        return 1
+    try:
+        (offset,) = struct.unpack_from(order + "I", exif, 4)
+        (count,) = struct.unpack_from(order + "H", exif, offset)
+        for i in range(count):
+            tag, _, _, value = struct.unpack_from(order + "HHIH", exif, offset + 2 + 12 * i)
+            if tag == 0x0112:
+                return value if 1 <= value <= 8 else 1
+    except struct.error:
+        pass
+    return 1
+
+
+def _apply_exif_orientation(image: np.ndarray, orientation: int) -> np.ndarray:
+    """Turn a stored image the way a viewer shows it for the given EXIF orientation."""
+    if orientation >= 5:
+        image = cv2.transpose(image)
+    flip_code = {2: 1, 3: -1, 4: 0, 6: 1, 7: -1, 8: 0}.get(orientation)
+    return image if flip_code is None else cv2.flip(image, flip_code)
+
+
 def decode_base64_image(b64: str) -> np.ndarray:
     data = base64.b64decode(b64)
     arr = np.frombuffer(data, dtype=np.uint8)
@@ -15,7 +43,14 @@ def decode_base64_image(b64: str) -> np.ndarray:
     # so for JPEG these flags keep the same pixels and also apply the rotation.
     is_jpeg = data[:2] == b"\xff\xd8"
     flags = cv2.IMREAD_ANYCOLOR | cv2.IMREAD_ANYDEPTH if is_jpeg else cv2.IMREAD_UNCHANGED
-    image = cv2.imdecode(arr, flags)
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and hasattr(cv2, "imdecodeWithMetadata"):
+        # Browsers also apply the EXIF orientation of a PNG, so read it and rotate here.
+        image, types, metadata = cv2.imdecodeWithMetadata(arr, flags=flags)
+        for kind, block in zip(list(types), metadata, strict=True):
+            if image is not None and kind == cv2.IMAGE_METADATA_EXIF:
+                image = _apply_exif_orientation(image, _exif_orientation(block.tobytes()))
+    else:
+        image = cv2.imdecode(arr, flags)
     if image is None:
         raise ValueError("Could not decode image data")
     if image.dtype == np.uint16:
