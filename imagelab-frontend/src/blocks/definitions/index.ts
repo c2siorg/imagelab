@@ -12,6 +12,7 @@ import { transformationBlocks } from "./transformation.blocks";
 import { augmentationBlocks } from "./augmentation.blocks";
 import { segmentationBlocks } from "./segmentation.blocks";
 import { detectionBlocks } from "./detection.blocks";
+import { frequencyBlocks } from "./frequency.blocks";
 import { controlFlowBlocks, registerControlFlowBlocks } from "./controlFlow.blocks";
 
 // Kernel size fields that the backend only accepts as odd numbers.
@@ -176,6 +177,7 @@ export function registerAllBlocks() {
     ...augmentationBlocks,
     ...segmentationBlocks,
     ...detectionBlocks,
+    ...frequencyBlocks,
   ];
 
   // Pre-compute defaults and attach the restore_defaults_menu extension before any block

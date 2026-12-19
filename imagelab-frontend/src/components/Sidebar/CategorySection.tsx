@@ -17,6 +17,7 @@ import {
   Package,
   Workflow,
   ScanFace,
+  AudioWaveform,
 } from "lucide-react";
 import type { CategoryInfo } from "../../blocks/categories";
 import type { BlockPreview } from "../../hooks/useBlockPreviews";
@@ -37,6 +38,7 @@ const iconMap: Record<string, React.ComponentType<{ size?: number; color?: strin
   Package,
   Workflow,
   ScanFace,
+  AudioWaveform,
 };
 
 interface CategorySectionProps {
