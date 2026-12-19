@@ -3,8 +3,8 @@ export const blurringBlocks = [
     type: "blurring_applyblur",
     message0: "Apply Blur with width %1 , height %2 %3 from point x %4 and y %5",
     args0: [
-      { type: "field_number", name: "widthSize", value: 3, min: 0 },
-      { type: "field_number", name: "heightSize", value: 3, min: 0 },
+      { type: "field_number", name: "widthSize", value: 3, min: 1 },
+      { type: "field_number", name: "heightSize", value: 3, min: 1 },
       { type: "input_dummy" },
       { type: "field_number", name: "pointX", value: -1 },
       { type: "field_number", name: "pointY", value: -1 },
