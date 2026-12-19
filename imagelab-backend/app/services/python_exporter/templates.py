@@ -603,32 +603,20 @@ def _morph(params: dict, var: str) -> tuple[list[str], bool]:
     iters = safe_int(params.get("iteration", 1), 1)
     kernel_decl = f"_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, ({ksize}, {ksize}))"
     code = [kernel_decl]
-    if morph_name in ("GRADIENT", "TOPHAT", "BLACKHAT"):
-        code.extend(
-            [
-                f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
-                f"    _bgr = {var}[:, :, :3]",
-                f"    _res = cv2.morphologyEx(_bgr, {op}, _kernel, iterations={iters})",
-                f"    {var} = np.dstack([_res, {var}[:, :, 3]])",
-                f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
-                f"    _gray = {var}[:, :, 0]",
-                f"    _res = cv2.morphologyEx(_gray, {op}, _kernel, iterations={iters})",
-                f"    {var} = _res[:, :, np.newaxis]",
-                "else:",
-                f"    {var} = cv2.morphologyEx({var}, {op}, _kernel, iterations={iters})",
-            ]
-        )
-    else:
-        code.extend(
-            [
-                f"if {var}.ndim == 3 and {var}.shape[2] == 1:",
-                f"    _gray = {var}[:, :, 0]",
-                f"    _res = cv2.morphologyEx(_gray, {op}, _kernel, iterations={iters})",
-                f"    {var} = _res[:, :, np.newaxis]",
-                "else:",
-                f"    {var} = cv2.morphologyEx({var}, {op}, _kernel, iterations={iters})",
-            ]
-        )
+    code.extend(
+        [
+            f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+            f"    _bgr = {var}[:, :, :3]",
+            f"    _res = cv2.morphologyEx(_bgr, {op}, _kernel, iterations={iters})",
+            f"    {var} = np.dstack([_res, {var}[:, :, 3]])",
+            f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+            f"    _gray = {var}[:, :, 0]",
+            f"    _res = cv2.morphologyEx(_gray, {op}, _kernel, iterations={iters})",
+            f"    {var} = _res[:, :, np.newaxis]",
+            "else:",
+            f"    {var} = cv2.morphologyEx({var}, {op}, _kernel, iterations={iters})",
+        ]
+    )
     return code, True
 
 

@@ -56,6 +56,17 @@ def test_morphological_top_hat_preserves_rgba_alpha() -> None:
     assert np.array_equal(out[:, :, 3], image[:, :, 3])
 
 
+@pytest.mark.parametrize("morph_type", ["OPEN", "CLOSE", "GRADIENT", "TOPHAT", "BLACKHAT"])
+def test_morphological_preserves_varying_rgba_alpha(morph_type: str) -> None:
+    rng = np.random.default_rng(123)
+    image = rng.integers(0, 256, (20, 20, 4), dtype=np.uint8)
+
+    out = Morphological({"type": morph_type, "kernelSize": 3}).compute(image)
+
+    assert out.shape == image.shape
+    np.testing.assert_array_equal(out[:, :, 3], image[:, :, 3])
+
+
 def test_morphological_single_channel_3d_preserves_shape() -> None:
     image = np.full((20, 20, 1), 128, dtype=np.uint8)
     out = Morphological({"type": "TOPHAT", "kernelSize": 5}).compute(image)

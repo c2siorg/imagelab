@@ -13,8 +13,6 @@ MORPH_TYPES = {
     "BLACKHAT": cv2.MORPH_BLACKHAT,
 }
 
-NEEDS_RGB_CONVERSION = {"GRADIENT", "TOPHAT", "BLACKHAT"}
-
 
 def _validate_kernel_size(value: Any) -> int:
     # bool is a subclass of int in Python; True/False must be rejected explicitly
@@ -53,11 +51,11 @@ class Morphological(BaseOperator):
         kernel = np.ones((self._kernel_size, self._kernel_size), np.uint8)
 
         if image.ndim == 3 and image.shape[2] == 4:
-            if morph_name in NEEDS_RGB_CONVERSION:
-                bgr = image[:, :, :3]
-                res_bgr = cv2.morphologyEx(bgr, morph_type, kernel)
-                return np.dstack([res_bgr, image[:, :, 3]])
-            return cv2.morphologyEx(image, morph_type, kernel)
+            # Apply morphology to the BGR channels only; OpenCV would otherwise
+            # erode/dilate the alpha channel too (alpha is not image colour).
+            bgr = image[:, :, :3]
+            res_bgr = cv2.morphologyEx(bgr, morph_type, kernel)
+            return np.dstack([res_bgr, image[:, :, 3]])
 
         if image.ndim == 3 and image.shape[2] == 1:
             gray = image[:, :, 0]
