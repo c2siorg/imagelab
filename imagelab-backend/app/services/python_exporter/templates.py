@@ -2856,7 +2856,13 @@ def _add_weighted(params: dict, var: str) -> tuple[list[str], bool]:
     alpha = safe_float(params.get("alpha", 0.5), 0.5)
     beta = safe_float(params.get("beta", 1.0 - alpha), 1.0 - alpha)
     gamma = safe_float(params.get("gamma", 0.0), 0.0)
-    return [f"{var} = cv2.addWeighted({var}, {alpha}, {var}, {beta}, {gamma})"], False
+    code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.addWeighted({var}, {alpha}, {var}, {beta}, {gamma})",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[..., None]",
+    ]
+    return code, False
 
 
 @register("detection_blobdetection")

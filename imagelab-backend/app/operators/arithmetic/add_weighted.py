@@ -38,7 +38,13 @@ class ArithmeticAddWeighted(BaseOperator):
             src2_c = np.ascontiguousarray(src2)
 
             # 4. Explicit Output Depth (-1 preserves destination depth in OpenCV)
-            return cv2.addWeighted(image_c, alpha, src2_c, beta, gamma, dtype=-1)
+            result = cv2.addWeighted(image_c, alpha, src2_c, beta, gamma, dtype=-1)
+
+            # 5. cv2.addWeighted squeezes a singleton channel axis (H, W, 1) -> (H, W);
+            #    restore it so single-channel 3D inputs keep their channel layout.
+            if image.ndim == 3 and image.shape[2] == 1 and result.ndim == 2:
+                result = result[:, :, np.newaxis]
+            return result
 
         except Exception as err:
             # Log the exception and raise a clean, human-readable error

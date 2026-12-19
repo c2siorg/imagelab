@@ -1208,3 +1208,49 @@ def test_exported_pyramid_preserves_single_channel_3d(step_type, expected_shape)
     result = _run_exported_pipeline(code, hw1.copy())
     assert result.shape == expected_shape
     np.testing.assert_array_equal(result, expected)
+
+
+def test_exported_add_weighted_preserves_single_channel_3d():
+    """Exported arithmetic_addweighted preserves (H, W, 1) dims matching the app."""
+    hw1 = np.full((12, 16, 1), 100, dtype=np.uint8)
+    params = {"alpha": 0.6, "beta": 0.4, "gamma": 10.0}
+
+    expected = OPERATOR_REGISTRY["arithmetic_addweighted"](params).compute(hw1.copy())
+    assert expected.shape == (12, 16, 1)
+
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="arithmetic_addweighted", params=params)])
+    assert unsupported == []
+
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (12, 16, 1)
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    ("left_steps", "right_steps", "expected_shape"),
+    [
+        ([], [], (12, 16, 1)),
+        ([], [PipelineStep(type="imageconversions_grayimage", params={})], (12, 16, 1)),
+        ([PipelineStep(type="imageconversions_grayimage", params={})], [], (12, 16)),
+    ],
+)
+def test_exported_macro_blend_preserves_single_channel_3d(left_steps, right_steps, expected_shape):
+    """Exported macro_blend matches the app on single-channel 3-D inputs across branch layouts."""
+    from app.services.pipeline_executor import execute_pipeline_array
+
+    hw1 = np.full((12, 16, 1), 100, dtype=np.uint8)
+    step = PipelineStep(
+        type="macro_blend",
+        params={"alpha": 0.6, "beta": 0.4, "gamma": 0.0},
+        branches={"left": left_steps, "right": right_steps},
+    )
+
+    expected = execute_pipeline_array(hw1.copy(), [step])
+    assert expected.shape == expected_shape
+
+    code, unsupported = export_pipeline_to_python([step])
+    assert unsupported == []
+
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
