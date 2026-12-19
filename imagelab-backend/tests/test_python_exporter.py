@@ -741,6 +741,25 @@ def test_exported_operators_match_app_on_alpha_images():
         )
 
 
+@pytest.mark.parametrize("morph_type", ["OPEN", "CLOSE", "GRADIENT", "TOPHAT", "BLACKHAT"])
+def test_exported_morphological_preserves_bgra_alpha(morph_type):
+    """Exported Morphological preserves alpha for every mode, matching the app."""
+    rng = np.random.default_rng(714)
+    image = rng.integers(0, 256, (24, 24, 4), dtype=np.uint8)
+    params = {"type": morph_type, "kernelSize": 5}
+
+    expected = get_operator("filtering_morphological")(params).compute(image.copy())
+    np.testing.assert_array_equal(expected[:, :, 3], image[:, :, 3])
+
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="filtering_morphological", params=params)])
+    assert unsupported == []
+
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+    np.testing.assert_array_equal(result[:, :, 3], image[:, :, 3])
+
+
 def test_exported_filtering_operators_match_app_on_single_channel_3d_images():
     """Exported scripts must preserve (H, W, 1) dims matching the app."""
     image = np.ones((40, 40, 1), dtype=np.uint8) * 128
