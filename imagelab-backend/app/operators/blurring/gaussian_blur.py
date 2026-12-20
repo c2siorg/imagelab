@@ -13,6 +13,12 @@ class GaussianBlur(BaseOperator):
         validate_positive_odd_kernel_size(width_size, "widthSize")
         validate_positive_odd_kernel_size(height_size, "heightSize")
 
+        if image.ndim == 3 and image.shape[2] == 4:
+            # Blur the BGR channels only; alpha is not image colour and must
+            # keep its original values.
+            res_bgr = cv2.GaussianBlur(image[:, :, :3], (width_size, height_size), 0)
+            return np.dstack([res_bgr, image[:, :, 3]])
+
         result = cv2.GaussianBlur(image, (width_size, height_size), 0)
         if image.ndim == 3 and image.shape[2] == 1 and result.ndim == 2:
             result = result[:, :, np.newaxis]
