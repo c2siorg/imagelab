@@ -973,6 +973,28 @@ def test_exported_script_matches_operator_with_anchor(step_type, params):
 
 
 @pytest.mark.parametrize(
+    ("step_type", "params"),
+    [
+        ("filtering_erosion", {"kernelSize": 3, "iteration": 1}),
+        ("filtering_dilation", {"kernelSize": 3, "iteration": 1}),
+    ],
+)
+def test_exported_erosion_and_dilation_preserve_alpha(step_type, params):
+    """Exported Erosion/Dilation must match the operators and keep BGRA alpha unchanged."""
+    image = _bgra_image()
+    image[:, :, 3] = 0
+    image[8:16, 8:16, 3] = 255
+    expected = OPERATOR_REGISTRY[step_type](params).compute(image.copy())
+
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=step_type, params=params)], "Morph Alpha Test")
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+
+    np.testing.assert_array_equal(result, expected)
+    np.testing.assert_array_equal(result[:, :, 3], image[:, :, 3])
+
+
+@pytest.mark.parametrize(
     "params",
     [
         {"lower1": 50, "upper1": 200, "outputMode": "mask"},

@@ -16,6 +16,14 @@ class Dilation(BaseOperator):
         validate_anchor_point(point_x, kernel_size, "point_x")
         validate_anchor_point(point_y, kernel_size, "point_y")
         kernel = np.ones((kernel_size, kernel_size), np.uint8)
+        if image.ndim == 3 and image.shape[2] == 4:
+            bgr = cv2.dilate(
+                image[:, :, :3],
+                kernel,
+                anchor=(point_x, point_y),
+                iterations=iteration,
+            )
+            return np.dstack((bgr, image[:, :, 3]))
         return cv2.dilate(
             image,
             kernel,

@@ -216,6 +216,12 @@ class TestErosion:
         result = Erosion({}).compute(image)
         assert result.sum() <= image.sum()
 
+    def test_rgba_input_preserves_alpha(self, rgba_image):
+        result = Erosion({}).compute(rgba_image)
+        assert result.shape == rgba_image.shape
+        np.testing.assert_array_equal(result[:, :, 3], rgba_image[:, :, 3])
+        np.testing.assert_array_equal(result[:, :, :3], Erosion({}).compute(rgba_image[:, :, :3]))
+
     @pytest.mark.parametrize(("param", "value"), [("point_x", 5), ("point_y", 9), ("point_x", -2), ("point_y", -5)])
     def test_anchor_outside_kernel_raises_value_error(self, color_image, param, value):
         with pytest.raises(ValueError, match=f"'{param}' must be -1 \\(centre\\) or between 0 and 4"):
@@ -252,6 +258,12 @@ class TestDilation:
         image[20:30, 20:30] = 255
         result = Dilation({}).compute(image)
         assert result.sum() >= image.sum()
+
+    def test_rgba_input_preserves_alpha(self, rgba_image):
+        result = Dilation({}).compute(rgba_image)
+        assert result.shape == rgba_image.shape
+        np.testing.assert_array_equal(result[:, :, 3], rgba_image[:, :, 3])
+        np.testing.assert_array_equal(result[:, :, :3], Dilation({}).compute(rgba_image[:, :, :3]))
 
     @pytest.mark.parametrize(("param", "value"), [("point_x", 5), ("point_y", 9), ("point_x", -2), ("point_y", -5)])
     def test_anchor_outside_kernel_raises_value_error(self, color_image, param, value):
