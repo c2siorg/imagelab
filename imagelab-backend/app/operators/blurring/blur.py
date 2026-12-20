@@ -17,6 +17,17 @@ class Blur(BaseOperator):
         validate_anchor_point(point_x, width_size, "pointX")
         validate_anchor_point(point_y, height_size, "pointY")
 
+        if image.ndim == 3 and image.shape[2] == 4:
+            # Blur the BGR channels only; alpha is not image colour and must
+            # keep its original values.
+            res_bgr = cv2.blur(
+                image[:, :, :3],
+                (width_size, height_size),  # OpenCV ksize convention: (width, height)
+                anchor=(point_x, point_y),
+                borderType=cv2.BORDER_DEFAULT,
+            )
+            return np.dstack([res_bgr, image[:, :, 3]])
+
         result = cv2.blur(
             image,
             (width_size, height_size),  # OpenCV ksize convention: (width, height)

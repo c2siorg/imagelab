@@ -88,10 +88,11 @@ def test_macro_if_else_code_generation():
 
 def test_numpy_import_deduplication():
     """Only import numpy if operators require numpy features."""
-    # Pipeline without numpy requirements
+    # Pipeline without numpy requirements. (Blur operators preserve BGRA alpha
+    # via numpy, so use pure OpenCV colour-conversion steps here.)
     pure_cv_steps = [
-        PipelineStep(type="blurring_applygaussianblur", params={"widthSize": 3, "heightSize": 3}),
-        PipelineStep(type="imageconvertions_grayimage", params={}),
+        PipelineStep(type="imageconversions_bgrtohsv", params={}),
+        PipelineStep(type="imageconversions_grayimage", params={}),
     ]
     code_pure, _ = export_pipeline_to_python(pure_cv_steps)
     assert "import cv2" in code_pure
@@ -726,6 +727,10 @@ def test_exported_operators_match_app_on_alpha_images():
         ("filtering_morphological", {"type": "BLACKHAT"}),
         ("filtering_sharpen", {"strength": 1.5}),
         ("filtering_bilateral", {}),
+        ("blurring_applyblur", {"widthSize": 5, "heightSize": 3}),
+        ("blurring_applygaussianblur", {"widthSize": 5, "heightSize": 3}),
+        ("blurring_applymedianblur", {"kernelSize": 5}),
+        ("filtering_boxfilter", {"width": 5, "height": 3, "depth": -1}),
         ("segmentation_meanshift", {}),
         ("segmentation_watershed", {}),
     ]
@@ -739,6 +744,32 @@ def test_exported_operators_match_app_on_alpha_images():
         np.testing.assert_array_equal(
             result, expected, err_msg=f"{op_type}: exported script output differs from the app"
         )
+
+
+@pytest.mark.parametrize(
+    ("op_type", "params"),
+    [
+        ("blurring_applyblur", {"widthSize": 5, "heightSize": 3}),
+        ("blurring_applygaussianblur", {"widthSize": 5, "heightSize": 3}),
+        ("blurring_applymedianblur", {"kernelSize": 5}),
+        ("filtering_boxfilter", {"width": 5, "height": 3, "depth": -1}),
+    ],
+)
+def test_exported_blur_operators_preserve_bgra_alpha(op_type, params):
+    """Exported blur operators keep the input alpha channel, matching the app (#721)."""
+    rng = np.random.default_rng(721)
+    image = rng.integers(0, 256, (24, 24, 4), dtype=np.uint8)
+
+    expected = get_operator(op_type)(params).compute(image.copy())
+    np.testing.assert_array_equal(expected[:, :, 3], image[:, :, 3])
+
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=op_type, params=params)])
+    assert unsupported == []
+
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result[:, :, 3], image[:, :, 3])
+    np.testing.assert_array_equal(result, expected)
 
 
 def test_exported_filtering_operators_match_app_on_single_channel_3d_images():

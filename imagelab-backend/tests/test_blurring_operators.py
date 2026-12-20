@@ -5,6 +5,12 @@ from app.operators.blurring.blur import Blur
 from app.operators.blurring.gaussian_blur import GaussianBlur
 from app.operators.blurring.median_blur import MedianBlur
 
+
+@pytest.fixture
+def rgba_image():
+    return np.random.randint(0, 256, (64, 64, 4), dtype=np.uint8)
+
+
 # Blur
 
 
@@ -43,6 +49,11 @@ class TestBlur:
         img = np.zeros((3, 3, 3), dtype=np.uint8)
         result = Blur({"widthSize": 9, "heightSize": 9}).compute(img)
         assert result.shape == img.shape
+
+    def test_bgra_input_preserves_alpha(self, rgba_image):
+        result = Blur({"widthSize": 5, "heightSize": 5}).compute(rgba_image)
+        assert result.shape == rgba_image.shape
+        np.testing.assert_array_equal(result[:, :, 3], rgba_image[:, :, 3])
 
 
 # GaussianBlur
@@ -88,6 +99,11 @@ class TestGaussianBlur:
         img = np.zeros((3, 3, 3), dtype=np.uint8)
         result = GaussianBlur({"widthSize": 9, "heightSize": 9}).compute(img)
         assert result.shape == img.shape
+
+    def test_bgra_input_preserves_alpha(self, rgba_image):
+        result = GaussianBlur({"widthSize": 5, "heightSize": 5}).compute(rgba_image)
+        assert result.shape == rgba_image.shape
+        np.testing.assert_array_equal(result[:, :, 3], rgba_image[:, :, 3])
 
 
 # MedianBlur
@@ -138,3 +154,8 @@ class TestMedianBlur:
         img = np.zeros((3, 3, 3), dtype=np.uint8)
         result = MedianBlur({"kernelSize": 9}).compute(img)
         assert result.shape == img.shape
+
+    def test_bgra_input_preserves_alpha(self, rgba_image):
+        result = MedianBlur({"kernelSize": 5}).compute(rgba_image)
+        assert result.shape == rgba_image.shape
+        np.testing.assert_array_equal(result[:, :, 3], rgba_image[:, :, 3])
