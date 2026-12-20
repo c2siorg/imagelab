@@ -84,6 +84,7 @@ interface PipelineState {
   updateBlockStats: (workspace: Blockly.WorkspaceSvg) => void;
   reset: () => void;
   clearImage: () => void;
+  clearImageInMemory: () => void;
   registerImageReset: (fn: () => void) => () => void;
   registerImageLabelSync: (fn: (filename: string | null) => void) => () => void;
 }
@@ -243,10 +244,9 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       imageLabelSyncListeners.delete(fn);
     };
   },
-  clearImage: () => {
+  clearImageInMemory: () => {
     imageResetListeners.forEach((listener) => listener());
     imageLabelSyncListeners.forEach((listener) => listener(null));
-    clearPersistedImage();
     set({
       originalImage: null,
       imageFormat: "png",
@@ -268,6 +268,10 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       isCameraModalOpen: false,
       cameraCaptureHandler: null,
     });
+  },
+  clearImage: () => {
+    clearPersistedImage();
+    get().clearImageInMemory();
   },
   updateBlockStats: (workspace) => {
     const blocks = workspace.getAllBlocks(false);

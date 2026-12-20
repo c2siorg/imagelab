@@ -5,6 +5,16 @@ import type { SharedPipeline } from "../api/persistence";
 import { usePipelineStore } from "../store/pipelineStore";
 import { clearShareTokenFromUrl } from "../utils/shareUrl";
 import { loadWorkspaceState } from "../utils/workspaceLoad";
+import { loadPersistedImageState } from "./imagePersistence";
+
+function restorePersistedImage(): void {
+  const state = usePipelineStore.getState();
+  if (state.shareToken !== null || state.isReadOnly) return;
+  const persisted = loadPersistedImageState();
+  if (persisted) {
+    state.setOriginalImage(persisted.image, persisted.format, persisted.filename);
+  }
+}
 
 interface UseShareFromUrlOptions {
   workspace: Blockly.WorkspaceSvg | null;
@@ -43,7 +53,8 @@ export function useShareFromUrl({ workspace, shareToken }: UseShareFromUrlOption
           return;
         }
 
-        loadWorkspaceState(workspace, shared.workspace_json);
+        loadWorkspaceState(workspace, shared.workspace_json, { preservePersistedImage: true });
+        usePipelineStore.getState().clearImageInMemory();
         if (shared.permission === "edit") {
           setShareEditContext(
             shared.pipeline_id,
@@ -59,6 +70,7 @@ export function useShareFromUrl({ workspace, shareToken }: UseShareFromUrlOption
         if (cancelled) return;
         setShareError(err instanceof Error ? err.message : "Invalid or expired share link");
         clearShareTokenFromUrl();
+        restorePersistedImage();
       } finally {
         if (!cancelled) {
           setIsResolvingShare(false);
@@ -87,6 +99,7 @@ export function useShareFromUrl({ workspace, shareToken }: UseShareFromUrlOption
     setSharedPipeline(null);
     setShareError("Clone cancelled.");
     clearShareTokenFromUrl();
+    restorePersistedImage();
   };
 
   return {

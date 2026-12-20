@@ -1,13 +1,26 @@
 import * as Blockly from "blockly";
+import { withImageClearSuppressed } from "../blocks/extensions/readImageExtension";
 import type { WorkspaceJson } from "../types/blocklyWorkspace";
 import { migrateWorkspaceJson } from "./workspaceMigrations";
 
 const READ_IMAGE_BLOCK_TYPE = "basic_readimage";
 const FILENAME_LABEL_FIELD = "filename_label";
 
-export function loadWorkspaceState(workspace: Blockly.WorkspaceSvg, state: WorkspaceJson): void {
+export interface LoadWorkspaceOptions {
+  preservePersistedImage?: boolean;
+}
+
+export function loadWorkspaceState(
+  workspace: Blockly.WorkspaceSvg,
+  state: WorkspaceJson,
+  options?: LoadWorkspaceOptions,
+): void {
   const snapshot = Blockly.serialization.workspaces.save(workspace);
-  workspace.clear();
+  if (options?.preservePersistedImage) {
+    withImageClearSuppressed(workspace, () => workspace.clear());
+  } else {
+    workspace.clear();
+  }
 
   try {
     Blockly.serialization.workspaces.load(migrateWorkspaceJson(state), workspace);
