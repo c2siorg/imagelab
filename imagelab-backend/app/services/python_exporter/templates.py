@@ -445,12 +445,16 @@ def _blur(params: dict, var: str) -> tuple[list[str], bool]:
     px = safe_int(params.get("pointX", -1), -1)
     py = safe_int(params.get("pointY", -1), -1)
     code = [
-        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.blur({var}, ({w}, {h}), anchor=({px}, {py}))",
-        f"if _had_singleton and {var}.ndim == 2:",
-        f"    {var} = {var}[..., None]",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _res = cv2.blur({var}[:, :, :3], ({w}, {h}), anchor=({px}, {py}))",
+        f"    {var} = np.dstack([_res, {var}[:, :, 3]])",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _res = cv2.blur({var}[:, :, 0], ({w}, {h}), anchor=({px}, {py}))",
+        f"    {var} = _res[:, :, np.newaxis]",
+        "else:",
+        f"    {var} = cv2.blur({var}, ({w}, {h}), anchor=({px}, {py}))",
     ]
-    return code, False
+    return code, True
 
 
 @register("blurring_applygaussianblur")
@@ -461,12 +465,16 @@ def _gaussian_blur(params: dict, var: str) -> tuple[list[str], bool]:
     w = w if w % 2 != 0 else w + 1
     h = h if h % 2 != 0 else h + 1
     code = [
-        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.GaussianBlur({var}, ({w}, {h}), 0)",
-        f"if _had_singleton and {var}.ndim == 2:",
-        f"    {var} = {var}[..., None]",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _res = cv2.GaussianBlur({var}[:, :, :3], ({w}, {h}), 0)",
+        f"    {var} = np.dstack([_res, {var}[:, :, 3]])",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _res = cv2.GaussianBlur({var}[:, :, 0], ({w}, {h}), 0)",
+        f"    {var} = _res[:, :, np.newaxis]",
+        "else:",
+        f"    {var} = cv2.GaussianBlur({var}, ({w}, {h}), 0)",
     ]
-    return code, False
+    return code, True
 
 
 @register("blurring_applymedianblur")
@@ -474,10 +482,14 @@ def _median_blur(params: dict, var: str) -> tuple[list[str], bool]:
     k = safe_int(params.get("kernelSize", 3), 3)
     k = k if k % 2 != 0 else k + 1
     code = [
-        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.medianBlur({var}, {k})",
-        f"if _had_singleton and {var}.ndim == 2:",
-        f"    {var} = {var}[:, :, np.newaxis]",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _res = cv2.medianBlur({var}[:, :, :3], {k})",
+        f"    {var} = np.dstack([_res, {var}[:, :, 3]])",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _res = cv2.medianBlur({var}[:, :, 0], {k})",
+        f"    {var} = _res[:, :, np.newaxis]",
+        "else:",
+        f"    {var} = cv2.medianBlur({var}, {k})",
     ]
     return code, True
 
@@ -536,12 +548,16 @@ def _boxfilter(params: dict, var: str) -> tuple[list[str], bool]:
     px = safe_int(params.get("point_x", -1), -1)
     py = safe_int(params.get("point_y", -1), -1)
     code = [
-        f"_was_single_channel_3d = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.boxFilter({var}, {depth}, ({w}, {h}), anchor=({px}, {py}))",
-        f"if _was_single_channel_3d and {var}.ndim == 2:",
-        f"    {var} = {var}[..., None]",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _res = cv2.boxFilter({var}[:, :, :3], {depth}, ({w}, {h}), anchor=({px}, {py}))",
+        f"    {var} = np.dstack([_res, {var}[:, :, 3]])",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _res = cv2.boxFilter({var}[:, :, 0], {depth}, ({w}, {h}), anchor=({px}, {py}))",
+        f"    {var} = _res[:, :, np.newaxis]",
+        "else:",
+        f"    {var} = cv2.boxFilter({var}, {depth}, ({w}, {h}), anchor=({px}, {py}))",
     ]
-    return code, False
+    return code, True
 
 
 @register("filtering_cannyedge")

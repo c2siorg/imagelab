@@ -26,6 +26,19 @@ class BoxFilter(BaseOperator):
         validate_anchor_point(point_y, height, "point_y")
         validate_output_depth(depth, "depth")
 
+        if image.ndim == 3 and image.shape[2] == 4:
+            # Filter the BGR channels only; alpha is not image colour and must
+            # keep its original values.
+            res_bgr = cv2.boxFilter(
+                image[:, :, :3],
+                depth,
+                (width, height),  # OpenCV ksize convention: (width, height)
+                anchor=(point_x, point_y),
+                normalize=True,
+                borderType=cv2.BORDER_DEFAULT,
+            )
+            return np.dstack([res_bgr, image[:, :, 3]])
+
         result = cv2.boxFilter(
             image,
             depth,
