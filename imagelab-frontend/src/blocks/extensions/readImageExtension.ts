@@ -3,9 +3,22 @@ import { blobToBase64, getImageFormatFromMimeType } from "../../utils/imageData"
 import { usePipelineStore } from "../../store/pipelineStore";
 
 const workspacesBeingTornDown = new WeakSet<Blockly.Workspace>();
+const workspacesSuppressingImageClear = new WeakSet<Blockly.Workspace>();
 
 export function markWorkspaceTearingDown(workspace: Blockly.Workspace) {
   workspacesBeingTornDown.add(workspace);
+}
+
+export function withImageClearSuppressed<T>(workspace: Blockly.Workspace, fn: () => T): T {
+  const alreadySuppressed = workspacesSuppressingImageClear.has(workspace);
+  workspacesSuppressingImageClear.add(workspace);
+  try {
+    return fn();
+  } finally {
+    if (!alreadySuppressed) {
+      workspacesSuppressingImageClear.delete(workspace);
+    }
+  }
 }
 
 function setFilenameLabel(block: Blockly.Block, value: string) {
@@ -90,7 +103,10 @@ function initReadImageBlock(block: Blockly.Block) {
       fileInput.remove();
       // Only clear the image when the block is really removed,
       // not when the app is tearing down the whole workspace.
-      if (!workspacesBeingTornDown.has(block.workspace)) {
+      if (
+        !workspacesBeingTornDown.has(block.workspace) &&
+        !workspacesSuppressingImageClear.has(block.workspace)
+      ) {
         usePipelineStore.getState().clearImage();
       }
       unregisterImageLabelSync();

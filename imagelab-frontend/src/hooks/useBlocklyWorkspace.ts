@@ -11,6 +11,7 @@ import { SINGLETON_BLOCK_TYPES } from "../utils/blockLimits";
 import { markWorkspaceTearingDown } from "../blocks/extensions/readImageExtension";
 import { migrateWorkspaceJson } from "../utils/workspaceMigrations";
 import { resetReadImageLabels } from "../utils/workspaceLoad";
+import { getShareTokenFromUrl } from "../utils/shareUrl";
 import { loadPersistedImageState } from "./imagePersistence";
 import {
   clearPersistedWorkspace,
@@ -43,11 +44,13 @@ function isShareOpen(): boolean {
 interface UseBlocklyWorkspaceOptions {
   isDark?: boolean;
   readOnly?: boolean;
+  hasShareToken?: boolean;
 }
 
 export function useBlocklyWorkspace({
   isDark = false,
   readOnly = false,
+  hasShareToken = false,
 }: UseBlocklyWorkspaceOptions = {}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
@@ -131,7 +134,8 @@ export function useBlocklyWorkspace({
       }
     }
 
-    const persistedImage = loadPersistedImageState();
+    const persistedImage =
+      readOnly || isShareOpen() || hasShareToken ? null : loadPersistedImageState();
     if (persistedImage) {
       usePipelineStore
         .getState()
@@ -197,7 +201,7 @@ export function useBlocklyWorkspace({
           window.clearTimeout(saveTimeoutRef.current);
         }
         saveTimeoutRef.current = window.setTimeout(() => {
-          if (isShareOpen()) return;
+          if (isShareOpen() || getShareTokenFromUrl() !== null) return;
           const state = Blockly.serialization.workspaces.save(ws);
           saveWorkspaceState(state);
         }, SAVE_DEBOUNCE_MS);
@@ -224,6 +228,7 @@ export function useBlocklyWorkspace({
     }
     updateBlockStats(ws);
   }, [
+    hasShareToken,
     readOnly,
     setActiveStep,
     setPipelineStepCount,
@@ -239,7 +244,7 @@ export function useBlocklyWorkspace({
   useEffect(() => {
     if (prevReadOnlyRef.current === readOnly) return;
     prevReadOnlyRef.current = readOnly;
-    usePipelineStore.getState().clearImage();
+    usePipelineStore.getState().clearImageInMemory();
   }, [readOnly]);
 
   useEffect(() => {
@@ -255,7 +260,7 @@ export function useBlocklyWorkspace({
       }
       if (workspaceRef.current) {
         const state = Blockly.serialization.workspaces.save(workspaceRef.current);
-        if (isShareOpen()) {
+        if (isShareOpen() || getShareTokenFromUrl() !== null) {
           sharedStateRef.current = state;
         } else {
           saveWorkspaceState(state);
