@@ -1,0 +1,27 @@
+# Virtual environments and Python caches
+.venv
+venv
+env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local environment and VCS metadata
+.git
+.env
+.env.*
+!.env.example
+
+# Runtime output and local databases
+jobs/
+*.db
+*.log
+
+# Local build artifacts
+build/
+dist/
+*.egg-info/
