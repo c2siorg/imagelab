@@ -1,0 +1,17 @@
+# Dependencies and build output
+node_modules
+dist
+dist-ssr
+coverage
+*.tsbuildinfo
+
+# Local environment and VCS metadata
+.git
+.env
+.env.*
+!.env.example
+
+# Tooling caches and logs
+.vite
+.eslintcache
+npm-debug.log*
