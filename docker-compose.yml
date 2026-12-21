@@ -9,6 +9,12 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d imagelab_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   backend:
     build: ./imagelab-backend
@@ -18,7 +24,8 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/imagelab_db
       CORS_ORIGINS: '["http://localhost:3100"]'
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   frontend:
     build: ./imagelab-frontend
