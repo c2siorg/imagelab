@@ -35,6 +35,8 @@ const ACCEPTED_EXTENSIONS = [...SUPPORTED_IMAGE_EXTENSIONS, ...SUPPORTED_VIDEO_E
 );
 const MAX_VIDEO_BYTES = 500 * 1024 * 1024; // 500 MB
 const MAX_BATCH_BYTES = 1024 * 1024 * 1024; // 1 GB
+const STATUS_POLL_MS = 1000;
+const MAX_STATUS_RETRY_MS = 10000;
 
 const getFileExtension = (filename: string): string => {
   const dot = filename.lastIndexOf(".");
@@ -88,29 +90,36 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
   useEffect(() => {
     if (!jobId) return;
 
-    let timerId: ReturnType<typeof setTimeout>;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    let retryDelay = STATUS_POLL_MS;
 
     const poll = async () => {
       try {
         const data = await getBatchJobStatus(jobId);
+        if (cancelled) return;
         setSummary(data);
+        setError(null);
+        retryDelay = STATUS_POLL_MS;
 
         if (data.status === "completed" || data.status === "failed") {
-          // Finished processing
           return;
         }
 
-        // Keep polling
-        timerId = setTimeout(poll, 1000);
+        timerId = setTimeout(poll, STATUS_POLL_MS);
       } catch (err) {
+        if (cancelled) return;
         setError(err instanceof Error ? err.message : "Failed to poll job status");
+        timerId = setTimeout(poll, retryDelay);
+        retryDelay = Math.min(retryDelay * 2, MAX_STATUS_RETRY_MS);
       }
     };
 
     poll();
 
     return () => {
-      if (timerId) clearTimeout(timerId);
+      cancelled = true;
+      if (timerId !== undefined) clearTimeout(timerId);
     };
   }, [jobId]);
 
@@ -287,7 +296,7 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
           <button
             type="button"
             onClick={onClose}
-            disabled={isSubmitting || (jobId !== null && !isFinished)}
+            disabled={isSubmitting || (jobId !== null && !isFinished && !error)}
             className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors disabled:opacity-40"
             aria-label="Close"
           >
