@@ -26,7 +26,7 @@ The React + Vite frontend.
 ```bash
 cd imagelab-frontend
 cp .env.example .env
-npm install
+npm ci
 npm run dev
 ```
 
@@ -39,13 +39,11 @@ The Python FastAPI backend that provides image processing services.
 ```bash
 cd imagelab-backend
 cp .env.example .env
-uv venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-uv sync
-uvicorn app.main:app --reload --port 4100
+uv sync --extra dev
+uv run uvicorn app.main:app --reload --port 4100
 ```
 
-The backend API runs on port **4100**.
+The backend API runs on port **4100**. Run backend commands from `imagelab-backend/`: the Alembic configuration and batch job directory are resolved relative to that directory.
 
 ## Development Workflow
 
@@ -55,7 +53,7 @@ The backend API runs on port **4100**.
 4. Write clear, descriptive commit messages.
 5. Push your branch to your fork and open a Pull Request against the `main` branch.
 
-### Pre-Commit Checklist to format the code
+### Pre-Commit Checklist
 
 Before pushing your changes, run:
 
@@ -63,12 +61,14 @@ Before pushing your changes, run:
 # Frontend
 cd imagelab-frontend
 npm run lint
-npx prettier --write "src/**/*.{ts,tsx,js,jsx,json,css}"
+npx prettier --check "src/**/*.{ts,tsx,js,jsx,json,css}"
+npm test
 
 # Backend
 cd imagelab-backend
-uv run ruff check . --fix
-uv run ruff format
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest
 ```
 
 ## Code Style
