@@ -1,11 +1,15 @@
 import base64
+import subprocess
+import sys
 
 import cv2
 import numpy as np
 import pytest
 
+from app.models.pipeline import PipelineStep
 from app.operators.detection.qrcode_detection import QRCodeDetection
 from app.operators.registry import get_operator
+from app.services.python_exporter import export_pipeline_to_python
 from app.services.python_exporter.templates import OPERATOR_TEMPLATES
 
 SAMPLE_QR_B64 = (
@@ -180,3 +184,27 @@ def test_exporter_template_and_parity():
     local_scope_tight = {"img": tight.copy(), "cv2": cv2, "np": np}
     exec("\n".join(code_lines), local_scope_tight)
     assert np.array_equal(op_out_tight, local_scope_tight["img"])
+
+
+@pytest.mark.parametrize("draw_label", [True, False])
+def test_exported_qr_pipeline_runs_standalone(tmp_path, draw_label):
+    params = {"thickness": 3, "boxColor": "#00e676", "drawLabel": draw_label}
+    script, unsupported = export_pipeline_to_python([PipelineStep(type="detection_qrcodedetection", params=params)])
+    assert unsupported == []
+
+    script_path = tmp_path / "pipeline.py"
+    input_path = tmp_path / "input.png"
+    output_path = tmp_path / "output.png"
+    script_path.write_text(script, encoding="utf-8")
+    sample = _get_sample_qr()
+    assert cv2.imwrite(str(input_path), sample)
+
+    result = subprocess.run(
+        [sys.executable, str(script_path), "--input", str(input_path), "--output", str(output_path)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    expected = QRCodeDetection(params).compute(sample.copy())
+    assert not np.array_equal(expected, sample)
+    np.testing.assert_array_equal(cv2.imread(str(output_path)), expected)

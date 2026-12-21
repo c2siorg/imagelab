@@ -2847,7 +2847,7 @@ def _qrcodedetection(params: dict, var: str) -> tuple[list[str], bool]:
                 ),
             ]
         )
-    return code, False
+    return code, True
 
 
 # ── Arithmetic ────────────────────────────────────────────────────────────────
