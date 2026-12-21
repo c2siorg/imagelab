@@ -2,12 +2,12 @@
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-A web application for visual, block-based image processing using Google Blockly and OpenCV.js ImageLab lets users drag and connect blocks to build image processing pipelines without writing code. The project includes a new React frontend and a Python backend.
+A web application for visual, block-based image processing. ImageLab lets users drag and connect Google Blockly blocks to build image processing pipelines without writing code. A React frontend provides the editor and preview, while a Python/FastAPI backend executes the pipelines with OpenCV.
 
 ## Features
 
 - Block-based image processing using Google Blockly — no coding required
-- OpenCV.js powered operations: blurring, filtering, thresholding, geometric transforms, and more
+- Server-side image processing with OpenCV in Python: blurring, filtering, thresholding, geometric transforms, and more
 - Drag-and-connect blocks to build image processing pipelines
 - Real-time preview of processing results
 - Interactive visual canvas tools: ROI bounding box selector, step-diff split/difference slider, and sub-pixel inspector loupe
@@ -16,7 +16,7 @@ A web application for visual, block-based image processing using Google Blockly 
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) >= 18
+- [Node.js](https://nodejs.org/) 20.19+ or 22.12+ (required by Vite 7)
 - Python 3.12+
 - [PostgreSQL](https://www.postgresql.org/download/)
 - [uv](https://github.com/astral-sh/uv) - Python package installer
@@ -31,16 +31,18 @@ A web application for visual, block-based image processing using Google Blockly 
 ```bash
 cd imagelab-backend
 cp .env.example .env
-uv sync
+uv sync --extra dev
 uv run uvicorn app.main:app --reload --port 4100
 ```
+
+Run the backend commands from `imagelab-backend/`: the Alembic configuration and batch job directory are resolved relative to that directory.
 
 ### Frontend
 
 ```bash
 cd imagelab-frontend
 cp .env.example .env
-npm install
+npm ci
 npm run dev
 ```
 
