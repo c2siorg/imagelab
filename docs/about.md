@@ -15,20 +15,20 @@ The Electron desktop build is the legacy application. The current application is
 
 ## Supported Image Processing Operations
 
-The toolbox exposes 13 categories covering 72 blocks:
+The toolbox exposes 13 categories and more than 90 block types:
 
 | Category | What it covers |
 |---|---|
 | Basic | Reading and writing the image |
-| Geometric | Reflect, crop, rotate, affine transform, scale, resize |
-| Conversions | Colour space conversion (gray, HSV, LAB, YCrCb), channel split, CLAHE, colour maps, binarisation, histogram equalisation, gamma correction, invert, brightness and contrast |
-| Augmentation | Gaussian noise, salt and pepper noise, sepia, vignette, motion blur, cutout |
+| Geometric | Reflect, crop, rotate, affine transform, perspective transform, scale, resize |
+| Conversions | Colour space conversion (gray, HSV, LAB, YCrCb), channel split, CLAHE, colour maps, binarisation, bit-plane slicing, white balance, histogram equalisation, gamma correction, invert, brightness and contrast |
+| Augmentation | Gaussian noise, salt and pepper noise, sepia, vignette, motion blur, cutout, lens distortion |
 | Drawing | Lines, arrows, circles, ellipses, rectangles, text |
 | Blurring | Box, Gaussian, median |
-| Filtering | Bilateral, sharpen, unsharp masking, morphological erode and dilate, Gabor, box, pyramid up and down, contour detection, Canny edge detection, Hough lines, Hough circles, non-photorealistic stylization |
-| Thresholding | Global and adaptive threshold, Otsu, borders |
-| Segmentation | K-Means, Mean Shift, Watershed, connected components labeling |
-| Detection | Face, smile, and eye detection using Haar cascades; Harris and Shi-Tomasi corner detection; SimpleBlobDetector blob detection |
+| Filtering | Bilateral, sharpen, unsharp masking, morphological erode and dilate, Gabor, box, pyramid up and down, contour detection, Canny edge detection, Hough lines, Hough circles, non-local means denoising, edge-preserving filtering, emboss, line segment detection, non-photorealistic stylization |
+| Thresholding | Global and adaptive threshold, Otsu, in-range colour masking, borders |
+| Segmentation | K-Means, Mean Shift, Watershed, connected components labeling, GrabCut foreground extraction |
+| Detection | Face, smile, and eye detection using Haar cascades; Harris and Shi-Tomasi corner detection; ORB features; QR codes; SimpleBlobDetector blob detection |
 | Sobel Derivatives | Sobel, Scharr, Prewitt, Roberts Cross |
 | Transformation | Distance transform, Laplacian, minimum enclosing geometries (rotated box, enclosing circle, fit ellipse), convex hull and defect analysis, morphological skeletonization |
 | Advanced control flow macros | Parallel blend, conditional (if/else) |
