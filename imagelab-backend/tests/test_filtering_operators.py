@@ -58,6 +58,12 @@ class TestBilateralFilter:
         result = BilateralFilter({}).compute(color_image)
         assert result.dtype == np.uint8
 
+    @pytest.mark.parametrize("param", ["sigmaColor", "sigmaSpace"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+    def test_non_finite_sigma_raises_value_error(self, color_image, param, value):
+        with pytest.raises(ValueError, match="finite"):
+            BilateralFilter({param: value}).compute(color_image)
+
 
 # BoxFilter
 
