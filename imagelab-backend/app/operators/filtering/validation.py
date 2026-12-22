@@ -16,6 +16,8 @@ validate_positive_kernel_dim and validate_anchor_point are shared with the
 blurring validators and re-exported from there.
 """
 
+import math
+
 from app.operators.blurring.validation import (  # noqa: F401  (re-exported)
     _require_int,
     validate_anchor_point,
@@ -24,7 +26,7 @@ from app.operators.blurring.validation import (  # noqa: F401  (re-exported)
 
 
 def validate_positive_number(value: float, name: str) -> None:
-    """Raise ValueError if value is not a positive number.
+    """Raise ValueError if value is not a finite positive number.
 
     Used for floating-point parameters like sigmaColor and sigmaSpace in
     BilateralFilter.
@@ -34,10 +36,13 @@ def validate_positive_number(value: float, name: str) -> None:
         name: The parameter name (for error messages).
 
     Raises:
-        ValueError: If value is not positive (> 0).
+        TypeError: If value is not an int or float (or is a bool).
+        ValueError: If value is non-finite or not positive (> 0).
     """
     if not isinstance(value, (int, float)) or isinstance(value, bool):
         raise TypeError(f"'{name}' must be a number, got {type(value).__name__}: {value!r}")
+    if not math.isfinite(value):
+        raise ValueError(f"'{name}' must be a finite positive number, got {value}.")
     if value <= 0:
         raise ValueError(f"'{name}' must be a positive number, got {value}. Use a value greater than 0.")
 
