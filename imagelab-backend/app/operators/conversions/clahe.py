@@ -1,3 +1,5 @@
+import math
+
 import cv2
 import numpy as np
 
@@ -37,7 +39,15 @@ class ClaheImage(BaseOperator):
                 f"CLAHE requires a uint8 image, but got dtype={image.dtype}. "
                 "Convert the image first (e.g. (img * 255).astype(np.uint8))."
             )
-        clip_limit = float(self.params.get("clipLimit", 2.0))
+        raw_clip_limit = self.params.get("clipLimit", 2.0)
+        if isinstance(raw_clip_limit, bool):
+            raise ValueError(f"'clipLimit' must be a finite positive number, got {raw_clip_limit!r}.")
+        try:
+            clip_limit = float(raw_clip_limit)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"'clipLimit' must be a finite positive number, got {raw_clip_limit!r}.") from exc
+        if not math.isfinite(clip_limit) or clip_limit <= 0:
+            raise ValueError(f"'clipLimit' must be a finite positive number, got {clip_limit}.")
         grid_size = (
             int(self.params.get("tileGridSizeX", 8)),
             int(self.params.get("tileGridSizeY", 8)),
