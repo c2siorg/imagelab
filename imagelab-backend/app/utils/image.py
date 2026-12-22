@@ -21,7 +21,27 @@ def decode_base64_image(b64: str) -> np.ndarray:
     if image.dtype == np.uint16:
         # Operators work on 8-bit images, so scale 16-bit values (0-65535) down to 0-255.
         image = cv2.convertScaleAbs(image, alpha=1 / 257)
+    elif image.dtype != np.uint8:
+        image = _scale_to_8bit(image)
     return image
+
+
+def _scale_to_8bit(image: np.ndarray) -> np.ndarray:
+    """Scale a float or signed integer image (such as a 32-bit TIFF) to 0-255.
+
+    Floats already in 0-1, the usual range for float images, are multiplied by 255.
+    Other values have no fixed range, so they are stretched from the image's own min and max.
+    """
+    finite = np.isfinite(image)
+    if not finite.all():
+        # NaN and infinity have no pixel value, so they take the lowest finite value
+        valid = image[finite]
+        image = np.where(finite, image, valid.min() if valid.size else 0)
+    low, high = float(image.min()), float(image.max())
+    if image.dtype.kind == "f" and low >= 0 and high <= 1:
+        low, high = 0.0, 1.0
+    scale = 255 / (high - low) if high > low else 0
+    return cv2.convertScaleAbs(image, alpha=scale, beta=-low * scale)
 
 
 SUPPORTED_FORMATS = {"png", "jpg", "jpeg", "webp", "bmp", "tiff", "tif"}
