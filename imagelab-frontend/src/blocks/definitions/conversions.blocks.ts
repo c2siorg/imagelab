@@ -3,7 +3,7 @@ export const conversionsBlocks = [
     type: "imageconversions_clahe",
     message0: "Apply CLAHE with clip limit %1 and tile grid size x: %2 y: %3",
     args0: [
-      { type: "field_number", name: "clipLimit", value: 2.0, min: 0, max: 40 },
+      { type: "field_number", name: "clipLimit", value: 2.0, min: 0.1, max: 40 },
       { type: "field_number", name: "tileGridSizeX", value: 8, min: 1, max: 64, precision: 1 },
       { type: "field_number", name: "tileGridSizeY", value: 8, min: 1, max: 64, precision: 1 },
     ],
