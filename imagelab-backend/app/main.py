@@ -33,6 +33,8 @@ async def lifespan(app):
 
 app = FastAPI(title="ImageLab API", lifespan=lifespan)
 
+# Register before CORSMiddleware so CORS headers are applied to 429 responses.
+app.add_middleware(ShareRateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,
@@ -42,8 +44,6 @@ app.add_middleware(
 )
 
 register_exception_handlers(app)
-
-app.add_middleware(ShareRateLimitMiddleware)
 
 app.include_router(pipeline.router, prefix="/api")
 app.include_router(persistence.router, prefix="/api")
