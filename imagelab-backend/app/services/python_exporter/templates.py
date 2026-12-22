@@ -2698,6 +2698,7 @@ def _smiledetection(params: dict, var: str) -> tuple[list[str], bool]:
     mw = safe_int(params.get("minWidth", 30), 30)
     mh = safe_int(params.get("minHeight", 30), 30)
     color = _get_bgr_color(params, default="#00ff00")
+    face_color = (0, 100, 255) if color == (255, 100, 0) else (255, 100, 0)
     thickness = safe_int(params.get("thickness", 2), 2)
     draw_faces_raw = params.get("drawFaceBoxes", False)
     draw_faces = draw_faces_raw == "TRUE" if isinstance(draw_faces_raw, str) else bool(draw_faces_raw)
@@ -2709,18 +2710,18 @@ def _smiledetection(params: dict, var: str) -> tuple[list[str], bool]:
             f"(cv2.cvtColor({var}, cv2.COLOR_BGR2GRAY if {var}.shape[2] == 3 else cv2.COLOR_BGRA2GRAY) "
             f"if {var}.ndim == 3 else {var})"
         ),
-        "_eq = cv2.equalizeHist(_gray)",
-        f"_faces = _face_cascade.detectMultiScale(_eq, scaleFactor={sf}, minNeighbors={mn}, minSize=({mw}, {mh}))",
+        f"_faces = _face_cascade.detectMultiScale(_gray, scaleFactor={sf}, minNeighbors={mn}, minSize=({mw}, {mh}))",
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
-        "for (_x, _y, _w, _h) in _faces:",
+        _draw_color_line(color, var),
     ]
     if draw_faces:
-        code.append(f"    cv2.rectangle({var}, (_x, _y), (_x + _w, _y + _h), (255, 100, 0), {thickness})")
+        code.append(f"_face_color = {face_color} + ((255,) if {var}.ndim == 3 and {var}.shape[2] == 4 else ())")
     code.extend(
         [
+            "for (_x, _y, _w, _h) in _faces:",
             "    _roi_y = _y + int(_h * 0.6)",
-            "    _smile_roi = _eq[_roi_y : _y + _h, _x : _x + _w]",
+            "    _smile_roi = _gray[_roi_y : _y + _h, _x : _x + _w]",
             (
                 f"    _smiles = _smile_cascade.detectMultiScale("
                 f"_smile_roi, scaleFactor={sf}, minNeighbors={mn}, minSize=({mw} // 2, {mh} // 2))"
@@ -2728,10 +2729,12 @@ def _smiledetection(params: dict, var: str) -> tuple[list[str], bool]:
             "    for (_sx, _sy, _sw, _sh) in _smiles:",
             (
                 f"        cv2.rectangle("
-                f"{var}, (_x + _sx, _roi_y + _sy), (_x + _sx + _sw, _roi_y + _sy + _sh), {color}, {thickness})"
+                f"{var}, (_x + _sx, _roi_y + _sy), (_x + _sx + _sw, _roi_y + _sy + _sh), _color, {thickness})"
             ),
         ]
     )
+    if draw_faces:
+        code.append(f"    cv2.rectangle({var}, (_x, _y), (_x + _w, _y + _h), _face_color, {thickness})")
     return code, False
 
 
