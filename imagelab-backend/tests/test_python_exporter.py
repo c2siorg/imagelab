@@ -1011,6 +1011,33 @@ def test_exported_in_range_matches_operator(params):
     np.testing.assert_array_equal(result, expected)
 
 
+@pytest.mark.parametrize("output_mode", ["mask", "masked_image"])
+@pytest.mark.parametrize("shape", [(20, 20), (20, 20, 1), (20, 20, 4)])
+def test_exported_in_range_matches_operator_gray_and_bgra(output_mode, shape):
+    """Exported In-Range handles 2D gray, (H, W, 1), and BGRA inputs matching InRangeThreshold."""
+    rng = np.random.default_rng(7)
+    image = rng.integers(0, 256, size=shape, dtype=np.uint8)
+    params = {
+        "lower1": 30,
+        "upper1": 180,
+        "lower2": 40,
+        "upper2": 190,
+        "lower3": 50,
+        "upper3": 210,
+        "outputMode": output_mode,
+    }
+    expected = OPERATOR_REGISTRY["thresholding_inrange"](params).compute(image.copy())
+
+    code, unsupported = export_pipeline_to_python(
+        [PipelineStep(type="thresholding_inrange", params=params)], "In-Range Test"
+    )
+    assert unsupported == []
+
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+
+
 @pytest.mark.parametrize("gamma", [0.5, 1.0, 2.0])
 @pytest.mark.parametrize("make_image", [_gray_image, lambda: _bgra_image()[:, :, :3].copy(), _bgra_image])
 def test_exported_gamma_correction_matches_the_operator(gamma, make_image):

@@ -1444,9 +1444,11 @@ def _in_range(params: dict, var: str) -> tuple[list[str], bool]:
 
     if output_mode == "masked_image":
         code = [
-            f"if {var}.ndim == 2:",
-            f"    _mask = cv2.inRange({var}, np.array([{l1}], dtype=np.uint8), np.array([{u1}], dtype=np.uint8))",
-            f"    {var} = cv2.bitwise_and({var}, {var}, mask=_mask)",
+            f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
+            f"    _src = {var} if {var}.ndim == 2 else {var}[:, :, 0]",
+            f"    _mask = cv2.inRange(_src, np.array([{l1}], dtype=np.uint8), np.array([{u1}], dtype=np.uint8))",
+            "    _masked = cv2.bitwise_and(_src, _src, mask=_mask)",
+            f"    {var} = _masked[:, :, np.newaxis] if {var}.ndim == 3 else _masked",
             f"elif {var}.shape[2] == 4:",
             f"    _bgr = {var}[:, :, :3]",
             f"    _alpha = {var}[:, :, 3]",
