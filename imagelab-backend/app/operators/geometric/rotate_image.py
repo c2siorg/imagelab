@@ -1,3 +1,5 @@
+import math
+
 import cv2
 import numpy as np
 
@@ -10,8 +12,22 @@ class RotateImage(BaseOperator):
         if image is None or not isinstance(image, np.ndarray) or image.size == 0:
             raise ValueError("RotateImage: received an invalid or empty image")
 
-        angle = float(self.params.get("angle", 90))
-        scale = float(self.params.get("scale", 1))
+        raw_angle = self.params.get("angle", 90)
+        raw_scale = self.params.get("scale", 1)
+        if isinstance(raw_angle, bool) or isinstance(raw_scale, bool):
+            raise ValueError(
+                f"RotateImage: angle and scale must be numeric values, got angle={raw_angle!r}, scale={raw_scale!r}"
+            )
+        try:
+            angle = float(raw_angle)
+            scale = float(raw_scale)
+        except (TypeError, ValueError) as e:
+            raise ValueError(f"RotateImage: angle and scale must be numeric values: {e}") from e
+
+        if not math.isfinite(angle) or not math.isfinite(scale):
+            raise ValueError(
+                f"RotateImage: angle and scale must be finite numeric values, got angle={angle}, scale={scale}"
+            )
 
         if scale <= 0:
             raise ValueError(

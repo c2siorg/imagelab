@@ -52,6 +52,21 @@ class TestRotateImage:
         with pytest.raises(ValueError, match="scale"):
             RotateImage({"angle": 45, "scale": -1}).compute(color_image)
 
+    @pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+    @pytest.mark.parametrize("param", ["angle", "scale"])
+    def test_non_finite_angle_or_scale_raises(self, color_image, param, bad_value):
+        params = {"angle": 45, "scale": 1}
+        params[param] = bad_value
+        with pytest.raises(ValueError, match="finite"):
+            RotateImage(params).compute(color_image)
+
+    @pytest.mark.parametrize("param", ["angle", "scale"])
+    def test_bool_angle_or_scale_raises(self, color_image, param):
+        params = {"angle": 45, "scale": 1}
+        params[param] = True
+        with pytest.raises(ValueError, match="numeric"):
+            RotateImage(params).compute(color_image)
+
     def test_valid_scale_produces_correct_output(self, color_image):
         result = RotateImage({"angle": 0, "scale": 1}).compute(color_image)
         assert result.shape == color_image.shape
