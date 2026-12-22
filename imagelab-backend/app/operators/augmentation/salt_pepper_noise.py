@@ -1,19 +1,14 @@
 import cv2
 import numpy as np
 
+from app.operators.augmentation.validation import parse_finite_float, parse_seed
 from app.operators.base import BaseOperator
 
 
 class SaltPepperNoise(BaseOperator):
     def compute(self, image: np.ndarray) -> np.ndarray:
-        try:
-            density = float(self.params.get("density", 0.05))
-        except (TypeError, ValueError):
-            density = 0.05
-        density = max(0.0, min(1.0, density))
-
-        seed = self.params.get("seed", None)
-        rng = np.random.default_rng(int(seed) if seed is not None else None)
+        density = max(0.0, min(1.0, parse_finite_float(self.params.get("density", 0.05), 0.05)))
+        rng = np.random.default_rng(parse_seed(self.params.get("seed")))
 
         alpha = None
         if len(image.shape) == 3 and image.shape[2] == 4:
