@@ -42,3 +42,18 @@ def test_tile_grid_size_bounds_are_accepted(value):
     result = make_op({"tileGridSizeX": value, "tileGridSizeY": value}).compute(img)
     assert result.shape == img.shape
     assert result.dtype == np.uint8
+
+
+@pytest.mark.parametrize("value", [0, -1, -5.0, float("nan"), float("inf"), float("-inf"), True, "bad"])
+def test_invalid_clip_limit_raises(value):
+    img = np.full((64, 64, 3), 120, dtype=np.uint8)
+    with pytest.raises(ValueError, match="clipLimit"):
+        make_op({"clipLimit": value}).compute(img)
+
+
+def test_small_positive_clip_limit_preserves_image():
+    img = np.full((64, 64, 3), 120, dtype=np.uint8)
+    result = make_op({"clipLimit": 0.1}).compute(img)
+    assert result.shape == img.shape
+    assert result.dtype == np.uint8
+    assert not np.all(result == 255)
