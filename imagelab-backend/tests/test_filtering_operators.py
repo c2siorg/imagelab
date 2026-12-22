@@ -385,3 +385,14 @@ class TestLaplacian:
         edge_image[:, 25:] = 255
         result = Laplacian({}).compute(edge_image)
         assert result.sum() > 0
+
+    @pytest.mark.parametrize("ksize", [1, 3, 5, 7])
+    def test_valid_ksize_values_accepted(self, color_image, ksize):
+        result = Laplacian({"ksize": ksize}).compute(color_image)
+        assert result.shape == color_image.shape[:2]
+        assert result.dtype == np.uint8
+
+    @pytest.mark.parametrize("ksize", [0, -1, 2, 4, 9, 3.5, True, False, "bad"])
+    def test_invalid_ksize_raises_value_error(self, ksize):
+        with pytest.raises(ValueError, match="ksize"):
+            Laplacian({"ksize": ksize})

@@ -3,6 +3,25 @@ import numpy as np
 
 from app.operators.base import BaseOperator
 
+_VALID_KSIZE: frozenset[int] = frozenset({1, 3, 5, 7})
+
+
+def _validate_ksize(value: object) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"ksize must be one of {sorted(_VALID_KSIZE)}, got bool ({value!r})")
+    if isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError(f"ksize must be one of {sorted(_VALID_KSIZE)}, got non-integer float ({value!r})")
+        ksize = int(value)
+    else:
+        try:
+            ksize = int(value)  # type: ignore[arg-type]
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"ksize must be one of {sorted(_VALID_KSIZE)}, got {value!r}") from exc
+    if ksize not in _VALID_KSIZE:
+        raise ValueError(f"ksize must be one of {sorted(_VALID_KSIZE)}, got {ksize}")
+    return ksize
+
 
 class Laplacian(BaseOperator):
     """
@@ -19,7 +38,7 @@ class Laplacian(BaseOperator):
 
     def __init__(self, params: dict):
         super().__init__(params)
-        self._ksize = int(params.get("ksize", 1))
+        self._ksize = _validate_ksize(params.get("ksize", 1))
 
     def compute(self, image: np.ndarray) -> np.ndarray:
         if image.ndim == 3 and image.shape[2] == 4:
