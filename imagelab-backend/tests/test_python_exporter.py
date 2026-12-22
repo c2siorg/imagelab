@@ -1208,3 +1208,50 @@ def test_exported_pyramid_preserves_single_channel_3d(step_type, expected_shape)
     result = _run_exported_pipeline(code, hw1.copy())
     assert result.shape == expected_shape
     np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [(200, 200), (200, 200, 1), (200, 200, 3), (200, 200, 4)],
+)
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"drawFaceBoxes": "TRUE", "rgbcolors_input": "#00ff00", "thickness": 2},
+        {"drawFaceBoxes": True, "rgbcolors_input": "#0064ff", "thickness": 2},
+        {"drawFaceBoxes": False, "rgbcolors_input": "#00ff00", "thickness": 2},
+    ],
+)
+def test_exported_smile_detection_matches_operator(monkeypatch, shape, params):
+    """Exported Smile Detection matches SmileDetection on gray, (H, W, 1), BGR, and BGRA inputs."""
+
+    class _StubCascade:
+        def __init__(self, path):
+            self.is_smile = "smile" in path
+
+        def empty(self):
+            return False
+
+        def detectMultiScale(self, image, **kwargs):
+            if self.is_smile:
+                return np.array([[0, 0, 40, 20]])
+            return np.array([[40, 40, 100, 100]])
+
+    def _forbid_equalize_hist(_image):
+        raise AssertionError("equalizeHist should not be called by Smile Detection")
+
+    monkeypatch.setattr(cv2, "CascadeClassifier", _StubCascade)
+    monkeypatch.setattr(cv2, "equalizeHist", _forbid_equalize_hist)
+
+    rng = np.random.default_rng(11)
+    image = rng.integers(0, 256, size=shape, dtype=np.uint8)
+    expected = OPERATOR_REGISTRY["detection_smiledetection"](params).compute(image.copy())
+
+    code, unsupported = export_pipeline_to_python(
+        [PipelineStep(type="detection_smiledetection", params=params)], "Smile Detection Test"
+    )
+    assert unsupported == []
+
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
