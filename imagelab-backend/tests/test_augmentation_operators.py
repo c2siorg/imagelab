@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from app.operators.augmentation.gaussian_noise import GaussianNoise
 from app.operators.augmentation.salt_pepper_noise import SaltPepperNoise
@@ -59,6 +60,25 @@ class TestGaussianNoise:
     def test_invalid_sigma_falls_back_to_default(self, color_image):
         result = GaussianNoise({"sigma": "bad"}).compute(color_image)
         assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("param", ["mean", "sigma"])
+    @pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf"), True])
+    def test_non_finite_or_bool_params_fall_back_to_default(self, param, value):
+        img = np.full((32, 32, 3), 128, dtype=np.uint8)
+        expected = GaussianNoise({"seed": 42}).compute(img)
+        actual = GaussianNoise({param: value, "seed": 42}).compute(img)
+        np.testing.assert_array_equal(actual, expected)
+
+    @pytest.mark.parametrize("seed", [-1, True, 1.5, float("nan"), "bad"])
+    def test_invalid_seed_raises_value_error(self, color_image, seed):
+        with pytest.raises(ValueError, match="seed"):
+            GaussianNoise({"seed": seed}).compute(color_image)
+
+    @pytest.mark.parametrize("seed", [None, "", "  "])
+    def test_blank_seed_treated_as_random(self, color_image, seed):
+        result = GaussianNoise({"seed": seed}).compute(color_image)
+        assert result.shape == color_image.shape
+        assert result.dtype == np.uint8
 
 
 # SaltPepperNoise
