@@ -1,24 +1,15 @@
 import cv2
 import numpy as np
 
+from app.operators.augmentation.validation import parse_finite_float, parse_seed
 from app.operators.base import BaseOperator
 
 
 class GaussianNoise(BaseOperator):
     def compute(self, image: np.ndarray) -> np.ndarray:
-        try:
-            mean = float(self.params.get("mean", 0))
-        except (TypeError, ValueError):
-            mean = 0.0
-
-        try:
-            sigma = float(self.params.get("sigma", 25))
-        except (TypeError, ValueError):
-            sigma = 25.0
-        sigma = max(1.0, sigma)
-
-        seed = self.params.get("seed", None)
-        rng = np.random.default_rng(int(seed) if seed is not None else None)
+        mean = parse_finite_float(self.params.get("mean", 0), 0.0)
+        sigma = max(1.0, parse_finite_float(self.params.get("sigma", 25), 25.0))
+        rng = np.random.default_rng(parse_seed(self.params.get("seed")))
 
         alpha = None
         if len(image.shape) == 3 and image.shape[2] == 4:
