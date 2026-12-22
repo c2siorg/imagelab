@@ -138,6 +138,24 @@ class TestSaltPepperNoise:
         result = SaltPepperNoise({"density": "bad"}).compute(color_image)
         assert result.shape == color_image.shape
 
+    @pytest.mark.parametrize("density", [float("nan"), float("inf"), float("-inf"), True])
+    def test_non_finite_or_bool_density_falls_back_to_default(self, density):
+        img = np.full((32, 32, 3), 128, dtype=np.uint8)
+        expected = SaltPepperNoise({"seed": 42}).compute(img)
+        actual = SaltPepperNoise({"density": density, "seed": 42}).compute(img)
+        np.testing.assert_array_equal(actual, expected)
+
+    @pytest.mark.parametrize("seed", [-1, True, 1.5, float("nan"), "bad"])
+    def test_invalid_seed_raises_value_error(self, color_image, seed):
+        with pytest.raises(ValueError, match="seed"):
+            SaltPepperNoise({"seed": seed}).compute(color_image)
+
+    @pytest.mark.parametrize("seed", [None, "", "  "])
+    def test_blank_seed_treated_as_random(self, color_image, seed):
+        result = SaltPepperNoise({"seed": seed}).compute(color_image)
+        assert result.shape == color_image.shape
+        assert result.dtype == np.uint8
+
 
 # SepiaFilter
 
