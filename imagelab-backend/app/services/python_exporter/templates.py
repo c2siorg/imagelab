@@ -478,7 +478,7 @@ def _gaussian_blur(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("blurring_applymedianblur")
 def _median_blur(params: dict, var: str) -> tuple[list[str], bool]:
-    k = safe_int(params.get("kernelSize", 3), 3)
+    k = max(3, safe_int(params.get("kernelSize", 5), 5))
     k = k if k % 2 != 0 else k + 1
     # cv2.medianBlur fails or returns wrong pixels above 255 on 8-bit images
     k = min(k, MEDIAN_MAX_KERNEL_SIZE)
