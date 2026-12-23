@@ -413,6 +413,9 @@ Usage:
     image = cv2.imread(input_path, flags)
     if image is None:
         raise ValueError(f"Failed to read image from: {input_path}")
+    # Scale 16-bit values (0-65535) down to 8-bit to match decode_base64_image.
+    if image.dtype.name == "uint16":
+        image = cv2.convertScaleAbs(image, alpha=1 / 257)
 
     result = run_pipeline(image)
 

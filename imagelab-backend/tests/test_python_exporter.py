@@ -1208,3 +1208,75 @@ def test_exported_pyramid_preserves_single_channel_3d(step_type, expected_shape)
     result = _run_exported_pipeline(code, hw1.copy())
     assert result.shape == expected_shape
     np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    ("image", "expected"),
+    [
+        (
+            np.array([[0, 257, 32896, 65535]], dtype=np.uint16),
+            np.array([[0, 1, 128, 255]], dtype=np.uint8),
+        ),
+        (
+            np.full((4, 6, 3), 65535, dtype=np.uint16),
+            np.full((4, 6, 3), 255, dtype=np.uint8),
+        ),
+        (
+            np.full((4, 6, 4), 65535, dtype=np.uint16),
+            np.full((4, 6, 4), 255, dtype=np.uint8),
+        ),
+        (
+            np.arange(16, dtype=np.uint8).reshape(4, 4),
+            np.arange(16, dtype=np.uint8).reshape(4, 4),
+        ),
+    ],
+)
+def test_exported_process_image_scales_uint16_to_uint8(tmp_path, image, expected):
+    """Exported process_image scales uint16 PNGs to uint8 without requiring numpy and leaves uint8 unchanged."""
+    code, unsupported = export_pipeline_to_python([], "U16 Scale Test")
+    assert unsupported == []
+    assert "import numpy" not in code
+
+    inp = tmp_path / "in.png"
+    out = tmp_path / "out.png"
+    cv2.imwrite(str(inp), image)
+
+    namespace: dict = {}
+    exec(compile(code, "<exported_script>", "exec"), namespace)
+    namespace["process_image"](str(inp), str(out))
+
+    result = cv2.imread(str(out), cv2.IMREAD_UNCHANGED)
+    assert result.dtype == expected.dtype
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "step_type",
+    ["thresholding_adaptivethreshold", "imageconversions_bgrtohsv", "filtering_bilateral"],
+)
+def test_exported_process_image_matches_app_on_uint16_png(tmp_path, step_type):
+    """Exported scripts run uint8-only operators on 16-bit PNGs without crashing."""
+    import base64
+
+    from app.utils.image import decode_base64_image
+
+    image = np.linspace(0, 65535, 40 * 40 * 3, dtype=np.uint16).reshape(40, 40, 3)
+    inp = tmp_path / "in16.png"
+    out = tmp_path / "out.png"
+    cv2.imwrite(str(inp), image)
+
+    decoded = decode_base64_image(base64.b64encode(inp.read_bytes()).decode())
+    expected = OPERATOR_REGISTRY[step_type]({}).compute(decoded)
+
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=step_type, params={})], "U16 Op Test")
+    assert unsupported == []
+
+    namespace: dict = {}
+    exec(compile(code, "<exported_script>", "exec"), namespace)
+    namespace["process_image"](str(inp), str(out))
+
+    result = cv2.imread(str(out), cv2.IMREAD_UNCHANGED)
+    assert result.dtype == expected.dtype
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
