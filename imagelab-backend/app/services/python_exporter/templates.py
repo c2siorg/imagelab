@@ -530,11 +530,11 @@ def _edge_preserving(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("filtering_boxfilter")
 def _boxfilter(params: dict, var: str) -> tuple[list[str], bool]:
-    w = safe_int(params.get("width", 3), 3)
-    h = safe_int(params.get("height", 3), 3)
+    w = max(1, safe_int(params.get("width", 3), 3))
+    h = max(1, safe_int(params.get("height", 3), 3))
     depth = safe_int(params.get("depth", -1), -1)
-    px = safe_int(params.get("point_x", -1), -1)
-    py = safe_int(params.get("point_y", -1), -1)
+    px = max(-1, min(w - 1, safe_int(params.get("point_x", -1), -1)))
+    py = max(-1, min(h - 1, safe_int(params.get("point_y", -1), -1)))
     code = [
         f"_was_single_channel_3d = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"{var} = cv2.boxFilter({var}, {depth}, ({w}, {h}), anchor=({px}, {py}))",

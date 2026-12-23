@@ -150,6 +150,23 @@ class TestBoxFilter:
         exec("\n".join(lines), scope)
         assert scope["img"].shape == (16, 20, 1)
 
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"width": 0, "height": -2},
+            {"width": 3, "height": 3, "point_x": 10, "point_y": -5},
+        ],
+    )
+    def test_exporter_clamps_kernel_and_anchor(self, color_image, params):
+        import cv2
+
+        from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+        lines, _ = OPERATOR_TEMPLATES["filtering_boxfilter"](params, "img")
+        scope = {"cv2": cv2, "img": color_image.copy()}
+        exec("\n".join(lines), scope)
+        assert scope["img"].shape == color_image.shape
+
 
 # Sharpen
 
