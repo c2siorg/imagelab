@@ -599,8 +599,10 @@ def _erode(params: dict, var: str) -> tuple[list[str], bool]:
 def _morph(params: dict, var: str) -> tuple[list[str], bool]:
     morph_name = str(params.get("type", "TOPHAT")).upper()
     op = MORPH_OP_MAP.get(morph_name, "cv2.MORPH_TOPHAT")
-    ksize = safe_int(params.get("kernelSize", 5), 5)
-    iters = safe_int(params.get("iteration", 1), 1)
+    ksize = max(1, safe_int(params.get("kernelSize", 5), 5))
+    if ksize % 2 == 0:
+        ksize += 1
+    iters = max(1, safe_int(params.get("iteration", 1), 1))
     kernel_decl = f"_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, ({ksize}, {ksize}))"
     code = [kernel_decl]
     if morph_name in ("GRADIENT", "TOPHAT", "BLACKHAT"):
