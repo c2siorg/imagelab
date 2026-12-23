@@ -440,10 +440,10 @@ def _colortobinary(params: dict, var: str) -> tuple[list[str], bool]:
 # ── Blurring ──────────────────────────────────────────────────────────────────
 @register("blurring_applyblur")
 def _blur(params: dict, var: str) -> tuple[list[str], bool]:
-    w = safe_int(params.get("widthSize", 3), 3)
-    h = safe_int(params.get("heightSize", 3), 3)
-    px = safe_int(params.get("pointX", -1), -1)
-    py = safe_int(params.get("pointY", -1), -1)
+    w = max(1, safe_int(params.get("widthSize", 3), 3))
+    h = max(1, safe_int(params.get("heightSize", 3), 3))
+    px = max(-1, min(w - 1, safe_int(params.get("pointX", -1), -1)))
+    py = max(-1, min(h - 1, safe_int(params.get("pointY", -1), -1)))
     code = [
         f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"{var} = cv2.blur({var}, ({w}, {h}), anchor=({px}, {py}))",
