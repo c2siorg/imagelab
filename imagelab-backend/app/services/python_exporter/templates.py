@@ -1403,8 +1403,8 @@ def _threshold(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("thresholding_adaptivethreshold")
 def _adaptive_threshold(params: dict, var: str) -> tuple[list[str], bool]:
-    max_val = safe_float(params.get("maxValue", 255.0), 255.0)
-    block_size = safe_int(params.get("blockSize", 3), 3)
+    max_val = max(0.0, min(255.0, safe_float(params.get("maxValue", 255.0), 255.0)))
+    block_size = max(3, safe_int(params.get("blockSize", 3), 3))
     block_size = block_size if block_size % 2 != 0 else block_size + 1
     c_val = safe_float(params.get("cValue", 2.0), 2.0)
     method_str = str(params.get("adaptiveMethod", "GAUSSIAN")).upper()
