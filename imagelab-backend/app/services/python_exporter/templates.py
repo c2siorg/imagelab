@@ -471,7 +471,7 @@ def _gaussian_blur(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("blurring_applymedianblur")
 def _median_blur(params: dict, var: str) -> tuple[list[str], bool]:
-    k = safe_int(params.get("kernelSize", 3), 3)
+    k = max(3, safe_int(params.get("kernelSize", 5), 5))
     k = k if k % 2 != 0 else k + 1
     code = [
         f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",

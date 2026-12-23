@@ -53,3 +53,22 @@ class TestMedianBlurInvalidInput:
         # ValueError must be raised instead of silently accepting the input.
         with pytest.raises(ValueError):
             MedianBlur({"kernelSize": 4}).compute(image)
+
+
+def test_exporter_default_matches_operator_and_clamps_invalid_kernel():
+    import cv2
+
+    from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+    img = np.arange(75, dtype=np.uint8).reshape(5, 5, 3)
+    expected = MedianBlur({}).compute(img.copy())
+    lines, _ = OPERATOR_TEMPLATES["blurring_applymedianblur"]({}, "img")
+    scope = {"cv2": cv2, "np": np, "img": img.copy()}
+    exec("\n".join(lines), scope)
+    np.testing.assert_array_equal(scope["img"], expected)
+
+    for bad in (-3, 0, 1, 2):
+        lines_bad, _ = OPERATOR_TEMPLATES["blurring_applymedianblur"]({"kernelSize": bad}, "img")
+        scope_bad = {"cv2": cv2, "np": np, "img": img.copy()}
+        exec("\n".join(lines_bad), scope_bad)
+        assert scope_bad["img"].shape == img.shape
