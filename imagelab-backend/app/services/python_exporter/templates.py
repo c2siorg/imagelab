@@ -455,8 +455,8 @@ def _blur(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("blurring_applygaussianblur")
 def _gaussian_blur(params: dict, var: str) -> tuple[list[str], bool]:
-    w = safe_int(params.get("widthSize", 1), 1)
-    h = safe_int(params.get("heightSize", 1), 1)
+    w = max(1, safe_int(params.get("widthSize", 1), 1))
+    h = max(1, safe_int(params.get("heightSize", 1), 1))
     # GaussianBlur requires odd kernel dimensions
     w = w if w % 2 != 0 else w + 1
     h = h if h % 2 != 0 else h + 1
