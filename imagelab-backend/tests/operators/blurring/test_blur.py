@@ -75,3 +75,20 @@ class TestBlurAnchor:
         result = Blur({"widthSize": 3, "heightSize": 3}).compute(hw1)
         assert result.shape == (12, 16, 1)
         assert result.dtype == np.uint8
+
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"widthSize": 0, "heightSize": -2},
+            {"widthSize": 3, "heightSize": 3, "pointX": 10, "pointY": -5},
+        ],
+    )
+    def test_exporter_clamps_kernel_and_anchor(self, image, params):
+        import cv2
+
+        from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+        lines, _ = OPERATOR_TEMPLATES["blurring_applyblur"](params, "img")
+        scope = {"cv2": cv2, "img": image.copy()}
+        exec("\n".join(lines), scope)
+        assert scope["img"].shape == image.shape
