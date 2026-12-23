@@ -1,5 +1,20 @@
 import * as Blockly from "blockly";
-import type { MacroDefinition } from "../types/macro";
+import type { GraphNode, MacroDefinition } from "../types/macro";
+
+function matchesAnyNode(nodes: unknown, predicate: (node: GraphNode) => boolean): boolean {
+  if (!Array.isArray(nodes)) return false;
+  return nodes.some((node: GraphNode) => {
+    if (predicate(node)) return true;
+    if (!node.branches) return false;
+    return Object.values(node.branches).some((branch: unknown) => {
+      if (Array.isArray(branch)) return matchesAnyNode(branch, predicate);
+      if (branch && typeof branch === "object" && "nodes" in branch) {
+        return matchesAnyNode(branch.nodes, predicate);
+      }
+      return false;
+    });
+  });
+}
 
 /**
  * Checks if a macro is currently placed on the active Blockly workspace.
@@ -28,7 +43,10 @@ export function getMacroDependents(
 ): MacroDefinition[] {
   return allMacros.filter((macro) => {
     if (macro.id === targetMacroId) return false;
-    return macro.graph.nodes.some((node) => (node.type ?? node.op) === `macro_${targetMacroId}`);
+    return matchesAnyNode(
+      macro.graph.nodes,
+      (node) => (node.type ?? node.op) === `macro_${targetMacroId}`,
+    );
   });
 }
 
