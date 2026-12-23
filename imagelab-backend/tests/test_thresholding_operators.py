@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from app.operators.thresholding.adaptive_threshold import AdaptiveThreshold
 from app.operators.thresholding.apply_threshold import ApplyThreshold
@@ -82,6 +83,25 @@ class TestAdaptiveThreshold:
     def test_grayscale_input(self, grayscale_image):
         result = AdaptiveThreshold({}).compute(grayscale_image)
         assert result.shape == grayscale_image.shape
+
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"blockSize": 1, "maxValue": 255},
+            {"blockSize": -3, "maxValue": -10},
+            {"blockSize": 4, "maxValue": 300},
+        ],
+    )
+    def test_exporter_clamps_block_size_and_max_value(self, color_image, params):
+        import cv2
+
+        from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+        expected = AdaptiveThreshold(params).compute(color_image.copy())
+        lines, _ = OPERATOR_TEMPLATES["thresholding_adaptivethreshold"](params, "img")
+        scope = {"cv2": cv2, "img": color_image.copy()}
+        exec("\n".join(lines), scope)
+        np.testing.assert_array_equal(scope["img"], expected)
 
     def test_invalid_adaptive_method_falls_back_to_gaussian(self, color_image):
         result_invalid = AdaptiveThreshold({"adaptiveMethod": "INVALID"}).compute(color_image)
