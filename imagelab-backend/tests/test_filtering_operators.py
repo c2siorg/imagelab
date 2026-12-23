@@ -258,6 +258,18 @@ class TestDilation:
         with pytest.raises(ValueError, match=f"'{param}' must be -1 \\(centre\\) or between 0 and 4"):
             Dilation({param: value}).compute(color_image)
 
+    @pytest.mark.parametrize("step_type", ["filtering_erosion", "filtering_dilation"])
+    @pytest.mark.parametrize(("px", "py"), [(10, 0), (-5, 2), (3, 99)])
+    def test_exporter_clamps_out_of_bounds_anchor(self, color_image, step_type, px, py):
+        import cv2
+
+        from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+        lines, _ = OPERATOR_TEMPLATES[step_type]({"kernelSize": 3, "point_x": px, "point_y": py}, "img")
+        scope = {"cv2": cv2, "img": color_image.copy()}
+        exec("\n".join(lines), scope)
+        assert scope["img"].shape == color_image.shape
+
     @pytest.mark.parametrize(("point_x", "point_y"), [(-1, -1), (0, 0), (4, 4)])
     def test_anchor_inside_kernel_is_accepted(self, color_image, point_x, point_y):
         result = Dilation({"point_x": point_x, "point_y": point_y}).compute(color_image)

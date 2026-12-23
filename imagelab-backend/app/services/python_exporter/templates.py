@@ -570,8 +570,8 @@ def _morph_kernel_params(params: dict) -> tuple[int, int, int, int]:
     if ksize % 2 == 0:
         ksize += 1
     iters = max(1, safe_int(params.get("iteration", 1), 1))
-    px = safe_int(params.get("point_x", -1), -1)
-    py = safe_int(params.get("point_y", -1), -1)
+    px = max(-1, min(ksize - 1, safe_int(params.get("point_x", -1), -1)))
+    py = max(-1, min(ksize - 1, safe_int(params.get("point_y", -1), -1)))
     return ksize, iters, px, py
 
 
