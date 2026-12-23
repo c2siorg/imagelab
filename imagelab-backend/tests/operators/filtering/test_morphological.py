@@ -75,3 +75,26 @@ def test_morphological_kernel_larger_than_image_does_not_crash() -> None:
     out = Morphological({"type": "OPEN", "kernelSize": 21}).compute(image)
 
     assert out.shape == image.shape
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"type": "TOPHAT", "kernelSize": 0, "iteration": 0},
+        {"type": "OPEN", "kernelSize": -3, "iteration": -2},
+        {"type": "CLOSE", "kernelSize": 4, "iteration": 1},
+    ],
+)
+def test_morphological_exporter_clamps_kernel_and_iteration(params: dict) -> None:
+    import cv2
+
+    from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+    image = np.zeros((20, 20, 3), dtype=np.uint8)
+    image[5:15, 5:15] = 255
+    lines, needs_np = OPERATOR_TEMPLATES["filtering_morphological"](params, "img")
+    scope = {"cv2": cv2, "img": image.copy()}
+    if needs_np:
+        scope["np"] = np
+    exec("\n".join(lines), scope)
+    assert scope["img"].shape == image.shape
