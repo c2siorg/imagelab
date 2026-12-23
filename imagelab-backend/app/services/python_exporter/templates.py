@@ -549,6 +549,8 @@ def _canny(params: dict, var: str) -> tuple[list[str], bool]:
     t1 = max(0.0, safe_float(params.get("threshold1", 100), 100.0))
     t2 = max(0.0, safe_float(params.get("threshold2", 200), 200.0))
     aperture = safe_int(params.get("apertureSize", 3), 3)
+    if aperture not in (3, 5, 7):
+        aperture = 3
     code = [
         f"if {var}.ndim == 3 and {var}.shape[2] == 1:",
         f"    _gray = {var}[:, :, 0]",
