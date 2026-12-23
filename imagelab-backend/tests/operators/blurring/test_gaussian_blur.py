@@ -75,3 +75,14 @@ class TestGaussianBlurInvalidInput:
         result = GaussianBlur({"widthSize": 3, "heightSize": 3}).compute(hw1)
         assert result.shape == (12, 16, 1)
         assert result.dtype == np.uint8
+
+    @pytest.mark.parametrize(("w", "h"), [(-3, -1), (0, -5), (-1, 2)])
+    def test_exporter_clamps_non_positive_kernel_dims(self, image, w, h):
+        import cv2
+
+        from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+        lines, _ = OPERATOR_TEMPLATES["blurring_applygaussianblur"]({"widthSize": w, "heightSize": h}, "img")
+        scope = {"cv2": cv2, "img": image.copy()}
+        exec("\n".join(lines), scope)
+        assert scope["img"].shape == image.shape
