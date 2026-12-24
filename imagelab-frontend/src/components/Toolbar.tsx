@@ -18,6 +18,7 @@ import {
   Layers,
   FolderPlus,
   MousePointer2,
+  Video,
   X,
 } from "lucide-react";
 import { usePipelineStore } from "../store/pipelineStore";
@@ -41,6 +42,7 @@ import KeyboardShortcutsModal from "./KeyboardShortcutsModal";
 import SavePipelineModal from "./SavePipelineModal";
 import LoadPipelineModal from "./LoadPipelineModal";
 import VersionHistoryModal from "./VersionHistoryModal";
+import LiveVideoModal from "./LiveVideo/LiveVideoModal";
 import BatchProcessingModal from "./BatchProcessingModal";
 import CreateMacroModal from "./modals/CreateMacroModal";
 import ConfirmDialog from "./ConfirmDialog";
@@ -85,6 +87,7 @@ export default function Toolbar({ workspace }: ToolbarProps) {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showLoadModal, setShowLoadModal] = useState(false);
   const [showVersionModal, setShowVersionModal] = useState(false);
+  const [showLiveVideo, setShowLiveVideo] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [showCreateMacroModal, setShowCreateMacroModal] = useState(false);
   const [showNewWorkspaceConfirm, setShowNewWorkspaceConfirm] = useState(false);
@@ -536,6 +539,17 @@ export default function Toolbar({ workspace }: ToolbarProps) {
             <span className="hidden xl:inline">Batch Run</span>
           </button>
 
+          <button
+            onClick={() => setShowLiveVideo(true)}
+            disabled={isExecuting || blockCount === 0 || isReadOnly}
+            className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3 py-1 rounded-md text-sm font-medium text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            title="Live Video"
+            aria-label="Live Video"
+          >
+            <Video size={16} />
+            <span className="hidden xl:inline">Live Video</span>
+          </button>
+
           {/* ── Macro range selection controls ─────────────────────────────── */}
           <div className={separator} />
 
@@ -680,6 +694,13 @@ export default function Toolbar({ workspace }: ToolbarProps) {
         <BatchProcessingModal
           graph={extractExecutableGraph(workspace)}
           onClose={() => setShowBatchModal(false)}
+        />
+      )}
+
+      {showLiveVideo && workspace && (
+        <LiveVideoModal
+          getGraph={() => extractExecutableGraph(workspace)}
+          onClose={() => setShowLiveVideo(false)}
         />
       )}
 
