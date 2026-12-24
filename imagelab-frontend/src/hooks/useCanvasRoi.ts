@@ -12,6 +12,7 @@ import {
   clampRoiBox,
   normalizeBoundingBox,
   resizeBoundingBox,
+  resizeWithAspectRatio,
   translateBoundingBox,
   viewportToImageCoordinates,
   type BoundingBox,
@@ -145,9 +146,18 @@ export function useCanvasRoi({
       const currentPoint = getPointerImageCoordinates(e.clientX, e.clientY);
 
       if (interactionMode === "creating") {
-        let candidate = normalizeBoundingBox(dragStartPointRef.current, currentPoint);
+        const start = dragStartPointRef.current;
+        let candidate = normalizeBoundingBox(start, currentPoint);
         if (aspectRatio !== null && aspectRatio > 0) {
-          candidate = applyAspectRatio(candidate, aspectRatio, "nw", naturalDimensions);
+          // The corner where the drag started stays in place, whichever way it goes
+          const vertical = currentPoint.y < start.y ? "s" : "n";
+          const horizontal = currentPoint.x < start.x ? "e" : "w";
+          candidate = applyAspectRatio(
+            candidate,
+            aspectRatio,
+            `${vertical}${horizontal}`,
+            naturalDimensions,
+          );
         }
         setRoiBox(clampRoiBox(candidate, naturalDimensions));
       } else if (interactionMode === "moving" && boxAtStartRef.current) {
@@ -165,7 +175,12 @@ export function useCanvasRoi({
           naturalDimensions,
         );
         if (aspectRatio !== null && aspectRatio > 0) {
-          candidate = applyAspectRatio(candidate, aspectRatio, activeHandle, naturalDimensions);
+          candidate = resizeWithAspectRatio(
+            candidate,
+            activeHandle,
+            aspectRatio,
+            naturalDimensions,
+          );
         }
         setRoiBox(clampRoiBox(candidate, naturalDimensions));
       }
