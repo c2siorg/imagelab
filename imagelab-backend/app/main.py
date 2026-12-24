@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.exceptions import register_exception_handlers
 from app.middleware.rate_limit import ShareRateLimitMiddleware
-from app.routers import batch, executions, macros, persistence, pipeline, stream, sweep
+from app.routers import batch, executions, macros, persistence, pipeline, saved_executions, stream, sweep
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +49,7 @@ app.include_router(pipeline.router, prefix="/api")
 app.include_router(executions.router, prefix="/api")
 app.include_router(sweep.router, prefix="/api")
 app.include_router(stream.router, prefix="/api")
+app.include_router(saved_executions.router, prefix="/api")
 app.include_router(persistence.router, prefix="/api")
 app.include_router(persistence.share_router, prefix="/api")
 app.include_router(batch.router, prefix="/api")

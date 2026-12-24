@@ -16,6 +16,12 @@ Executes a submitted pipeline and returns:
 - lightweight thumbnails for each completed step
 - per-step and total timings
 
+## Saved pipeline execution
+
+`POST /api/v1/pipelines/{pipeline_id}/executions`
+
+Executes the latest saved version of a regular pipeline. Pass `?version_number=N` to run a specific version. The response matches the pipeline execution endpoint, including timings, step results, and error reporting.
+
 ## Step inspection
 
 `GET /api/v1/pipeline/executions/{execution_id}/steps/inspect?block_id=...`
