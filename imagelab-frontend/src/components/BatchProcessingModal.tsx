@@ -10,7 +10,12 @@ import {
   Play,
   RotateCcw,
 } from "lucide-react";
-import { createBatchJob, getBatchJobStatus, getBatchJobDownloadUrl } from "../api/batch";
+import {
+  cancelBatchJob,
+  createBatchJob,
+  getBatchJobStatus,
+  getBatchJobDownloadUrl,
+} from "../api/batch";
 import type { PipelineGraph } from "../types/macro";
 import { downloadHref } from "../utils/download";
 import type { BatchJobSummary } from "../types/batch";
@@ -60,6 +65,7 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
   const [summary, setSummary] = useState<BatchJobSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -95,8 +101,13 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
         const data = await getBatchJobStatus(jobId);
         setSummary(data);
 
-        if (data.status === "completed" || data.status === "failed") {
+        if (
+          data.status === "completed" ||
+          data.status === "failed" ||
+          data.status === "cancelled"
+        ) {
           // Finished processing
+          setIsCancelling(false);
           return;
         }
 
@@ -185,6 +196,7 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
       return;
     }
     setIsSubmitting(true);
+    setIsCancelling(false);
     setError(null);
     try {
       const response = await createBatchJob(files, graph, imageFormat);
@@ -206,6 +218,18 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
       setError(err instanceof Error ? err.message : "Failed to start batch processing");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleCancelBatch = async () => {
+    if (!jobId || isCancelling) return;
+    setIsCancelling(true);
+    setError(null);
+    try {
+      await cancelBatchJob(jobId);
+    } catch (err) {
+      setIsCancelling(false);
+      setError(err instanceof Error ? err.message : "Failed to cancel batch processing");
     }
   };
 
@@ -234,9 +258,15 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
     setJobId(null);
     setSummary(null);
     setError(null);
+    setIsCancelling(false);
   };
 
-  const isFinished = summary?.status === "completed" || summary?.status === "failed";
+  const isFinished =
+    summary?.status === "completed" ||
+    summary?.status === "failed" ||
+    summary?.status === "cancelled";
+  const isCancelled = summary?.status === "cancelled";
+  const canDownload = summary?.status === "completed" || summary?.status === "failed";
   const progressPercent = summary
     ? Math.round((summary.processed_files / summary.total_files) * 100)
     : 0;
@@ -431,6 +461,8 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
                   <div className="flex items-center gap-2">
                     {!isFinished ? (
                       <Loader2 size={16} className="text-indigo-500 animate-spin" />
+                    ) : isCancelled ? (
+                      <AlertCircle size={16} className="text-amber-500" />
                     ) : summary.failure_count > 0 ? (
                       <AlertCircle size={16} className="text-amber-500" />
                     ) : (
@@ -438,12 +470,16 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
                     )}
                     <span className="text-sm font-bold text-gray-800 dark:text-gray-200">
                       {!isFinished
-                        ? summary.current_filename
-                          ? "Processing Video..."
-                          : "Processing Images..."
-                        : summary.failure_count > 0
-                          ? "Batch Run Completed with Failures"
-                          : "Batch Run Completed Successfully"}
+                        ? isCancelling
+                          ? "Cancelling Batch..."
+                          : summary.current_filename
+                            ? "Processing Video..."
+                            : "Processing Images..."
+                        : isCancelled
+                          ? "Batch Run Cancelled"
+                          : summary.failure_count > 0
+                            ? "Batch Run Completed with Failures"
+                            : "Batch Run Completed Successfully"}
                     </span>
                   </div>
                   {summary.current_filename && (summary.current_frame ?? 0) > 0 && (
@@ -466,7 +502,7 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
                     className={`h-full rounded-full transition-all duration-300 ${
                       !isFinished
                         ? "bg-gradient-to-r from-indigo-500 to-purple-500 animate-pulse"
-                        : summary.failure_count > 0
+                        : isCancelled || summary.failure_count > 0
                           ? "bg-amber-500"
                           : "bg-emerald-500"
                     }`}
@@ -564,20 +600,32 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
         {/* Footer controls for results state */}
         {jobId && (
           <div className="px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-800/40">
-            <button
-              type="button"
-              onClick={handleReset}
-              disabled={isDownloading || !isFinished}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-40"
-            >
-              <RotateCcw size={14} />
-              New Batch
-            </button>
+            {!isFinished ? (
+              <button
+                type="button"
+                onClick={handleCancelBatch}
+                disabled={isCancelling}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isCancelling ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}
+                {isCancelling ? "Cancelling..." : "Cancel Batch"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleReset}
+                disabled={isDownloading}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors disabled:opacity-40"
+              >
+                <RotateCcw size={14} />
+                New Batch
+              </button>
+            )}
 
             <button
               type="button"
               onClick={handleDownloadZip}
-              disabled={!isFinished || isDownloading}
+              disabled={!canDownload || isDownloading}
               className="flex items-center gap-2 px-5 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold shadow-md shadow-emerald-500/10 hover:shadow-emerald-500/25 transition-all"
             >
               {isDownloading ? (

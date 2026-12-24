@@ -1,4 +1,4 @@
-import type { BatchJobResponse, BatchJobSummary } from "../types/batch";
+import type { BatchJobCancelResponse, BatchJobResponse, BatchJobSummary } from "../types/batch";
 import type { PipelineGraph } from "../types/macro";
 import { API_URL, formatApiError } from "./client";
 
@@ -26,6 +26,19 @@ export async function createBatchJob(
     );
   }
 
+  return response.json();
+}
+
+export async function cancelBatchJob(jobId: string): Promise<BatchJobCancelResponse> {
+  const response = await fetch(`${API_URL}/api/v1/batch-jobs/${encodeURIComponent(jobId)}/cancel`, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(
+      formatApiError(errData.detail, `Failed to cancel batch job: ${response.status}`),
+    );
+  }
   return response.json();
 }
 

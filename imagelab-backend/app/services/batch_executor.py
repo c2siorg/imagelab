@@ -36,6 +36,36 @@ MAX_VIDEO_UPLOAD_BYTES = 500 * 1024 * 1024
 MAX_BATCH_UPLOAD_BYTES = 1024 * 1024 * 1024
 MAX_VIDEO_DURATION_SECONDS = 10 * 60
 MAX_VIDEO_FRAMES = 18_000
+CANCEL_MARKER_NAME = "cancel.requested"
+
+
+class BatchJobCancelled(Exception):
+    """Internal signal used to stop a running batch job at a safe checkpoint."""
+
+
+def _cancelled_result(filename: str) -> dict:
+    return {
+        "filename": filename,
+        "success": False,
+        "output_filename": None,
+        "error": "Cancelled",
+        "cancelled": True,
+    }
+
+
+def _cancel_marker_path(job_id: str) -> str:
+    return os.path.join(JOBS_DIR, job_id, CANCEL_MARKER_NAME)
+
+
+def is_cancel_requested(job_id: str) -> bool:
+    """Return True once cancellation has been requested for this job."""
+    return os.path.exists(_cancel_marker_path(job_id))
+
+
+def request_batch_cancellation(job_id: str) -> None:
+    """Request cooperative cancellation; running workers notice the marker."""
+    with open(_cancel_marker_path(job_id), "w", encoding="utf-8") as marker:
+        marker.write("cancelled\n")
 
 
 def is_video_filename(filename: str) -> bool:
@@ -98,6 +128,7 @@ def _process_video_file(
     filename: str,
     graph: PipelineGraph,
     progress_callback: Callable[[int, int | None], None],
+    cancel_check: Callable[[], bool] | None = None,
 ) -> str:
     input_path = os.path.join(JOBS_DIR, job_id, "inputs", filename)
     base_name = os.path.splitext(filename)[0]
@@ -140,6 +171,8 @@ def _process_video_file(
         pipeline = _compile_batch_pipeline(graph, 1 if frame.ndim == 2 else frame.shape[2])
         progress_callback(0, total_frames_estimate)
         while success:
+            if cancel_check is not None and cancel_check():
+                raise BatchJobCancelled()
             if frame_count >= MAX_VIDEO_FRAMES:
                 raise ValueError(f"Video exceeds the maximum allowed frame count of {MAX_VIDEO_FRAMES}.")
             if (frame_count + 1) / fps > MAX_VIDEO_DURATION_SECONDS:
@@ -223,11 +256,24 @@ def _process_video_file(
 async def process_single_video(
     job_id: str, filename: str, graph: PipelineGraph, progress_callback: Callable[[int, int | None], None]
 ) -> dict:
+    if is_cancel_requested(job_id):
+        return _cancelled_result(filename)
     async with video_semaphore, semaphore:
+        if is_cancel_requested(job_id):
+            return _cancelled_result(filename)
         try:
             progress_callback(0, None)
-            output_filename = await asyncio.to_thread(_process_video_file, job_id, filename, graph, progress_callback)
+            output_filename = await asyncio.to_thread(
+                _process_video_file,
+                job_id,
+                filename,
+                graph,
+                progress_callback,
+                lambda: is_cancel_requested(job_id),
+            )
             return {"filename": filename, "success": True, "output_filename": output_filename, "error": None}
+        except BatchJobCancelled:
+            return _cancelled_result(filename)
         except Exception as e:
             logger.exception("Error processing video %s in job %s", filename, job_id)
             return {"filename": filename, "success": False, "output_filename": None, "error": str(e)}
@@ -299,7 +345,11 @@ def write_summary_atomic(job_id: str, summary_data: dict):
 
 
 async def process_single_image(job_id: str, filename: str, graph: PipelineGraph, image_format: str) -> dict:
+    if is_cancel_requested(job_id):
+        return _cancelled_result(filename)
     async with semaphore:
+        if is_cancel_requested(job_id):
+            return _cancelled_result(filename)
         try:
 
             def read_and_execute():
@@ -445,11 +495,20 @@ async def run_batch_job(job_id: str, filenames: list[str], graph: PipelineGraph,
     ]
     success_count = 0
     failure_count = 0
+    cancelled_count = 0
     results = []
 
     try:
-        for idx, future in enumerate(asyncio.as_completed(tasks), start=1):
+        for future in asyncio.as_completed(tasks):
             res = await future
+            if res.get("cancelled"):
+                cancelled_count += 1
+                if summary["current_filename"] == res["filename"]:
+                    summary["current_filename"] = None
+                    summary["current_frame"] = 0
+                    summary["total_frames_estimate"] = None
+                continue
+
             completed_filenames.add(res["filename"])
             if res["success"]:
                 success_count += 1
@@ -457,7 +516,7 @@ async def run_batch_job(job_id: str, filenames: list[str], graph: PipelineGraph,
                 failure_count += 1
             results.append(res)
 
-            summary["processed_files"] = idx
+            summary["processed_files"] = len(results)
             summary["success_count"] = success_count
             summary["failure_count"] = failure_count
             summary["updated_at"] = time.time()
@@ -474,7 +533,7 @@ async def run_batch_job(job_id: str, filenames: list[str], graph: PipelineGraph,
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await progress_task
 
-    final_status = "completed" if success_count > 0 else "failed"
+    final_status = "cancelled" if cancelled_count > 0 else "completed" if success_count > 0 else "failed"
     summary["status"] = final_status
     summary["current_filename"] = None
     summary["current_frame"] = 0
@@ -482,6 +541,9 @@ async def run_batch_job(job_id: str, filenames: list[str], graph: PipelineGraph,
     summary["updated_at"] = time.time()
     summary["duration_seconds"] = time.time() - t_start
     await persist_summary()
+
+    if final_status == "cancelled":
+        return
 
     if failure_count > 0:
 
