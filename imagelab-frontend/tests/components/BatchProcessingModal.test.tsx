@@ -8,6 +8,7 @@ import { createBatchJob, getBatchJobStatus } from "../../src/api/batch";
 import type { BatchJobSummary } from "../../src/types/batch";
 
 vi.mock("../../src/api/batch", () => ({
+  cancelBatchJob: vi.fn(),
   createBatchJob: vi.fn(),
   getBatchJobStatus: vi.fn(),
   getBatchJobDownloadUrl: vi.fn(),

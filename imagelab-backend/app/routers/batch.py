@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Path,
 from fastapi.responses import FileResponse
 from pydantic import TypeAdapter
 
-from app.models.batch import BatchJobResponse, BatchJobSummary
+from app.models.batch import BatchCancelResponse, BatchJobResponse, BatchJobSummary
 from app.models.graph import PipelineGraph
 from app.models.pipeline import PipelineStep
 from app.services.batch_executor import (
@@ -18,6 +18,7 @@ from app.services.batch_executor import (
     MAX_VIDEO_UPLOAD_BYTES,
     cleanup_expired_batch_jobs,
     is_video_filename,
+    request_batch_cancellation,
     run_batch_job,
     write_summary_atomic,
 )
@@ -166,6 +167,32 @@ async def create_batch_job(
     return BatchJobResponse(job_id=job_id, status="pending", total_files=len(filenames))
 
 
+@router.post("/v1/batch-jobs/{job_id}/cancel", status_code=202, response_model=BatchCancelResponse)
+def cancel_batch_job(
+    job_id: Annotated[str, Path(pattern=JOB_ID_REGEX, description="32-hex character batch job ID")],
+):
+    job_dir = _resolve_job_dir(job_id)
+    summary_path = os.path.join(job_dir, "summary.json")
+    if not os.path.exists(summary_path):
+        raise HTTPException(status_code=404, detail="Batch job not found")
+
+    try:
+        with open(summary_path, encoding="utf-8") as f:
+            data = json.load(f)
+        status = data.get("status")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to read job state: {str(e)}") from e
+
+    if status not in ("pending", "processing"):
+        raise HTTPException(status_code=409, detail=f"Batch job is already {status}")
+
+    try:
+        request_batch_cancellation(job_id)
+    except OSError as e:
+        raise HTTPException(status_code=500, detail=f"Failed to request cancellation: {str(e)}") from e
+    return BatchCancelResponse(job_id=job_id, cancellation_requested=True)
+
+
 @router.get("/v1/batch-jobs/{job_id}", response_model=BatchJobSummary)
 def get_batch_job_status(
     job_id: Annotated[str, Path(pattern=JOB_ID_REGEX, description="32-hex character batch job ID")],
@@ -216,6 +243,8 @@ def download_batch_results(
         raise HTTPException(status_code=500, detail=f"Failed to read job state: {str(e)}") from e
 
     status = data.get("status")
+    if status == "cancelled":
+        raise HTTPException(status_code=400, detail="Batch job was cancelled; no ZIP bundle is available")
     if status not in ("completed", "failed"):
         raise HTTPException(status_code=400, detail="Batch job is still processing")
 
