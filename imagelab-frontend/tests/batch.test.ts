@@ -5,12 +5,18 @@ import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-library/react";
 import React from "react";
 import BatchProcessingModal from "../src/components/BatchProcessingModal";
-import { createBatchJob, getBatchJobStatus, getBatchJobDownloadUrl } from "../src/api/batch";
+import {
+  cancelBatchJob,
+  createBatchJob,
+  getBatchJobStatus,
+  getBatchJobDownloadUrl,
+} from "../src/api/batch";
 
 // ---------------------------------------------------------------------------
 // Module mock
 // ---------------------------------------------------------------------------
 vi.mock("../src/api/batch", () => ({
+  cancelBatchJob: vi.fn(),
   createBatchJob: vi.fn(),
   getBatchJobStatus: vi.fn(),
   getBatchJobDownloadUrl: vi.fn(
@@ -330,6 +336,76 @@ describe("BatchProcessingModal Component Suite", () => {
     expect(screen.getByText("2 / 2")).toBeDefined();
     expect(screen.getByText("Output: out_img1.png")).toBeDefined();
     expect(screen.getByText("Output: out_img2.png")).toBeDefined();
+  });
+
+  it("cancels a running batch and stops polling when cancelled", async () => {
+    vi.useFakeTimers();
+    const { container } = renderModal();
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(["a"], "img1.png", { type: "image/png" });
+    await act(async () => {
+      fireEvent.change(fileInput, { target: { files: [file] } });
+    });
+
+    vi.mocked(createBatchJob).mockResolvedValueOnce({
+      job_id: "job-cancel-123",
+      status: "pending",
+      total_files: 1,
+    });
+    vi.mocked(getBatchJobStatus)
+      .mockResolvedValueOnce({
+        job_id: "job-cancel-123",
+        status: "processing",
+        total_files: 1,
+        processed_files: 0,
+        success_count: 0,
+        failure_count: 0,
+        created_at: 1000,
+        updated_at: 1001,
+        duration_seconds: 0.1,
+        results: [],
+      })
+      .mockResolvedValueOnce({
+        job_id: "job-cancel-123",
+        status: "cancelled",
+        total_files: 1,
+        processed_files: 0,
+        success_count: 0,
+        failure_count: 0,
+        created_at: 1000,
+        updated_at: 1001,
+        duration_seconds: 0.1,
+        results: [],
+      });
+    vi.mocked(cancelBatchJob).mockResolvedValueOnce({
+      job_id: "job-cancel-123",
+      cancellation_requested: true,
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Process 1 Images/i }));
+    });
+    await flushPromises();
+    expect(screen.getByText("Processing Images...")).toBeDefined();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Cancel Batch/i }));
+    });
+    await flushPromises();
+    expect(cancelBatchJob).toHaveBeenCalledWith("job-cancel-123");
+    expect(screen.getByText("Cancelling Batch...")).toBeDefined();
+
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    await flushPromises();
+
+    expect(screen.getByText("Batch Run Cancelled")).toBeDefined();
+    expect(screen.getByRole("button", { name: /New Batch/i })).toBeDefined();
+    const downloadButton = screen.getByRole("button", {
+      name: /Download ZIP/i,
+    }) as HTMLButtonElement;
+    expect(downloadButton.disabled).toBe(true);
   });
 
   // ── 5. Polling with partial failures ─────────────────────────────────────
