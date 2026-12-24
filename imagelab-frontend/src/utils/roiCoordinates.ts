@@ -257,6 +257,43 @@ export function applyAspectRatio(
   return bounds ? clampRoiBox(result, bounds) : result;
 }
 
+const OPPOSITE_HANDLE: Record<ResizeHandle, ResizeHandle> = {
+  nw: "se",
+  n: "s",
+  ne: "sw",
+  e: "w",
+  se: "nw",
+  s: "n",
+  sw: "ne",
+  w: "e",
+};
+
+/**
+ * Locks the aspect ratio of a box that is being resized, keeping the side or corner
+ * opposite the dragged handle in place.
+ *
+ * @param box - Candidate box after the drag, before the ratio is applied
+ * @param handle - Compass handle being dragged
+ * @param targetRatio - Target aspect ratio (width / height)
+ * @param bounds - Natural image boundaries
+ * @returns Aspect-ratio locked bounding box inside the image
+ */
+export function resizeWithAspectRatio(
+  box: BoundingBox,
+  handle: ResizeHandle,
+  targetRatio: number,
+  bounds: Dimensions,
+): BoundingBox {
+  const candidate = { ...box };
+
+  // A side handle moves one side only. Open the other direction up to the image border so
+  // that it follows the drag; applyAspectRatio then takes the largest box that fits.
+  if (handle === "e" || handle === "w") candidate.y2 = bounds.height;
+  if (handle === "n" || handle === "s") candidate.x2 = bounds.width;
+
+  return applyAspectRatio(candidate, targetRatio, OPPOSITE_HANDLE[handle], bounds);
+}
+
 /**
  * Translates (moves) a bounding box by delta offsets while preserving dimensions
  * and preventing out-of-bounds translation.
