@@ -12,8 +12,10 @@ from app.models.pipeline import (
     ExportPythonResponse,
     PipelineRequest,
     PipelineResponse,
+    PipelineTimings,
     StepInspectResponse,
 )
+from app.services.execution_history import record_pipeline_execution
 from app.services.graph_engine import compile_graph
 from app.services.pipeline_executor import execute_pipeline, inspect_step
 from app.services.python_exporter import (
@@ -51,14 +53,18 @@ def create_execution(request: PipelineRequest, session: SessionDep):
             input_channels = 1 if image.ndim == 2 else image.shape[2]
             request.pipeline = compile_graph(request.graph, session, input_channels)
         response = execute_pipeline(request)
-        if not response.success:
-            return JSONResponse(
-                status_code=200,
-                content=response.model_dump(),
-            )
-        return response
     except PipelineExecutionError as e:
         logger.error(f"Pipeline execution error: {e}")
+        history_response = PipelineResponse(
+            success=False,
+            execution_id=e.execution_id,
+            error=e.user_friendly_message,
+            step=e.step,
+            error_block_id=e.step_id,
+            timings=PipelineTimings(total_ms=0, steps=[]),
+            step_results=e.step_results,
+        )
+        record_pipeline_execution(session, request, history_response)
         return JSONResponse(
             status_code=200,
             content={
@@ -86,6 +92,14 @@ def create_execution(request: PipelineRequest, session: SessionDep):
     except Exception:
         logger.exception("Unexpected error during pipeline execution")
         raise HTTPException(status_code=500, detail="Internal pipeline error") from None
+
+    record_pipeline_execution(session, request, response)
+    if not response.success:
+        return JSONResponse(
+            status_code=200,
+            content=response.model_dump(),
+        )
+    return response
 
 
 @router.get("/v1/pipeline/executions/{execution_id}/steps/inspect", response_model=StepInspectResponse)
