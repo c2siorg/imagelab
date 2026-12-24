@@ -45,7 +45,7 @@ export const conversionsBlocks = [
     message0: "Convert grayscale image to a binary one %1 with threshold value %2 and max value %3",
     args0: [
       { type: "input_dummy" },
-      { type: "field_number", name: "thresholdValue", value: 0, min: 0 },
+      { type: "field_number", name: "thresholdValue", value: 127, min: 0 },
       { type: "field_number", name: "maxValue", value: 255, min: 0 },
     ],
     previousStatement: null,
@@ -131,7 +131,7 @@ export const conversionsBlocks = [
         ],
       },
       { type: "input_dummy" },
-      { type: "field_number", name: "thresholdValue", value: 0, min: 0 },
+      { type: "field_number", name: "thresholdValue", value: 127, min: 0 },
       { type: "field_number", name: "maxValue", value: 255, min: 0 },
     ],
     inputsInline: false,
