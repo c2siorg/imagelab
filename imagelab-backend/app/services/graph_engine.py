@@ -132,6 +132,7 @@ def _coerce_graph(payload: dict) -> PipelineGraph:
                 "id": step.block_id or str(index),
                 "type": step.type,
                 "params": step.params,
+                "branches": {name: _coerce_graph({"steps": branch}) for name, branch in step.branches.items()},
                 "macro_stack": getattr(step, "macro_stack", []),
             }
             for index, step in enumerate(steps)

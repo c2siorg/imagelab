@@ -5,7 +5,13 @@ from sqlmodel import Session, SQLModel, create_engine
 from app.models.graph import GraphCycleError, PipelineGraph
 from app.models.persistence import Pipeline, PipelineVersion
 from app.models.pipeline import PipelineRequest
-from app.services.graph_engine import GraphTypeError, compile_graph, execute_graph_pipeline, prepare_pipeline
+from app.services.graph_engine import (
+    GraphTypeError,
+    _coerce_graph,
+    compile_graph,
+    execute_graph_pipeline,
+    prepare_pipeline,
+)
 
 # Create in-memory SQLite engine for persistence testing
 test_db_url = "sqlite://"
@@ -541,3 +547,25 @@ def test_branch_type_mismatch_is_still_reported():
 
     with pytest.raises(GraphTypeError, match="hsv"):
         compile_graph(graph, input_channels=3)
+
+
+def test_legacy_steps_payload_keeps_control_block_branches():
+    """A saved linear ``{steps: [...]}`` version keeps the branches of its control blocks."""
+    payload = {
+        "steps": [
+            {"type": "basic_readimage", "block_id": "read"},
+            {
+                "type": "macro_if_else",
+                "block_id": "ctl",
+                "branches": {
+                    "then": [{"type": "blurring_applyblur", "block_id": "blur"}],
+                    "else": [{"type": "imageconversions_invertimage", "block_id": "inv"}],
+                },
+            },
+        ]
+    }
+
+    steps = compile_graph(_coerce_graph(payload), input_channels=3)
+
+    assert [step.type for step in steps[-1].branches["then"]] == ["blurring_applyblur"]
+    assert [step.type for step in steps[-1].branches["else"]] == ["imageconversions_invertimage"]
