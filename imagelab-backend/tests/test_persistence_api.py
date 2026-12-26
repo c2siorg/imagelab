@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
@@ -667,3 +668,34 @@ def test_cors_preflight_succeeds_even_when_rate_limited(client):
     )
     assert preflight.status_code == 200
     assert preflight.headers.get("access-control-allow-origin") == allowed_origin
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"workspace_json": {"x": "\udfff"}},
+        {"name": "\ud800"},
+        {"name": ["\ud800"]},  # wrong type too: the usual 422 would fail while echoing the input
+        {"pipeline_json": {"\udfff": 1}},
+    ],
+)
+def test_unpaired_surrogate_is_rejected_before_saving(client, fields):
+    body = {"name": "p", "workspace_json": {}, "pipeline_json": {"nodes": [], "edges": []}, **fields}
+    # json.dumps writes the surrogate as an escape; the client's own encoder cannot send it
+    headers = {"Content-Type": "application/json"}
+
+    for url in ("/api/pipelines/", "/api/v1/macros"):
+        response = client.post(url, content=json.dumps(body), headers=headers)
+        assert response.status_code == 422, url
+
+    assert client.get("/api/pipelines/").json() == []
+    assert client.get("/api/v1/macros").json() == []
+
+
+def test_paired_surrogates_are_still_accepted(client):
+    body = '{"name": "\\ud83d\\ude00", "workspace_json": {}, "pipeline_json": {}}'
+
+    response = client.post("/api/pipelines/", content=body, headers={"Content-Type": "application/json"})
+
+    assert response.status_code == 201
+    assert client.get("/api/pipelines/").json()[0]["name"] == "\U0001f600"
