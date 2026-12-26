@@ -73,6 +73,7 @@ export const categories: CategoryInfo[] = [
       { type: "augmentation_cutout", label: "Cutout" },
       { type: "augmentation_lensdistortion", label: "Lens Distortion" },
       { type: "augmentation_posterize", label: "Posterize & Solarize" },
+      { type: "augmentation_pixelate", label: "Pixelate" },
     ],
   },
   {
