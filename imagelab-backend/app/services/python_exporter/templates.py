@@ -2217,6 +2217,29 @@ def _motionblur(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("augmentation_pixelate")
+def _pixelate(params: dict, var: str) -> tuple[list[str], bool]:
+    block_size = max(2, min(64, safe_int(params.get("block_size", 12), 12)))
+    code = [
+        f"_px_h, _px_w = {var}.shape[:2]",
+        f"_px_sw, _px_sh = max(1, _px_w // {block_size}), max(1, _px_h // {block_size})",
+        f"if {var}.ndim == 2:",
+        f"    _px_s = cv2.resize({var}, (_px_sw, _px_sh), interpolation=cv2.INTER_AREA)",
+        f"    {var} = cv2.resize(_px_s, (_px_w, _px_h), interpolation=cv2.INTER_NEAREST)",
+        f"elif {var}.shape[2] == 1:",
+        f"    _px_s = cv2.resize({var}[:, :, 0], (_px_sw, _px_sh), interpolation=cv2.INTER_AREA)",
+        f"    {var} = cv2.resize(_px_s, (_px_w, _px_h), interpolation=cv2.INTER_NEAREST)[:, :, np.newaxis]",
+        f"elif {var}.shape[2] == 4:",
+        f"    _px_s = cv2.resize({var}[:, :, :3], (_px_sw, _px_sh), interpolation=cv2.INTER_AREA)",
+        "    _px_bgr = cv2.resize(_px_s, (_px_w, _px_h), interpolation=cv2.INTER_NEAREST)",
+        f"    {var} = np.dstack((_px_bgr, {var}[:, :, 3]))",
+        "else:",
+        f"    _px_s = cv2.resize({var}, (_px_sw, _px_sh), interpolation=cv2.INTER_AREA)",
+        f"    {var} = cv2.resize(_px_s, (_px_w, _px_h), interpolation=cv2.INTER_NEAREST)",
+    ]
+    return code, True
+
+
 # ── Segmentation ──────────────────────────────────────────────────────────────
 @register("segmentation_kmeans")
 def _kmeans(params: dict, var: str) -> tuple[list[str], bool]:

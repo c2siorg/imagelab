@@ -176,4 +176,24 @@ export const augmentationBlocks = [
     tooltip:
       "Applies radial barrel (k1 > 0) or pincushion (k1 < 0) lens distortion using Brown-Conrady coordinate remapping. Use Zoom to crop or expand the field of view and Border Mode to control out-of-frame pixels.",
   },
+  {
+    type: "augmentation_pixelate",
+    message0: "Pixelate %1 Block size %2",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_number",
+        name: "block_size",
+        value: 12,
+        min: 2,
+        max: 64,
+        precision: 1,
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "augmentation_style",
+    tooltip:
+      "Applies a mosaic pixelation effect by downscaling by block_size and upscaling with nearest-neighbor interpolation.",
+  },
 ];
