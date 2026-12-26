@@ -351,6 +351,14 @@ def _validate_graph(
                 )
         if node_type == "thresholding_inrange":
             outputs[node_id] = 1 if node.params.get("outputMode", "mask") == "mask" else primary
+        elif node_type == "filtering_emboss":
+            grayscale = node.params.get("grayscale", False)
+            if isinstance(grayscale, str):
+                grayscale = grayscale.strip().lower() in ("true", "1", "yes", "on")
+            outputs[node_id] = 1 if grayscale and primary == 3 else primary
+        elif node_type == "segmentation_grabcut":
+            overlay = str(node.params.get("output_mode", "FOREGROUND")).upper() == "OVERLAY"
+            outputs[node_id] = 3 if overlay and primary == 1 else primary
         elif node_type in CONTROL_BRANCHES:
             required = CONTROL_BRANCHES[node_type]
             if set(node.branches) != set(required):

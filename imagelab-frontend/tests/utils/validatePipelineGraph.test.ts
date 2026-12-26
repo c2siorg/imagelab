@@ -823,4 +823,55 @@ describe("validatePipelineGraph", () => {
       expect(result.warnings).toHaveLength(0);
     });
   });
+
+  describe("parameter-dependent output channels", () => {
+    const chain = (op: { type: string; params: Record<string, unknown> }, next: string) => ({
+      nodes: [
+        { id: "1", type: "basic_readimage", op: "basic_readimage", params: {} },
+        { id: "2", type: op.type, op: op.type, params: op.params },
+        { id: "3", type: next, op: next, params: {} },
+      ],
+      edges: [
+        { from: "1", to: "2" },
+        { from: "2", to: "3" },
+      ],
+    });
+
+    it.each([
+      ["TRUE", 0],
+      ["FALSE", 1],
+    ])(
+      "Emboss with grayscale=%s on a color image, then Otsu gives %i warnings",
+      (grayscale, count) => {
+        const graph = chain(
+          { type: "filtering_emboss", params: { grayscale } },
+          "thresholding_otsuthreshold",
+        ) as PipelineGraph;
+        expect(validatePipelineGraph(graph, 3).warnings).toHaveLength(count);
+      },
+    );
+
+    it("Emboss with grayscale ticked keeps 4 channels for a BGRA image", () => {
+      const graph = chain(
+        { type: "filtering_emboss", params: { grayscale: "TRUE" } },
+        "imageconversions_grayimage",
+      ) as PipelineGraph;
+      expect(validatePipelineGraph(graph, 4).warnings).toHaveLength(0);
+    });
+
+    it.each([
+      ["OVERLAY", 0],
+      ["FOREGROUND", 1],
+      ["MASK", 1],
+    ])(
+      "GrabCut in %s mode on a grayscale image, then Gray Image gives %i warnings",
+      (mode, count) => {
+        const graph = chain(
+          { type: "segmentation_grabcut", params: { output_mode: mode } },
+          "imageconversions_grayimage",
+        ) as PipelineGraph;
+        expect(validatePipelineGraph(graph, 1).warnings).toHaveLength(count);
+      },
+    );
+  });
 });
