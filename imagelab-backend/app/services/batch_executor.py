@@ -9,6 +9,7 @@ import math
 import os
 import shutil
 import time
+import weakref
 import zipfile
 from collections.abc import Callable
 
@@ -29,8 +30,40 @@ logger = logging.getLogger(__name__)
 
 JOBS_DIR = os.path.abspath("jobs")
 MAX_WORKERS = min(8, os.cpu_count() or 1)
-semaphore = asyncio.Semaphore(MAX_WORKERS)
-video_semaphore = asyncio.Semaphore(1)
+
+
+class LoopBoundSemaphore:
+    """Semaphore that creates one ``asyncio.Semaphore`` per running event loop.
+
+    ``asyncio`` primitives bind to the loop that first waits on them, so a semaphore created at import time
+    raises "bound to a different event loop" as soon as a second loop waits on it. That happens whenever the
+    application runs more than once in the same process, and under pytest-asyncio, which runs every test in
+    a fresh loop.
+    """
+
+    def __init__(self, limit: int) -> None:
+        self._limit = limit
+        self._semaphores: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Semaphore] = (
+            weakref.WeakKeyDictionary()
+        )
+
+    def _semaphore(self) -> asyncio.Semaphore:
+        loop = asyncio.get_running_loop()
+        semaphore = self._semaphores.get(loop)
+        if semaphore is None:
+            semaphore = asyncio.Semaphore(self._limit)
+            self._semaphores[loop] = semaphore
+        return semaphore
+
+    async def __aenter__(self) -> None:
+        await self._semaphore().acquire()
+
+    async def __aexit__(self, exc_type, exc, tb) -> None:
+        self._semaphore().release()
+
+
+semaphore = LoopBoundSemaphore(MAX_WORKERS)
+video_semaphore = LoopBoundSemaphore(1)
 VIDEO_EXTENSIONS = {".avi", ".m4v", ".mkv", ".mov", ".mp4", ".webm"}
 MAX_VIDEO_UPLOAD_BYTES = 500 * 1024 * 1024
 MAX_BATCH_UPLOAD_BYTES = 1024 * 1024 * 1024
