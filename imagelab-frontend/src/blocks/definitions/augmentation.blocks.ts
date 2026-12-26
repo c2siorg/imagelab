@@ -201,4 +201,24 @@ export const augmentationBlocks = [
     tooltip:
       "Applies bit-depth posterization (1 to 7 bits) and/or thresholded solarization (inverting intensities >= threshold, 0 to 255). Useful for RandAugment/AutoAugment pipelines and stylized quantization.",
   },
+  {
+    type: "augmentation_pixelate",
+    message0: "Pixelate %1 Block size %2",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_number",
+        name: "block_size",
+        value: 12,
+        min: 2,
+        max: 64,
+        precision: 1,
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "augmentation_style",
+    tooltip:
+      "Applies a mosaic pixelation effect by downscaling by block_size and upscaling with nearest-neighbor interpolation.",
+  },
 ];
