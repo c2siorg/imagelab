@@ -1571,4 +1571,16 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Detecting round or elongated objects in robotics and automated sorting.",
     ],
   },
+  augmentation_pixelate: {
+    name: "Pixelate",
+    description:
+      "Applies a mosaic pixelation effect by downscaling the image by block_size and upscaling with nearest-neighbor interpolation.",
+    parameters: [
+      { name: "Block Size", description: "Pixel block size in pixels (2 to 64). Default: 12." },
+    ],
+    useCases: [
+      "Privacy anonymization for faces or sensitive regions.",
+      "Simulating low-resolution inputs for ML data augmentation.",
+    ],
+  },
 };
