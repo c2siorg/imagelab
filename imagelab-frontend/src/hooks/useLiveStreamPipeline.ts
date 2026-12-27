@@ -36,7 +36,7 @@ export function getStreamUrl(apiUrl: string = API_URL): string {
   return `${apiUrl.replace(/^http/, "ws")}/api/v1/pipeline/stream`;
 }
 
-export type LiveStreamStatus = "idle" | "connecting" | "live" | "error";
+export type LiveStreamStatus = "idle" | "connecting" | "live" | "paused" | "error";
 
 /** One reply from the backend, as defined in the #775 contract. */
 interface StreamFrameReply {
@@ -61,6 +61,11 @@ export function useLiveStreamPipeline({ videoRef, getGraph }: LiveStreamOptions)
   const lastSentAtRef = useRef(Number.NEGATIVE_INFINITY);
   const replyTimesRef = useRef<number[]>([]);
   const getGraphRef = useRef(getGraph);
+  const sendFrameRef = useRef<(() => void) | null>(null);
+  const pausedRef = useRef(false);
+  const awaitingReplyRef = useRef(false);
+  const framesCountRef = useRef(0);
+  const latencyTotalRef = useRef(0);
 
   const [status, setStatus] = useState<LiveStreamStatus>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +73,8 @@ export function useLiveStreamPipeline({ videoRef, getGraph }: LiveStreamOptions)
   const [frameError, setFrameError] = useState<string | null>(null);
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [fps, setFps] = useState(0);
+  const [framesProcessed, setFramesProcessed] = useState(0);
+  const [averageLatencyMs, setAverageLatencyMs] = useState<number | null>(null);
 
   // Always use the latest pipeline, so editing blocks while streaming takes effect
   useEffect(() => {
@@ -83,10 +90,16 @@ export function useLiveStreamPipeline({ videoRef, getGraph }: LiveStreamOptions)
     clearRetry();
 
     replyTimesRef.current = [];
+    sendFrameRef.current = null;
+    pausedRef.current = false;
+    awaitingReplyRef.current = false;
     const socket = socketRef.current;
     socketRef.current = null;
     socket?.close();
     setFps(0);
+    setProcessedImage(null);
+    setError(null);
+    setFrameError(null);
     setStatus("idle");
   }, []);
 
@@ -96,14 +109,23 @@ export function useLiveStreamPipeline({ videoRef, getGraph }: LiveStreamOptions)
     setFrameError(null);
     setProcessedImage(null);
     setStatus("connecting");
+    setFramesProcessed(0);
+    setAverageLatencyMs(null);
+    framesCountRef.current = 0;
+    latencyTotalRef.current = 0;
+    pausedRef.current = false;
+    awaitingReplyRef.current = false;
     lastSentAtRef.current = Number.NEGATIVE_INFINITY; // the first frame goes out at once
+
     const socket = new WebSocket(getStreamUrl());
     socketRef.current = socket;
 
-    // Sends one frame. It is only called when the socket opens and after each reply,
-    // so there is never more than one frame waiting at the server.
+    // Sends one frame. It is only called when the socket opens, after each reply and on
+    // resume, and never while a frame is waiting at the server.
     const sendFrame = () => {
-      if (socketRef.current !== socket) return;
+      if (socketRef.current !== socket || pausedRef.current || awaitingReplyRef.current) return;
+      // Resume can run while the socket is still connecting; onopen sends the first frame
+      if (socket.readyState !== WebSocket.OPEN) return;
       const wait = lastSentAtRef.current + MIN_FRAME_INTERVAL_MS - performance.now();
       if (wait > 0) {
         // Too soon after the last frame: wait so we send at most MAX_FPS frames a second
@@ -120,17 +142,20 @@ export function useLiveStreamPipeline({ videoRef, getGraph }: LiveStreamOptions)
       }
 
       lastSentAtRef.current = performance.now();
+      awaitingReplyRef.current = true;
       socket.send(
         JSON.stringify({ image, image_format: "jpeg", quality: 75, graph: getGraphRef.current() }),
       );
     };
+    sendFrameRef.current = sendFrame;
 
     socket.onopen = () => {
-      setStatus("live");
+      setStatus(pausedRef.current ? "paused" : "live");
       sendFrame();
     };
 
     socket.onmessage = (event: MessageEvent<string>) => {
+      awaitingReplyRef.current = false;
       try {
         const reply = JSON.parse(event.data) as StreamFrameReply;
         if (reply.success && reply.image) {
@@ -140,6 +165,10 @@ export function useLiveStreamPipeline({ videoRef, getGraph }: LiveStreamOptions)
           setFrameError(reply.error ?? "The pipeline failed on this frame.");
         }
         setLatencyMs(reply.latency_ms);
+        framesCountRef.current += 1;
+        latencyTotalRef.current += reply.latency_ms;
+        setFramesProcessed(framesCountRef.current);
+        setAverageLatencyMs(latencyTotalRef.current / framesCountRef.current);
       } catch {
         setFrameError("The server sent a reply that could not be read.");
       }
@@ -171,8 +200,40 @@ export function useLiveStreamPipeline({ videoRef, getGraph }: LiveStreamOptions)
     };
   }, [videoRef]);
 
+  /** Stops sending new frames but keeps the connection open. */
+  const pause = useCallback(() => {
+    if (!socketRef.current || pausedRef.current) return;
+    pausedRef.current = true;
+    clearRetry();
+    replyTimesRef.current = [];
+    setFps(0);
+    setStatus("paused");
+  }, []);
+
+  /** Sends frames again after pause. */
+  const resume = useCallback(() => {
+    if (!socketRef.current || !pausedRef.current) return;
+    pausedRef.current = false;
+    setStatus("live");
+    // If the frame sent before pausing is still waiting at the server, its reply sends the next one
+    sendFrameRef.current?.();
+  }, []);
+
   // Close the connection when the component using this hook goes away
   useEffect(() => stop, [stop]);
 
-  return { start, stop, status, error, processedImage, frameError, latencyMs, fps };
+  return {
+    start,
+    stop,
+    pause,
+    resume,
+    status,
+    error,
+    processedImage,
+    frameError,
+    latencyMs,
+    averageLatencyMs,
+    framesProcessed,
+    fps,
+  };
 }

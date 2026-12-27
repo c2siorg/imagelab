@@ -16,8 +16,11 @@ import type { PipelineGraph } from "../../src/types/macro";
 // A stand-in for the browser WebSocket, so tests never open a real connection
 class FakeWebSocket {
   static instances: FakeWebSocket[] = [];
+  static CONNECTING = 0;
+  static OPEN = 1;
+  static CLOSED = 3;
   url: string;
-  onopen: (() => void) | null = null;
+  private openHandler: (() => void) | null = null;
   onerror: (() => void) | null = null;
   onclose: (() => void) | null = null;
   onmessage: ((event: { data: string }) => void) | null = null;
@@ -30,7 +33,29 @@ class FakeWebSocket {
     FakeWebSocket.instances.push(this);
   }
 
+  // Running onopen means the server accepted the connection, like a browser's open event
+  get onopen() {
+    const handler = this.openHandler;
+    return handler
+      ? () => {
+          this.opened = true;
+          handler();
+        }
+      : null;
+  }
+
+  set onopen(handler: (() => void) | null) {
+    this.openHandler = handler;
+  }
+
+  get readyState() {
+    if (this.closed) return FakeWebSocket.CLOSED;
+    return this.opened ? FakeWebSocket.OPEN : FakeWebSocket.CONNECTING;
+  }
+
   send(data: string) {
+    // Like a browser, sending before the connection is open throws
+    if (!this.opened) throw new DOMException("Still in CONNECTING state.", "InvalidStateError");
     this.sent.push(data);
   }
 
@@ -43,7 +68,6 @@ class FakeWebSocket {
 
   // The server accepted the connection
   open() {
-    this.opened = true;
     this.onopen?.();
   }
 }
@@ -178,6 +202,31 @@ describe("useLiveStreamPipeline connection", () => {
     expect(result.current.status).toBe("idle");
   });
 
+  it("clears the processed frame on stop, so an old frame never shows for a new source", () => {
+    const { result } = setup();
+    act(() => result.current.start());
+    act(() => lastSocket().onopen?.());
+    reply({ image: "T1VU" });
+    act(() => result.current.stop());
+    expect(result.current.processedImage).toBeNull();
+  });
+
+  it("clears an old connection error and block error on stop", () => {
+    const { result } = setup();
+    act(() => result.current.start());
+    act(() => lastSocket().onerror?.());
+    expect(result.current.error).toBe("Could not connect to the live stream server.");
+    act(() => result.current.stop());
+    expect(result.current.error).toBeNull();
+
+    act(() => result.current.start());
+    act(() => lastSocket().open());
+    reply({ success: false, image: null, error: "Kernel size must be odd" });
+    expect(result.current.frameError).toBe("Kernel size must be odd");
+    act(() => result.current.stop());
+    expect(result.current.frameError).toBeNull();
+  });
+
   it("closes the connection when the component unmounts", () => {
     const { result, unmount } = setup();
     act(() => result.current.start());
@@ -288,6 +337,93 @@ describe("useLiveStreamPipeline frames", () => {
     now.mockReturnValue(1500);
     reply({});
     expect(result.current.fps).toBe(1);
+  });
+});
+
+describe("useLiveStreamPipeline pause and stats", () => {
+  it("stops sending frames while paused and sends again on resume", () => {
+    vi.useFakeTimers();
+    const { result } = setup();
+    act(() => result.current.start());
+    act(() => lastSocket().onopen?.());
+    act(() => result.current.pause());
+    expect(result.current.status).toBe("paused");
+
+    reply({});
+    act(() => vi.advanceTimersByTime(1000));
+    expect(lastSocket().sent).toHaveLength(1);
+
+    act(() => result.current.resume());
+    expect(result.current.status).toBe("live");
+    expect(lastSocket().sent).toHaveLength(2);
+  });
+
+  it("does not send a second frame on resume while the first is still waiting", () => {
+    vi.useFakeTimers();
+    const { result } = setup();
+    act(() => result.current.start());
+    act(() => lastSocket().onopen?.());
+    act(() => result.current.pause());
+    act(() => result.current.resume());
+    act(() => vi.advanceTimersByTime(1000));
+    expect(lastSocket().sent).toHaveLength(1);
+
+    reply({});
+    act(() => vi.advanceTimersByTime(MIN_FRAME_INTERVAL_MS));
+    expect(lastSocket().sent).toHaveLength(2);
+  });
+
+  it("stays paused when paused before the connection opens", () => {
+    const { result } = setup();
+    act(() => result.current.start());
+    act(() => result.current.pause());
+    act(() => lastSocket().onopen?.());
+
+    expect(result.current.status).toBe("paused");
+    expect(lastSocket().sent).toHaveLength(0);
+  });
+
+  it("does not send on resume before the connection opens, and sends once it opens", () => {
+    const { result } = setup();
+    act(() => result.current.start());
+    act(() => result.current.pause());
+    act(() => result.current.resume());
+    expect(lastSocket().sent).toHaveLength(0);
+
+    act(() => lastSocket().open());
+    expect(result.current.status).toBe("live");
+    expect(lastSocket().sent).toHaveLength(1);
+  });
+
+  it("keeps the connection open while paused", () => {
+    const { result } = setup();
+    act(() => result.current.start());
+    act(() => lastSocket().onopen?.());
+    act(() => result.current.pause());
+    expect(lastSocket().closed).toBe(false);
+  });
+
+  it("counts processed frames and averages their latency", () => {
+    const { result } = setup();
+    act(() => result.current.start());
+    act(() => lastSocket().onopen?.());
+    reply({ latency_ms: 10 });
+    reply({ latency_ms: 20 });
+
+    expect(result.current.framesProcessed).toBe(2);
+    expect(result.current.averageLatencyMs).toBe(15);
+  });
+
+  it("resets the stats when started again", () => {
+    const { result } = setup();
+    act(() => result.current.start());
+    act(() => lastSocket().onopen?.());
+    reply({ latency_ms: 10 });
+    act(() => result.current.stop());
+    act(() => result.current.start());
+
+    expect(result.current.framesProcessed).toBe(0);
+    expect(result.current.averageLatencyMs).toBeNull();
   });
 });
 
