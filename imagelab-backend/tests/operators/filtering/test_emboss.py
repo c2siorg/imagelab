@@ -90,3 +90,8 @@ class TestEmbossFilter:
             actual = _run_exported_pipeline(code, img.copy())
             assert actual.shape == expected.shape
             np.testing.assert_array_equal(actual, expected)
+
+    def test_non_finite_and_bool_params_fall_back_to_defaults(self, gradient_bgr: np.ndarray):
+        expected = EmbossFilter({}).compute(gradient_bgr)
+        actual = EmbossFilter({"strength": True, "bias": float("nan"), "grayscale": "FALSE"}).compute(gradient_bgr)
+        np.testing.assert_array_equal(actual, expected)

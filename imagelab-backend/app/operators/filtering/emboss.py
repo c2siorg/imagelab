@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
+from app.utils.params import safe_bool, safe_float, safe_int
 
 _DIRECTION_KERNELS: dict[str, np.ndarray] = {
     "NW": np.array([[-2, -1, 0], [-1, 1, 1], [0, 1, 2]], dtype=np.float32),
@@ -13,31 +14,6 @@ _DIRECTION_KERNELS: dict[str, np.ndarray] = {
     "SW": np.array([[0, 1, 2], [-1, 1, 1], [-2, -1, 0]], dtype=np.float32),
     "W": np.array([[-1, 0, 1], [-2, 1, 2], [-1, 0, 1]], dtype=np.float32),
 }
-
-
-def _safe_float(val: object, default: float) -> float:
-    try:
-        out = float(val)  # type: ignore[arg-type]
-        return out if np.isfinite(out) else default
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_int(val: object, default: int) -> int:
-    try:
-        return int(float(str(val).strip()))
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_bool(val: object, default: bool = False) -> bool:
-    if isinstance(val, bool):
-        return val
-    if isinstance(val, str):
-        return val.strip().lower() in ("true", "1", "yes", "on")
-    if isinstance(val, (int, float)):
-        return bool(val)
-    return default
 
 
 class EmbossFilter(BaseOperator):
@@ -54,9 +30,9 @@ class EmbossFilter(BaseOperator):
         direction = str(self.params.get("direction", "SE")).upper()
         base_kernel = _DIRECTION_KERNELS.get(direction, _DIRECTION_KERNELS["SE"])
 
-        strength = max(0.1, min(5.0, _safe_float(self.params.get("strength", 1.0), 1.0)))
-        bias = max(0, min(255, _safe_int(self.params.get("bias", 128), 128)))
-        grayscale = _safe_bool(self.params.get("grayscale", False), False)
+        strength = safe_float(self.params.get("strength", 1.0), 1.0, min_val=0.1, max_val=5.0)
+        bias = safe_int(self.params.get("bias", 128), 128, min_val=0, max_val=255)
+        grayscale = safe_bool(self.params.get("grayscale", False), False)
 
         # Scale directional difference around the center identity element
         kernel = np.array([[0, 0, 0], [0, 1, 0], [0, 0, 0]], dtype=np.float32) + strength * (

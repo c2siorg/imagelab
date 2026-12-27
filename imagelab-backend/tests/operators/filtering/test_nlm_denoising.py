@@ -154,3 +154,14 @@ class TestNlmDenoising:
         res_bgra = run_fn(noisy_bgra.copy())
         assert res_bgra.shape == (60, 60, 4)
         assert np.array_equal(res_bgra[:, :, 3], noisy_bgra[:, :, 3])
+
+    def test_non_finite_and_bool_params_fall_back_to_defaults(self):
+        h, h_color, template_size, search_size = NlmDenoising.sanitize_params(
+            {
+                "h": float("nan"),
+                "hColor": float("inf"),
+                "templateWindowSize": float("nan"),
+                "searchWindowSize": True,
+            }
+        )
+        assert (h, h_color, template_size, search_size) == (10.0, 10.0, 7, 21)

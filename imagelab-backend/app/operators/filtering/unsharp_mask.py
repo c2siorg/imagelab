@@ -2,20 +2,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
-
-
-def _safe_int(val: object, default: int) -> int:
-    try:
-        return int(float(str(val).strip()))
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_float(val: object, default: float) -> float:
-    try:
-        return float(str(val).strip())
-    except (TypeError, ValueError):
-        return default
+from app.utils.params import safe_float, safe_int
 
 
 class UnsharpMask(BaseOperator):
@@ -38,16 +25,15 @@ class UnsharpMask(BaseOperator):
         if image.dtype != np.uint8:
             raise ValueError(f"UnsharpMask expects a uint8 image, got dtype={image.dtype}.")
 
-        kernel_size = _safe_int(self.params.get("kernel_size", 5), 5)
-        kernel_size = max(3, min(31, kernel_size))
+        kernel_size = safe_int(self.params.get("kernel_size", 5), 5, min_val=3, max_val=31)
         if kernel_size % 2 == 0:
             kernel_size += 1
             if kernel_size > 31:
                 kernel_size = 31
 
-        sigma = max(0.1, min(10.0, _safe_float(self.params.get("sigma", 1.0), 1.0)))
-        amount = max(0.1, min(5.0, _safe_float(self.params.get("amount", 1.5), 1.5)))
-        threshold = max(0, min(50, _safe_int(self.params.get("threshold", 0), 0)))
+        sigma = safe_float(self.params.get("sigma", 1.0), 1.0, min_val=0.1, max_val=10.0)
+        amount = safe_float(self.params.get("amount", 1.5), 1.5, min_val=0.1, max_val=5.0)
+        threshold = safe_int(self.params.get("threshold", 0), 0, min_val=0, max_val=50)
 
         if image.ndim == 2:
             src = image
