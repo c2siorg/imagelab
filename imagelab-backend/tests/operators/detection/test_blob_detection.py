@@ -204,3 +204,17 @@ class TestBlobDetectionExporter:
         out = scope["run_pipeline"](img.copy())
         assert not np.array_equal(out, img)
         np.testing.assert_array_equal(out, BlobDetection(params).compute(img.copy()))
+
+    def test_unrecognized_bool_and_non_finite_params_fall_back_to_defaults(self):
+        img = np.full((100, 100, 3), 220, dtype=np.uint8)
+        cv2.circle(img, (50, 50), 15, (40, 40, 40), -1)
+        expected = BlobDetection({}).compute(img)
+        actual = BlobDetection(
+            {
+                "filter_by_area": "maybe",
+                "min_threshold": True,
+                "max_threshold": float("nan"),
+                "min_area": float("inf"),
+            }
+        ).compute(img)
+        np.testing.assert_array_equal(actual, expected)

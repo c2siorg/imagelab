@@ -188,3 +188,17 @@ class TestOrbDetection:
         bgr_img = _synthetic_textured_image()
         res = namespace["run_pipeline"](bgr_img.copy())
         assert res.shape == (300, 300, 3)
+
+    def test_non_finite_and_bool_params_fall_back_to_defaults(self):
+        img = _synthetic_textured_image()
+        expected = OrbDetection({}).compute(img)
+        actual = OrbDetection(
+            {
+                "nfeatures": float("nan"),
+                "scaleFactor": float("nan"),
+                "nlevels": float("inf"),
+                "edgeThreshold": True,
+                "fastThreshold": True,
+            }
+        ).compute(img)
+        np.testing.assert_array_equal(actual, expected)
