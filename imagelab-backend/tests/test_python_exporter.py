@@ -1511,3 +1511,15 @@ def test_exported_process_image_matches_app_on_uint16_png(tmp_path, step_type):
     assert result.dtype == expected.dtype
     assert result.shape == expected.shape
     np.testing.assert_array_equal(result, expected)
+
+
+def test_templates_use_shared_safe_param_helpers():
+    from app.services.python_exporter import templates
+    from app.utils import params
+
+    assert templates.safe_float is params.safe_float
+    assert templates.safe_int is params.safe_int
+    assert templates.safe_bool is params.safe_bool
+    assert templates.safe_int("3.0", 5) == 3
+    assert templates.safe_float(True, 5.0) == 5.0
+    assert templates.safe_bool("unknown", default=True) is True
