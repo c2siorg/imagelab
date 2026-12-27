@@ -4,38 +4,13 @@ Each template takes `params: dict` and returns a tuple:
 (lines_of_code: list[str], needs_numpy: bool)
 """
 
-import math
 from collections.abc import Callable
-from typing import Any
 
 import cv2
 
 from app.operators.blurring.validation import MEDIAN_MAX_KERNEL_SIZE
 from app.utils.color import hex_to_bgr
-
-
-def safe_float(val: Any, default: float = 0.0) -> float:
-    try:
-        f = float(val)
-        if math.isnan(f) or math.isinf(f):
-            return default
-        return f
-    except (TypeError, ValueError):
-        return default
-
-
-def safe_int(val: Any, default: int = 0) -> int:
-    try:
-        return int(val)
-    except (TypeError, ValueError):
-        return default
-
-
-def safe_bool(val: Any, default: bool = False) -> bool:
-    if isinstance(val, str):
-        return val.strip().upper() in ("TRUE", "1", "YES")
-    return bool(val) if val is not None else default
-
+from app.utils.params import safe_bool, safe_float, safe_int
 
 # Map interpolation strings to OpenCV constants
 INTERPOLATION_MAP = {
