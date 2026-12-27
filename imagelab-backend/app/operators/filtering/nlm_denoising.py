@@ -2,30 +2,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
-
-
-def _safe_float(val: object, default: float, min_val: float | None = None, max_val: float | None = None) -> float:
-    try:
-        res = float(val)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        res = default
-    if min_val is not None:
-        res = max(min_val, res)
-    if max_val is not None:
-        res = min(max_val, res)
-    return res
-
-
-def _safe_int(val: object, default: int, min_val: int | None = None, max_val: int | None = None) -> int:
-    try:
-        res = int(val)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        res = default
-    if min_val is not None:
-        res = max(min_val, res)
-    if max_val is not None:
-        res = min(max_val, res)
-    return res
+from app.utils.params import safe_float, safe_int
 
 
 class NlmDenoising(BaseOperator):
@@ -39,14 +16,14 @@ class NlmDenoising(BaseOperator):
 
     @classmethod
     def sanitize_params(cls, params: dict) -> tuple[float, float, int, int]:
-        h = _safe_float(params.get("h", 10.0), default=10.0, min_val=0.5, max_val=100.0)
-        h_color = _safe_float(params.get("hColor", 10.0), default=10.0, min_val=0.5, max_val=100.0)
+        h = safe_float(params.get("h", 10.0), default=10.0, min_val=0.5, max_val=100.0)
+        h_color = safe_float(params.get("hColor", 10.0), default=10.0, min_val=0.5, max_val=100.0)
 
-        template_size = _safe_int(params.get("templateWindowSize", 7), default=7, min_val=3, max_val=21)
+        template_size = safe_int(params.get("templateWindowSize", 7), default=7, min_val=3, max_val=21)
         if template_size % 2 == 0:
             template_size += 1
 
-        search_size = _safe_int(params.get("searchWindowSize", 21), default=21, min_val=5, max_val=45)
+        search_size = safe_int(params.get("searchWindowSize", 21), default=21, min_val=5, max_val=45)
         if search_size % 2 == 0:
             search_size += 1
 
