@@ -17,6 +17,7 @@ import {
   History,
   Clock,
   Layers,
+  Grid3x3,
   FolderPlus,
   MousePointer2,
   X,
@@ -45,6 +46,7 @@ import LoadPipelineModal from "./LoadPipelineModal";
 import VersionHistoryModal from "./VersionHistoryModal";
 import ExecutionHistoryModal from "./ExecutionHistoryModal";
 import BatchProcessingModal from "./BatchProcessingModal";
+import ParameterSweepModal from "./Sweep/ParameterSweepModal";
 import CreateMacroModal from "./modals/CreateMacroModal";
 import ConfirmDialog from "./ConfirmDialog";
 import ValidationWarningModal from "./ValidationWarningModal";
@@ -90,6 +92,7 @@ export default function Toolbar({ workspace }: ToolbarProps) {
   const [showVersionModal, setShowVersionModal] = useState(false);
   const [showExecutionHistoryModal, setShowExecutionHistoryModal] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
+  const [showSweepModal, setShowSweepModal] = useState(false);
   const [showCreateMacroModal, setShowCreateMacroModal] = useState(false);
   const [showNewWorkspaceConfirm, setShowNewWorkspaceConfirm] = useState(false);
   const { run: handleRun, validationModalProps } = usePipelineRun(workspace);
@@ -556,6 +559,17 @@ export default function Toolbar({ workspace }: ToolbarProps) {
             <span className="hidden xl:inline">Batch Run</span>
           </button>
 
+          <button
+            onClick={() => setShowSweepModal(true)}
+            disabled={isExecuting || blockCount === 0 || isReadOnly || !originalImage}
+            className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3 py-1 rounded-md text-sm font-medium text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            title="Compare Variants"
+            aria-label="Compare Variants"
+          >
+            <Grid3x3 size={16} />
+            <span className="hidden xl:inline">Compare Variants</span>
+          </button>
+
           {/* ── Macro range selection controls ─────────────────────────────── */}
           <div className={separator} />
 
@@ -703,6 +717,14 @@ export default function Toolbar({ workspace }: ToolbarProps) {
         <BatchProcessingModal
           graph={extractExecutableGraph(workspace)}
           onClose={() => setShowBatchModal(false)}
+        />
+      )}
+
+      {showSweepModal && workspace && (
+        <ParameterSweepModal
+          workspace={workspace}
+          onClose={() => setShowSweepModal(false)}
+          onApplied={handleRun}
         />
       )}
 
