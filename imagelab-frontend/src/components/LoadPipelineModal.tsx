@@ -13,7 +13,8 @@ interface LoadPipelineModalProps {
 }
 
 export default function LoadPipelineModal({ workspace, onClose }: LoadPipelineModalProps) {
-  const { setCurrentPipeline, setWorkspaceDirty, currentPipelineId } = usePipelineStore();
+  const { setCurrentPipeline, clearShareContext, setWorkspaceDirty, currentPipelineId } =
+    usePipelineStore();
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -92,6 +93,7 @@ export default function LoadPipelineModal({ workspace, onClose }: LoadPipelineMo
       });
 
       setCurrentPipeline(pipeline.id, pipeline.name, latestVersion.version_number);
+      clearShareContext();
       setWorkspaceDirty(false);
       onClose();
     } catch (err) {
@@ -126,6 +128,7 @@ export default function LoadPipelineModal({ workspace, onClose }: LoadPipelineMo
       setPipelines((prev) => prev.filter((p) => p.id !== pendingDeleteId));
       if (currentPipelineId === pendingDeleteId) {
         setCurrentPipeline(null, null, null);
+        clearShareContext();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete pipeline");
