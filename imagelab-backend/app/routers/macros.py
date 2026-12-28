@@ -73,9 +73,14 @@ def _get_macro_or_404(session: Session, macro_id: uuid.UUID) -> Pipeline:
 def _extract_macro_ids_from_nodes(nodes: list[dict[str, Any]]) -> set[str]:
     """Recursively extract all macro_id references from a list of graph nodes."""
     macro_ids: set[str] = set()
+    if not isinstance(nodes, list):
+        return macro_ids
     for node in nodes:
+        if not isinstance(node, dict):
+            continue
         node_type = node.get("type") or node.get("op")
-        params = node.get("params", {})
+        raw_params = node.get("params")
+        params = raw_params if isinstance(raw_params, dict) else {}
 
         if node_type == "macro_ref" or (
             node_type and node_type.startswith("macro_") and node_type not in {"macro_blend", "macro_if_else"}
@@ -83,9 +88,18 @@ def _extract_macro_ids_from_nodes(nodes: list[dict[str, Any]]) -> set[str]:
             macro_id = params.get("macro_id") if node_type == "macro_ref" else node_type.removeprefix("macro_")
             if macro_id:
                 macro_ids.add(macro_id)
-        for branch in node.get("branches", {}).values():
+
+        raw_branches = node.get("branches")
+        branches = list(raw_branches.values()) if isinstance(raw_branches, dict) else []
+        for key in ("op1_branch", "op2_branch", "if_branch", "else_branch"):
+            if key in params:
+                branches.append(params[key])
+
+        for branch in branches:
             if isinstance(branch, dict):
                 macro_ids.update(_extract_macro_ids_from_nodes(branch.get("nodes", [])))
+            elif isinstance(branch, list):
+                macro_ids.update(_extract_macro_ids_from_nodes(branch))
 
     return macro_ids
 

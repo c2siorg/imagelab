@@ -267,3 +267,78 @@ def test_control_flow_macro_pipeline_execution(client: TestClient, sample_image_
     data = res.json()
     assert data["success"] is True
     assert data["image"] is not None
+
+
+@pytest.mark.parametrize(
+    "branch_node",
+    [
+        lambda mid: {
+            "id": "b1",
+            "type": "macro_blend",
+            "branches": {"left": [{"id": "mr", "type": "macro_ref", "params": {"macro_id": mid}}], "right": []},
+        },
+        lambda mid: {
+            "id": "b2",
+            "type": "macro_blend",
+            "params": {
+                "op1_branch": [{"id": "mr", "type": "macro_ref", "params": {"macro_id": mid}}],
+                "op2_branch": [],
+            },
+        },
+        lambda mid: {
+            "id": "c1",
+            "type": "macro_if_else",
+            "params": {
+                "if_branch": {"nodes": [{"id": "mr", "type": f"macro_{mid}"}], "edges": []},
+                "else_branch": {"nodes": [], "edges": []},
+            },
+        },
+    ],
+)
+def test_macro_delete_blocked_for_list_and_legacy_branches(client: TestClient, session: Session, branch_node):
+    res = client.post("/api/v1/macros", json={"name": "Branch Macro", "pipeline_json": {"nodes": [], "edges": []}})
+    assert res.status_code == 201
+    macro_id = res.json()["macro_id"]
+
+    parent = Pipeline(name="Parent", is_macro=False)
+    session.add(parent)
+    session.flush()
+    session.add(
+        PipelineVersion(
+            pipeline_id=parent.id,
+            version_number=1,
+            pipeline_json={"nodes": [branch_node(macro_id)], "edges": []},
+        )
+    )
+    session.commit()
+
+    del_res = client.delete(f"/api/v1/macros/{macro_id}")
+    assert del_res.status_code == 409
+
+
+@pytest.mark.parametrize(
+    "node",
+    [
+        {"id": "n1", "type": "macro_ref", "params": None},
+        {"id": "n2", "type": "macro_if_else", "branches": None},
+    ],
+)
+def test_macro_delete_ignores_null_params_and_branches(client: TestClient, session: Session, node):
+    res = client.post("/api/v1/macros", json={"name": "Unused Macro", "pipeline_json": {"nodes": [], "edges": []}})
+    assert res.status_code == 201
+    macro_id = res.json()["macro_id"]
+
+    unrelated = Pipeline(name="Unrelated", is_macro=False)
+    session.add(unrelated)
+    session.flush()
+    session.add(
+        PipelineVersion(
+            pipeline_id=unrelated.id,
+            version_number=1,
+            pipeline_json={"nodes": [node], "edges": []},
+        )
+    )
+    session.commit()
+
+    del_res = client.delete(f"/api/v1/macros/{macro_id}")
+    assert del_res.status_code == 204
