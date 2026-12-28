@@ -342,7 +342,7 @@ def _validate_graph(
         node = nodes[node_id]
         node_type = _node_type(node)
         incoming = [edge for edge in graph.edges if edge.to_node == node_id]
-        ports = {edge.input_port: outputs[edge.from_node] for edge in incoming}
+        ports = {edge.input_port: outputs[edge.from_node] for edge in incoming} or {None: input_channels}
         primary = _primary_channels(graph, node_id, outputs, input_channels)
         for port, channels in ports.items():
             allowed = OPERATOR_PORT_SPECS.get(node_type, {}).get(port) or OPERATOR_PORT_SPECS.get(node_type, {}).get(

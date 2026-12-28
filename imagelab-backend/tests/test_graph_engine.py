@@ -623,3 +623,52 @@ def test_parameter_dependent_output_channels_still_reject_mismatches(op_type, pa
 
     with pytest.raises(GraphTypeError, match="next"):
         compile_graph(graph, input_channels=input_channels)
+
+
+@pytest.mark.parametrize(
+    ("control", "first", "second"),
+    [("macro_if_else", "then", "else"), ("macro_blend", "left", "right")],
+)
+def test_branch_first_node_type_mismatch_is_reported(control, first, second):
+    """A colour-only block as the first node of a branch is rejected when the branch receives 1 channel."""
+    graph = PipelineGraph.model_validate(
+        _branch(
+            {"id": "read", "type": "basic_readimage"},
+            {"id": "gray", "type": "imageconversions_grayimage"},
+            {
+                "id": "ctl",
+                "type": control,
+                "branches": {
+                    first: _branch({"id": "hsv", "type": "imageconversions_bgrtohsv"}),
+                    second: _branch({"id": "inv", "type": "imageconversions_invertimage"}),
+                },
+            },
+        )
+    )
+
+    with pytest.raises(GraphTypeError, match="hsv"):
+        compile_graph(graph, input_channels=3)
+
+
+@pytest.mark.parametrize(
+    ("node_type", "input_channels"),
+    [
+        ("thresholding_otsuthreshold", 3),
+        ("imageconversions_bgrtohsv", 1),
+    ],
+)
+def test_source_node_type_mismatch_is_reported(node_type, input_channels):
+    """A top-level source node with no incoming edges is validated against input_channels."""
+    graph = PipelineGraph.model_validate(_branch({"id": "op", "type": node_type}))
+
+    with pytest.raises(GraphTypeError, match="op"):
+        compile_graph(graph, input_channels=input_channels)
+
+
+def test_source_node_matching_input_channels_compiles():
+    """A top-level source node whose port spec matches input_channels compiles cleanly."""
+    graph = PipelineGraph.model_validate(_branch({"id": "otsu", "type": "thresholding_otsuthreshold"}))
+
+    steps = compile_graph(graph, input_channels=1)
+
+    assert [step.type for step in steps] == ["thresholding_otsuthreshold"]
