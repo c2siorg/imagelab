@@ -161,6 +161,43 @@ describe("Toolbar pipeline import", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("clears share context when importing a pipeline file in edit-share mode", async () => {
+    const source = new Blockly.Workspace();
+    addBlurBlock(source, "blur-1", 11);
+    const file = pipelineFile(source, "Imported");
+    source.dispose();
+    usePipelineStore.getState().setShareEditContext("pipe-a", "Pipeline A", 2, "token-a");
+    render(<Toolbar workspace={toolbarWorkspace()} />);
+
+    importFile(file);
+
+    await waitFor(() => expect(workspace.getAllBlocks(false)).toHaveLength(1));
+    const state = usePipelineStore.getState();
+    expect(state.currentPipelineId).toBeNull();
+    expect(state.shareToken).toBeNull();
+    expect(state.sharedPipelineName).toBeNull();
+    expect(state.sharedVersionNumber).toBeNull();
+    expect(state.isReadOnly).toBe(false);
+  });
+
+  it("keeps share context when importing a broken pipeline file fails", async () => {
+    usePipelineStore.getState().setShareEditContext("pipe-a", "Pipeline A", 2, "token-a");
+    const text = JSON.stringify({
+      schemaVersion: PIPELINE_FILE_SCHEMA_VERSION,
+      name: "Broken",
+      workspace: { blocks: { languageVersion: 0, blocks: [{ type: "not_a_real_block" }] } },
+    });
+    render(<Toolbar workspace={toolbarWorkspace()} />);
+
+    importFile(new File([text], "broken.json", { type: "application/json" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain('Could not load "Broken"');
+    const state = usePipelineStore.getState();
+    expect(state.currentPipelineId).toBe("pipe-a");
+    expect(state.shareToken).toBe("token-a");
+  });
+
   it("migrates a legacy affine block in the imported file", async () => {
     const text = JSON.stringify({
       schemaVersion: PIPELINE_FILE_SCHEMA_VERSION,

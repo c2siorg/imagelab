@@ -266,6 +266,7 @@ export default function Toolbar({ workspace }: ToolbarProps) {
     }
     // The imported blocks are not a version of the open server pipeline, same as New
     setCurrentPipeline(null, null, null);
+    clearShareContext();
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
