@@ -15,6 +15,7 @@ import {
   FileCode,
   FileUp,
   History,
+  Clock,
   Layers,
   FolderPlus,
   MousePointer2,
@@ -41,6 +42,7 @@ import KeyboardShortcutsModal from "./KeyboardShortcutsModal";
 import SavePipelineModal from "./SavePipelineModal";
 import LoadPipelineModal from "./LoadPipelineModal";
 import VersionHistoryModal from "./VersionHistoryModal";
+import ExecutionHistoryModal from "./ExecutionHistoryModal";
 import BatchProcessingModal from "./BatchProcessingModal";
 import CreateMacroModal from "./modals/CreateMacroModal";
 import ConfirmDialog from "./ConfirmDialog";
@@ -85,6 +87,7 @@ export default function Toolbar({ workspace }: ToolbarProps) {
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showLoadModal, setShowLoadModal] = useState(false);
   const [showVersionModal, setShowVersionModal] = useState(false);
+  const [showExecutionHistoryModal, setShowExecutionHistoryModal] = useState(false);
   const [showBatchModal, setShowBatchModal] = useState(false);
   const [showCreateMacroModal, setShowCreateMacroModal] = useState(false);
   const [showNewWorkspaceConfirm, setShowNewWorkspaceConfirm] = useState(false);
@@ -465,6 +468,14 @@ export default function Toolbar({ workspace }: ToolbarProps) {
           >
             <History size={18} />
           </button>
+          <button
+            onClick={() => setShowExecutionHistoryModal(true)}
+            className={iconBtn}
+            title="Execution History"
+            aria-label="Execution History"
+          >
+            <Clock size={18} />
+          </button>
 
           {currentPipelineId && (
             <>
@@ -675,6 +686,9 @@ export default function Toolbar({ workspace }: ToolbarProps) {
 
       {showVersionModal && (
         <VersionHistoryModal workspace={workspace} onClose={() => setShowVersionModal(false)} />
+      )}
+      {showExecutionHistoryModal && (
+        <ExecutionHistoryModal onClose={() => setShowExecutionHistoryModal(false)} />
       )}
 
       {showBatchModal && workspace && (
