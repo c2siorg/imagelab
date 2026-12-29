@@ -9,7 +9,7 @@ export default function Navbar({ isDark, onToggleDark }: NavbarProps) {
   return (
     <nav className="h-12 flex items-center px-4 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
       <div className="flex items-center gap-2">
-        <img src="/logo.svg" alt="ImageLab logo" width={24} height={24} />
+        <img src="/logo.svg" alt="ImageLab logo" width={24} height={24} className="dark:invert" />
         <h1 className="text-lg font-bold text-gray-800 dark:text-gray-100">ImageLab</h1>
       </div>
       <div className="ml-auto">
