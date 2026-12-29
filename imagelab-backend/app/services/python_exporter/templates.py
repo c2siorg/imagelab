@@ -607,7 +607,11 @@ def _dilate(params: dict, var: str) -> tuple[list[str], bool]:
     code = [
         f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, ({ksize}, {ksize}))",
-        f"{var} = cv2.dilate({var}, _kernel, anchor=({px}, {py}), iterations={iters})",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _bgr = cv2.dilate({var}[:, :, :3], _kernel, anchor=({px}, {py}), iterations={iters})",
+        f"    {var} = np.dstack([_bgr, {var}[:, :, 3]])",
+        "else:",
+        f"    {var} = cv2.dilate({var}, _kernel, anchor=({px}, {py}), iterations={iters})",
         f"if _had_singleton and {var}.ndim == 2:",
         f"    {var} = {var}[:, :, np.newaxis]",
     ]
@@ -620,7 +624,11 @@ def _erode(params: dict, var: str) -> tuple[list[str], bool]:
     code = [
         f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, ({ksize}, {ksize}))",
-        f"{var} = cv2.erode({var}, _kernel, anchor=({px}, {py}), iterations={iters})",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _bgr = cv2.erode({var}[:, :, :3], _kernel, anchor=({px}, {py}), iterations={iters})",
+        f"    {var} = np.dstack([_bgr, {var}[:, :, 3]])",
+        "else:",
+        f"    {var} = cv2.erode({var}, _kernel, anchor=({px}, {py}), iterations={iters})",
         f"if _had_singleton and {var}.ndim == 2:",
         f"    {var} = {var}[:, :, np.newaxis]",
     ]
