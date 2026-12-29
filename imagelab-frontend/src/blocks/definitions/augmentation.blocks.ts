@@ -221,4 +221,47 @@ export const augmentationBlocks = [
     tooltip:
       "Applies a mosaic pixelation effect by downscaling by block_size and upscaling with nearest-neighbor interpolation.",
   },
+  {
+    type: "augmentation_colorjitter",
+    message0: "Color Jitter | Hue %1 Sat %2 Val %3 Seed %4",
+    args0: [
+      {
+        type: "field_number",
+        name: "hue_shift",
+        value: 15,
+        min: 0,
+        max: 90,
+        precision: 1,
+      },
+      {
+        type: "field_number",
+        name: "saturation_scale",
+        value: 0.3,
+        min: 0,
+        max: 1,
+        precision: 0.05,
+      },
+      {
+        type: "field_number",
+        name: "value_scale",
+        value: 0.3,
+        min: 0,
+        max: 1,
+        precision: 0.05,
+      },
+      {
+        type: "field_number",
+        name: "seed",
+        value: 0,
+        min: 0,
+        max: 999999,
+        precision: 1,
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "augmentation_style",
+    tooltip:
+      "Randomly jitter hue, saturation, and brightness/value in HSV space (0 seed = random).",
+  },
 ];

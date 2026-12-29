@@ -1,4 +1,5 @@
 from app.operators.arithmetic.add_weighted import ArithmeticAddWeighted
+from app.operators.augmentation.color_jitter import ColorJitter
 from app.operators.augmentation.cutout import Cutout
 from app.operators.augmentation.gaussian_noise import GaussianNoise
 from app.operators.augmentation.lens_distortion import LensDistortion
@@ -169,6 +170,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "augmentation_cutout": Cutout,
     "augmentation_gaussiannoise": GaussianNoise,
     "augmentation_lensdistortion": LensDistortion,
+    "augmentation_colorjitter": ColorJitter,
     "augmentation_motionblur": MotionBlur,
     "augmentation_pixelate": Pixelate,
     "augmentation_posterize": PosterizeSolarize,

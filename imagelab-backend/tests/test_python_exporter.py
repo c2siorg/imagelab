@@ -1760,6 +1760,7 @@ def test_exported_macro_blend_preserves_single_channel_3d(left_steps, right_step
 RANDOM_OPERATORS = {"augmentation_cutout", "augmentation_gaussiannoise", "augmentation_saltpeppernoise"}
 # The block always sends these fields; without them the operator and its template fall back to different defaults.
 BLOCK_PARAMS = {
+    "augmentation_colorjitter": {"seed": 7},
     "blurring_applymedianblur": {"kernelSize": 5},
     "geometric_resizeimage": {"width": 640, "height": 480},
 }
