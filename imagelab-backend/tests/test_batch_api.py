@@ -354,14 +354,28 @@ async def test_run_batch_job_processes_video_streaming_to_silent_mp4(temp_jobs_d
     writer_thread_ids = []
     event_loop_thread_id = threading.get_ident()
     write_summary = batch_executor.write_summary_atomic
+    process_video = batch_executor._process_video_file
+    progress_saved = threading.Event()
     cached_executions = set(_EXECUTION_CACHE)
 
     def record_summary(job_id, summary_data):
         writer_thread_ids.append(threading.get_ident())
         progress_snapshots.append(dict(summary_data))
         write_summary(job_id, summary_data)
+        if summary_data["current_frame"] >= 1:
+            progress_saved.set()
+
+    def process_video_after_progress(job_id, filename, graph, progress_callback):
+        # Progress for a finished file is dropped, so hold this tiny video until its first frame's update is saved.
+        def report(current_frame, total_frames_estimate):
+            progress_callback(current_frame, total_frames_estimate)
+            if current_frame >= 1:
+                progress_saved.wait(timeout=5)
+
+        return process_video(job_id, filename, graph, report)
 
     monkeypatch.setattr(batch_executor, "write_summary_atomic", record_summary)
+    monkeypatch.setattr(batch_executor, "_process_video_file", process_video_after_progress)
     with patch("app.services.batch_executor.JOBS_DIR", str(temp_jobs_dir)):
         await batch_executor.run_batch_job(job_id, ["clip.mp4"], PipelineGraph(nodes=[], edges=[]), "png")
 
