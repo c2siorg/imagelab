@@ -44,7 +44,7 @@ export default function CloneSharedPipelineModal({
 
     try {
       const cloned = await cloneShareToken(shareToken, { name: name.trim() });
-      loadWorkspaceState(workspace, cloned.workspace_json);
+      loadWorkspaceState(workspace, cloned.workspace_json, { preservePersistedImage: true });
       onComplete(cloned.pipeline_id, name.trim());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to clone shared pipeline");

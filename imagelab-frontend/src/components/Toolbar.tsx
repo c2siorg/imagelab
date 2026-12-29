@@ -209,11 +209,11 @@ export default function Toolbar({ workspace }: ToolbarProps) {
   };
 
   const confirmNewWorkspace = () => {
-    reset();
-    clearShareContext();
     if (workspace) {
       workspace.clear();
     }
+    reset();
+    clearShareContext();
     validationModalProps.onCancel(); // drop any graph held for the validation prompt
     setShowNewWorkspaceConfirm(false);
   };

@@ -1,6 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
+import { StrictMode } from "react";
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import * as Blockly from "blockly";
@@ -8,11 +9,17 @@ import { useBlocklyWorkspace } from "../../src/hooks/useBlocklyWorkspace";
 import { usePipelineStore } from "../../src/store/pipelineStore";
 import type { StepResult } from "../../src/types/pipeline";
 import { imagelabTheme, imagelabThemeDark } from "../../src/blocks/theme";
-import { saveImageState } from "../../src/hooks/imagePersistence";
 import {
+  IMAGE_STORAGE_KEY,
+  loadPersistedImageState,
+  saveImageState,
+} from "../../src/hooks/imagePersistence";
+import {
+  WORKSPACE_STORAGE_KEY,
   loadPersistedWorkspaceState,
   saveWorkspaceState,
 } from "../../src/hooks/workspacePersistence";
+import { clearShareTokenFromUrl } from "../../src/utils/shareUrl";
 
 // Blockly.inject needs real SVG layout, which jsdom does not provide. Replace it
 // with a fake workspace so the hook's own change listener can be driven directly.
@@ -78,7 +85,12 @@ function createFakeWorkspace() {
   };
 }
 
-function renderWorkspaceHook(initialProps = { isDark: false, readOnly: false }) {
+function renderWorkspaceHook(
+  initialProps: { isDark: boolean; readOnly: boolean; hasShareToken?: boolean } = {
+    isDark: false,
+    readOnly: false,
+  },
+) {
   const fake = createFakeWorkspace();
   vi.mocked(Blockly.inject).mockReturnValue(fake.ws as unknown as Blockly.WorkspaceSvg);
   const hook = renderHook(
@@ -181,13 +193,18 @@ describe("useBlocklyWorkspace theme and read-only changes", () => {
     expect(ws.setTheme).toHaveBeenLastCalledWith(imagelabTheme);
   });
 
-  it("clears the image when read-only mode changes", () => {
+  it("clears the in-memory image when read-only mode changes without deleting localStorage", () => {
     const { hook } = renderWorkspaceHook();
     usePipelineStore.getState().setOriginalImage("data:image/png;base64,AAAA", "png", "photo.png");
 
     hook.rerender({ isDark: false, readOnly: true });
 
     expect(usePipelineStore.getState().originalImage).toBeNull();
+    expect(loadPersistedImageState()).toEqual({
+      image: "data:image/png;base64,AAAA",
+      format: "png",
+      filename: "photo.png",
+    });
   });
 });
 
@@ -248,6 +265,18 @@ describe("useBlocklyWorkspace with a share link open", () => {
     blocks: { languageVersion: 0, blocks: [{ type: "imageconversions_grayimage" }] },
   };
 
+  beforeAll(() => {
+    if (!Blockly.Blocks["basic_readimage"]) {
+      Blockly.common.defineBlocksWithJsonArray([
+        {
+          type: "basic_readimage",
+          message0: "Read image %1",
+          args0: [{ type: "field_label_serializable", name: "filename_label", text: "No image" }],
+        },
+      ]);
+    }
+  });
+
   beforeEach(() => {
     localStorage.clear();
     usePipelineStore.getState().clearShareContext();
@@ -257,10 +286,13 @@ describe("useBlocklyWorkspace with a share link open", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    window.history.replaceState({}, "", "/");
     usePipelineStore.getState().clearShareContext();
   });
 
   it("keeps the shared pipeline across the read-only rebuild without saving it", () => {
+    saveImageState({ image: "USER_IMG", format: "png", filename: "photo.png" });
+    usePipelineStore.getState().setOriginalImage("USER_IMG", "png", "photo.png");
     const { hook } = renderWorkspaceHook();
     vi.mocked(Blockly.serialization.workspaces.save).mockReturnValue(sharedWorkspace);
 
@@ -272,6 +304,41 @@ describe("useBlocklyWorkspace with a share link open", () => {
       expect.anything(),
     );
     expect(loadPersistedWorkspaceState()).toEqual(ownWorkspace);
+    expect(usePipelineStore.getState().originalImage).toBeNull();
+    expect(loadPersistedImageState()).toEqual({
+      image: "USER_IMG",
+      format: "png",
+      filename: "photo.png",
+    });
+  });
+
+  it("restores the user's saved image after leaving a read-only share view and reloading", () => {
+    saveImageState({ image: "USER_IMG", format: "png", filename: "photo.png" });
+    usePipelineStore.getState().setOriginalImage("USER_IMG", "png", "photo.png");
+    const { hook } = renderWorkspaceHook();
+    vi.mocked(Blockly.serialization.workspaces.save).mockReturnValue(sharedWorkspace);
+
+    usePipelineStore.getState().setShareViewContext("Shared", 1, "token");
+    hook.rerender({ isDark: false, readOnly: true });
+    expect(usePipelineStore.getState().originalImage).toBeNull();
+
+    hook.unmount();
+    usePipelineStore.getState().clearShareContext();
+    renderWorkspaceHook();
+
+    expect(usePipelineStore.getState().originalImage).toBe("USER_IMG");
+    expect(usePipelineStore.getState().imageFilename).toBe("photo.png");
+  });
+
+  it("does not load the user's persisted image when a share link is open", () => {
+    saveImageState({ image: "USER_IMG", format: "png", filename: "photo.png" });
+    usePipelineStore.setState({ originalImage: null, imageFilename: null });
+    usePipelineStore.getState().setShareEditContext("id", "Shared", 1, "token");
+
+    renderWorkspaceHook();
+
+    expect(usePipelineStore.getState().originalImage).toBeNull();
+    expect(loadPersistedImageState()?.filename).toBe("photo.png");
   });
 
   it("does not autosave while a share link is open", () => {
@@ -284,5 +351,121 @@ describe("useBlocklyWorkspace with a share link open", () => {
     vi.advanceTimersByTime(500);
 
     expect(loadPersistedWorkspaceState()).toEqual(ownWorkspace);
+  });
+
+  it("keeps stored image and workspace unchanged across StrictMode teardown while URL share lookup is pending", () => {
+    const savedWorkspace = {
+      blocks: {
+        languageVersion: 0,
+        blocks: [{ type: "basic_readimage", fields: { filename_label: "photo.png" } }],
+      },
+    };
+    const resetWorkspace = {
+      blocks: {
+        languageVersion: 0,
+        blocks: [{ type: "basic_readimage", fields: { filename_label: "No image" } }],
+      },
+    };
+    saveWorkspaceState(savedWorkspace);
+    saveImageState({ image: "USER_IMG", format: "png", filename: "photo.png" });
+    usePipelineStore.setState({ originalImage: null, imageFilename: null });
+    window.history.replaceState({}, "", "/?share=pending-token");
+
+    const rawWorkspace = localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    const rawImage = localStorage.getItem(IMAGE_STORAGE_KEY);
+    const created: Blockly.Workspace[] = [];
+    vi.mocked(Blockly.inject).mockImplementation(() => {
+      const ws = new Blockly.Workspace();
+      const block = ws.newBlock("basic_readimage");
+      block.setFieldValue("photo.png", "filename_label");
+      created.push(ws);
+      return ws as unknown as Blockly.WorkspaceSvg;
+    });
+    vi.mocked(Blockly.serialization.workspaces.save).mockReturnValue(resetWorkspace);
+
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem");
+    try {
+      const hook = renderHook(
+        () => {
+          const result = useBlocklyWorkspace({
+            isDark: false,
+            readOnly: false,
+            hasShareToken: true,
+          });
+          if (!result.containerRef.current) {
+            (result.containerRef as { current: HTMLDivElement }).current =
+              document.createElement("div");
+          }
+          return result;
+        },
+        { wrapper: StrictMode },
+      );
+
+      expect(Blockly.inject).toHaveBeenCalledTimes(2);
+      const latestBlock = created[created.length - 1].getBlocksByType("basic_readimage", false)[0];
+      expect(latestBlock.getFieldValue("filename_label")).toBe("No image");
+      expect(usePipelineStore.getState().originalImage).toBeNull();
+      expect(usePipelineStore.getState().imageFilename).toBeNull();
+
+      hook.unmount();
+
+      expect(localStorage.getItem(IMAGE_STORAGE_KEY)).toBe(rawImage);
+      expect(localStorage.getItem(WORKSPACE_STORAGE_KEY)).toBe(rawWorkspace);
+      expect(setItemSpy).not.toHaveBeenCalledWith(IMAGE_STORAGE_KEY, expect.anything());
+      expect(setItemSpy).not.toHaveBeenCalledWith(WORKSPACE_STORAGE_KEY, expect.anything());
+    } finally {
+      setItemSpy.mockRestore();
+    }
+  });
+
+  it("resumes saving the workspace on teardown after the URL share token is cleared", () => {
+    const savedAfterClear = {
+      blocks: { languageVersion: 0, blocks: [{ type: "blurring_applyblur" }] },
+    };
+    window.history.replaceState({}, "", "/?share=pending-token");
+    const { hook } = renderWorkspaceHook({ isDark: false, readOnly: false, hasShareToken: true });
+
+    clearShareTokenFromUrl();
+    vi.mocked(Blockly.serialization.workspaces.save).mockReturnValue(savedAfterClear);
+    hook.unmount();
+
+    expect(loadPersistedWorkspaceState()).toEqual(savedAfterClear);
+  });
+
+  it("does not autosave while a URL share token is pending and resumes after it is cleared", () => {
+    vi.useFakeTimers();
+    const savedWorkspace = {
+      blocks: {
+        languageVersion: 0,
+        blocks: [{ type: "basic_readimage", fields: { filename_label: "photo.png" } }],
+      },
+    };
+    const resetWorkspace = {
+      blocks: {
+        languageVersion: 0,
+        blocks: [{ type: "basic_readimage", fields: { filename_label: "No image" } }],
+      },
+    };
+    const savedAfterClear = {
+      blocks: { languageVersion: 0, blocks: [{ type: "blurring_applyblur" }] },
+    };
+    saveWorkspaceState(savedWorkspace);
+    const rawWorkspace = localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    window.history.replaceState({}, "", "/?share=pending-token");
+
+    const { create } = renderWorkspaceHook({ isDark: false, readOnly: false, hasShareToken: true });
+    vi.mocked(Blockly.serialization.workspaces.save).mockReturnValue(resetWorkspace);
+
+    create(fakeBlock("gray-1", "imageconversions_grayimage"));
+    vi.advanceTimersByTime(500);
+
+    expect(localStorage.getItem(WORKSPACE_STORAGE_KEY)).toBe(rawWorkspace);
+
+    clearShareTokenFromUrl();
+    vi.mocked(Blockly.serialization.workspaces.save).mockReturnValue(savedAfterClear);
+    create(fakeBlock("blur-1", "blurring_applyblur"));
+    vi.advanceTimersByTime(500);
+
+    expect(loadPersistedWorkspaceState()).toEqual(savedAfterClear);
   });
 });
