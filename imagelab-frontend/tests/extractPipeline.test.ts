@@ -1,12 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { extractPipeline } from "../src/hooks/usePipeline";
-import {
-  block,
-  field,
-  input,
-  INPUT_TYPE_VALUE,
-  workspace,
-} from "./blocklyMockFactory";
+import { block, field, input, INPUT_TYPE_VALUE, workspace } from "./blocklyMockFactory";
 import type { ExtractPipelineWorkspace } from "./blocklyMockFactory";
 
 // Narrow cast helper — asserts MockWorkspace satisfies the minimal interface

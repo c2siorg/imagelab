@@ -14,9 +14,7 @@ describe("canvasToBlob", () => {
       },
     } satisfies CanvasLike;
 
-    await expect(
-      canvasToBlob(canvas, { type: "image/png", quality: 0.8 }),
-    ).resolves.toBe(blob);
+    await expect(canvasToBlob(canvas, { type: "image/png", quality: 0.8 })).resolves.toBe(blob);
   });
 
   it("rejects when canvas.toBlob returns null", async () => {

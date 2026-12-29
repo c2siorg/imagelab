@@ -75,9 +75,7 @@ describe("CreateMacroModal Component", () => {
     const nameInput = screen.getByLabelText(/Macro Name \*/i);
     fireEvent.change(nameInput, { target: { value: "My Edge Macro" } });
 
-    const thresholdCheckbox = container.querySelector(
-      "#param-b2__threshold",
-    ) as HTMLInputElement;
+    const thresholdCheckbox = container.querySelector("#param-b2__threshold") as HTMLInputElement;
     expect(thresholdCheckbox).toBeTruthy();
     fireEvent.click(thresholdCheckbox);
 

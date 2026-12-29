@@ -127,7 +127,9 @@ describe("saveImageState", () => {
     storage.throwOnSet = true;
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    expect(() => saveImageState({ image: "abc", format: "png", filename: null }, storage)).not.toThrow();
+    expect(() =>
+      saveImageState({ image: "abc", format: "png", filename: null }, storage),
+    ).not.toThrow();
     expect(saveImageState({ image: "abc", format: "png", filename: null }, storage)).toBe(false);
 
     warnSpy.mockRestore();

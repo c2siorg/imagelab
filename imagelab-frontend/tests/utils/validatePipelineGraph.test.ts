@@ -578,7 +578,12 @@ describe("validatePipelineGraph", () => {
     const graph: PipelineGraph = {
       nodes: [
         { id: "1", type: "basic_readimage", op: "basic_readimage", params: {} },
-        { id: "2", type: "imageconversions_colormaps", op: "imageconversions_colormaps", params: {} },
+        {
+          id: "2",
+          type: "imageconversions_colormaps",
+          op: "imageconversions_colormaps",
+          params: {},
+        },
         { id: "3", type: "imageconversions_bgrtohsv", op: "imageconversions_bgrtohsv", params: {} },
       ],
       edges: [
