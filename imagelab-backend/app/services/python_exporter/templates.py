@@ -1683,13 +1683,13 @@ def _in_range(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("thresholding_applyborders")
 def _borders(params: dict, var: str) -> tuple[list[str], bool]:
-    top = safe_int(params.get("borderTop", 0), 0)
-    bottom = safe_int(params.get("borderBottom", 0), 0)
-    left = safe_int(params.get("borderLeft", 0), 0)
-    right = safe_int(params.get("borderRight", 0), 0)
+    top = max(0, safe_int(params.get("borderTop", 0), 0))
+    bottom = max(0, safe_int(params.get("borderBottom", 0), 0))
+    left = max(0, safe_int(params.get("borderLeft", 0), 0))
+    right = max(0, safe_int(params.get("borderRight", 0), 0))
     all_sides = params.get("border_all_sides")
     if all_sides is not None:
-        val = safe_int(all_sides, 0)
+        val = max(0, safe_int(all_sides, 0))
         top, bottom, left, right = val, val, val, val
     btype_str = str(params.get("border_type", "CONSTANT")).upper()
     btype = BORDER_TYPE_MAP.get(btype_str, "cv2.BORDER_CONSTANT")
