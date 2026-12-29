@@ -511,6 +511,20 @@ def test_rate_limiting(client):
     assert blocked, "Rate limiter did not block request after 30 hits"
 
 
+def test_rate_limit_429_includes_cors_headers(client):
+    origin = "http://localhost:3100"
+    blocked = False
+    for _ in range(35):
+        res = client.get("/api/share/dummy-token", headers={"Origin": origin})
+        if res.status_code == 429:
+            blocked = True
+            assert res.json()["detail"] == "Too many requests. Please try again later."
+            assert res.headers.get("access-control-allow-origin") == origin
+            assert res.headers.get("access-control-allow-credentials") == "true"
+            break
+    assert blocked, "Rate limiter did not block request after 30 hits"
+
+
 def test_list_pipelines_excludes_macros(client):
     macro_res = client.post(
         "/api/v1/macros",
