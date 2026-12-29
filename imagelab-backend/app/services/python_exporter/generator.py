@@ -249,6 +249,7 @@ def _emit_steps(
                     f"{indent}        ({left_var}.shape[1], {left_var}.shape[0]),",
                     f"{indent}        interpolation=cv2.INTER_AREA,",
                     f"{indent}    )",
+                    f"{indent}_left_singleton = {left_var}.ndim == 3 and {left_var}.shape[2] == 1",
                     f"{indent}{left_ch} = 1 if {left_var}.ndim == 2 else {left_var}.shape[2]",
                     f"{indent}{right_ch} = 1 if {right_var}.ndim == 2 else {right_var}.shape[2]",
                     f"{indent}if {left_ch} != {right_ch}:",
@@ -265,6 +266,8 @@ def _emit_steps(
                     f"{indent}if {right_var}.dtype != {left_var}.dtype:",
                     f"{indent}    {right_var} = {right_var}.astype({left_var}.dtype)",
                     f"{indent}{var_name} = cv2.addWeighted({left_var}, {alpha}, {right_var}, {beta}, {gamma})",
+                    f"{indent}if _left_singleton and {var_name}.ndim == 2:",
+                    f"{indent}    {var_name} = {var_name}[..., None]",
                 ]
             )
             continue
