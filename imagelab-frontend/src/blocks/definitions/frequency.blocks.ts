@@ -11,7 +11,7 @@ export const frequencyBlocks = [
   },
   {
     type: "frequency_filter",
-    message0: "Frequency Filter %1 Type %2 Shape %3 Cutoff radius %4",
+    message0: "Frequency Filter %1 Type %2 Shape %3 Cutoff radius %4 Order %5",
     args0: [
       { type: "input_dummy" },
       {
@@ -28,14 +28,16 @@ export const frequencyBlocks = [
         options: [
           ["Gaussian", "GAUSSIAN"],
           ["Ideal", "IDEAL"],
+          ["Butterworth", "BUTTERWORTH"],
         ],
       },
       { type: "field_number", name: "cutoff", value: 30, min: 1, max: 500, precision: 1 },
+      { type: "field_number", name: "order", value: 2, min: 1, max: 10, precision: 1 },
     ],
     previousStatement: null,
     nextStatement: null,
     style: "frequency_style",
     tooltip:
-      "Filters the image in the frequency domain - Each channel is transformed with the 2D DFT, multiplied by a circular mask around the centre and transformed back. Low-pass keeps frequencies inside the cutoff radius (in pixels, 1-500) and blurs the image; high-pass keeps the ones outside it and shows edges. The Ideal shape is a hard circle and causes ringing; Gaussian falls off smoothly.",
+      "Filters the image in the frequency domain - Each channel is transformed with the 2D DFT, multiplied by a circular mask around the centre and transformed back. Low-pass keeps frequencies inside the cutoff radius (in pixels, 1-500) and blurs the image; high-pass keeps the ones outside it and shows edges. Ideal is a hard circle and causes ringing; Gaussian falls off smoothly; Butterworth transitions smoothly with steepness set by Order (1-10).",
   },
 ];

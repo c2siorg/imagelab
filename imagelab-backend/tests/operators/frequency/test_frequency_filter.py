@@ -18,7 +18,7 @@ def test_block_is_registered():
 
 @pytest.mark.parametrize("shape", [(40, 50), (40, 50, 1), (40, 50, 3), (40, 50, 4)])
 @pytest.mark.parametrize("filter_type", ["LOW_PASS", "HIGH_PASS"])
-@pytest.mark.parametrize("mask_shape", ["IDEAL", "GAUSSIAN"])
+@pytest.mark.parametrize("mask_shape", ["IDEAL", "GAUSSIAN", "BUTTERWORTH"])
 def test_output_keeps_shape_and_dtype(shape, filter_type, mask_shape):
     params = {"filter_type": filter_type, "shape": mask_shape, "cutoff": 10}
     result = FrequencyFilter(params).compute(_noisy_image(shape))
@@ -26,7 +26,7 @@ def test_output_keeps_shape_and_dtype(shape, filter_type, mask_shape):
     assert result.dtype == np.uint8
 
 
-@pytest.mark.parametrize("mask_shape", ["IDEAL", "GAUSSIAN"])
+@pytest.mark.parametrize("mask_shape", ["IDEAL", "GAUSSIAN", "BUTTERWORTH"])
 def test_low_pass_smooths_the_image(mask_shape):
     image = _noisy_image()
     result = FrequencyFilter({"filter_type": "LOW_PASS", "shape": mask_shape, "cutoff": 5}).compute(image)
@@ -75,14 +75,14 @@ def test_cutoff_is_clamped(cutoff, clamped):
     np.testing.assert_array_equal(result, FrequencyFilter({"cutoff": clamped}).compute(image))
 
 
-@pytest.mark.parametrize("params", [{"filter_type": "BAND_PASS"}, {"shape": "BUTTERWORTH"}])
+@pytest.mark.parametrize("params", [{"filter_type": "BAND_PASS"}, {"shape": "CHEBYSHEV"}])
 def test_unknown_options_raise_a_clear_error(params):
     with pytest.raises(ValueError, match="must be one of"):
         FrequencyFilter(params).compute(_noisy_image((8, 8)))
 
 
 @pytest.mark.parametrize("shape", [(17, 19), (17, 19, 3)])
-@pytest.mark.parametrize("mask_shape", ["IDEAL", "GAUSSIAN"])
+@pytest.mark.parametrize("mask_shape", ["IDEAL", "GAUSSIAN", "BUTTERWORTH"])
 def test_high_pass_of_a_flat_odd_sized_image_is_black(shape, mask_shape):
     # The inverse FFT leaves only rounding noise on a flat image, which must not be stretched to full contrast
     image = np.full(shape, 137, dtype=np.uint8)
@@ -96,13 +96,27 @@ def test_refuses_when_the_working_memory_is_over_the_budget(monkeypatch):
         FrequencyFilter({}).compute(_noisy_image((40, 50, 3)))
 
 
+@pytest.mark.parametrize(("order", "clamped"), [(0, 1), (-3, 1), (99, 10), ("abc", 2), ("inf", 2), ("1e999", 2)])
+def test_order_is_clamped(order, clamped):
+    image = _noisy_image((32, 32))
+    result = FrequencyFilter({"shape": "BUTTERWORTH", "cutoff": 6, "order": order}).compute(image)
+    expected = FrequencyFilter({"shape": "BUTTERWORTH", "cutoff": 6, "order": clamped}).compute(image)
+    np.testing.assert_array_equal(result, expected)
+
+
 @pytest.mark.parametrize("shape", [(16, 20), (17, 19), (16, 19), (17, 20), (1, 9), (9, 1), (2, 2)])
-@pytest.mark.parametrize("mask_shape", ["IDEAL", "GAUSSIAN"])
+@pytest.mark.parametrize("mask_shape", ["IDEAL", "GAUSSIAN", "BUTTERWORTH"])
 def test_low_pass_matches_the_full_centred_fft(shape, mask_shape):
     image = _noisy_image(shape)
     y, x = np.ogrid[: shape[0], : shape[1]]
     distance_sq = (y - shape[0] // 2) ** 2 + (x - shape[1] // 2) ** 2
-    mask = distance_sq <= 4**2 if mask_shape == "IDEAL" else np.exp(-distance_sq / (2 * 4**2))
+    if mask_shape == "IDEAL":
+        mask = distance_sq <= 4**2
+    elif mask_shape == "BUTTERWORTH":
+        with np.errstate(over="ignore"):
+            mask = 1.0 / (1.0 + (distance_sq / (4**2)) ** 2)
+    else:
+        mask = np.exp(-distance_sq / (2 * 4**2))
     spectrum = np.fft.fftshift(np.fft.fft2(image.astype(np.float64)))
     expected = np.clip(np.real(np.fft.ifft2(np.fft.ifftshift(spectrum * mask))), 0, 255)
     result = FrequencyFilter({"shape": mask_shape, "cutoff": 4}).compute(image)
