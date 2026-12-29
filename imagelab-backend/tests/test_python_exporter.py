@@ -1168,16 +1168,28 @@ def test_exported_dft_spectrum_matches_the_operator(log_scale, make_image):
 
 
 @pytest.mark.parametrize("filter_type", ["LOW_PASS", "HIGH_PASS"])
-@pytest.mark.parametrize("shape", ["IDEAL", "GAUSSIAN"])
+@pytest.mark.parametrize("shape", ["IDEAL", "GAUSSIAN", "BUTTERWORTH"])
 @pytest.mark.parametrize("make_image", [_gray_image, lambda: _bgra_image()[:, :, :3].copy(), _bgra_image])
 def test_exported_frequency_filter_matches_the_operator(filter_type, shape, make_image):
     """The exported Frequency Filter gives the same image as the app for every mode and input type."""
     image = make_image()
-    params = {"filter_type": filter_type, "shape": shape, "cutoff": 6}
+    params = {"filter_type": filter_type, "shape": shape, "cutoff": 6, "order": 3}
     code, unsupported = export_pipeline_to_python([PipelineStep(type="frequency_filter", params=params)], "Freq")
     assert unsupported == []
 
     expected = OPERATOR_REGISTRY["frequency_filter"](params).compute(image)
+    np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
+
+
+@pytest.mark.parametrize(("order", "clamped"), [(0, 1), (99, 10), ("inf", 2), ("1e999", 2)])
+def test_exported_frequency_filter_clamps_order(order, clamped):
+    image = _bgra_image()
+    params = {"shape": "BUTTERWORTH", "cutoff": 6, "order": order}
+    code, _ = export_pipeline_to_python([PipelineStep(type="frequency_filter", params=params)], "Freq")
+
+    expected = OPERATOR_REGISTRY["frequency_filter"]({"shape": "BUTTERWORTH", "cutoff": 6, "order": clamped}).compute(
+        image
+    )
     np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
 
 

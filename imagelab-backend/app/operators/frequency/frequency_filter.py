@@ -7,8 +7,11 @@ from app.utils.params import safe_int
 MIN_CUTOFF = 1
 MAX_CUTOFF = 500
 DEFAULT_CUTOFF = 30
+MIN_ORDER = 1
+MAX_ORDER = 10
+DEFAULT_ORDER = 2
 FILTER_TYPES = ("LOW_PASS", "HIGH_PASS")
-SHAPES = ("IDEAL", "GAUSSIAN")
+SHAPES = ("IDEAL", "GAUSSIAN", "BUTTERWORTH")
 # Below this range the high-pass result is only floating-point noise (e.g. from a flat image)
 HIGH_PASS_TOLERANCE = 1e-6
 # Peak size of the temporary arrays, in bytes per pixel: half of the float32 mask, half of the
@@ -22,14 +25,20 @@ def parse_cutoff(value: object) -> int:
     return safe_int(value, DEFAULT_CUTOFF, MIN_CUTOFF, MAX_CUTOFF)
 
 
+def parse_order(value: object) -> int:
+    """Clamp the Butterworth filter order to its range; the default replaces non-finite values."""
+    return safe_int(value, DEFAULT_ORDER, MIN_ORDER, MAX_ORDER)
+
+
 class FrequencyFilter(BaseOperator):
     """Keeps the low or the high frequencies of an image using the 2D DFT.
 
     Each colour channel is transformed with the DFT, multiplied by a mask
     centred on the zero frequency and transformed back. A low-pass mask blurs
     the image; a high-pass mask keeps edges and fine detail. The "IDEAL" shape
-    is a hard circle (it shows ringing around edges) and the "GAUSSIAN" shape
-    falls off smoothly. Alpha is left unchanged.
+    is a hard circle (it shows ringing around edges), "GAUSSIAN" falls off
+    smoothly, and "BUTTERWORTH" transitions smoothly with steepness controlled
+    by "order". Alpha is left unchanged.
     """
 
     def compute(self, image: np.ndarray) -> np.ndarray:
@@ -40,6 +49,7 @@ class FrequencyFilter(BaseOperator):
         if shape not in SHAPES:
             raise ValueError(f"'shape' must be one of {', '.join(SHAPES)}, got {shape!r}.")
         cutoff = parse_cutoff(self.params.get("cutoff", DEFAULT_CUTOFF))
+        order = parse_order(self.params.get("order", DEFAULT_ORDER))
 
         alpha = None
         if image.ndim == 3 and image.shape[2] == 4:
@@ -53,7 +63,13 @@ class FrequencyFilter(BaseOperator):
         y = np.fft.ifftshift(np.arange(rows) - rows // 2)[:, np.newaxis]
         x = np.arange(cols // 2 + 1)
         distance_sq = y**2 + x**2
-        mask = distance_sq <= cutoff**2 if shape == "IDEAL" else np.exp(-distance_sq / (2.0 * cutoff**2))
+        if shape == "IDEAL":
+            mask = distance_sq <= cutoff**2
+        elif shape == "BUTTERWORTH":
+            with np.errstate(over="ignore"):
+                mask = 1.0 / (1.0 + (distance_sq / (cutoff**2)) ** order)
+        else:
+            mask = np.exp(-distance_sq / (2.0 * cutoff**2))
         if filter_type == "HIGH_PASS":
             mask = 1.0 - mask
         mask = mask.astype(np.float32)

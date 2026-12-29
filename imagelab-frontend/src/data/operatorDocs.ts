@@ -1776,16 +1776,21 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       {
         name: "Shape",
         description:
-          "Ideal is a hard circular cutoff and causes ringing near edges; Gaussian falls off smoothly and avoids ringing.",
+          "Ideal is a hard circular cutoff and causes ringing near edges; Gaussian falls off smoothly and avoids ringing; Butterworth provides a smooth transition whose steepness is controlled by Order.",
       },
       {
         name: "Cutoff radius",
         description:
           "Radius of the mask in frequency pixels from the centre (1 to 500). Smaller values remove more detail for low-pass. Default: 30.",
       },
+      {
+        name: "Order",
+        description:
+          "Filter order (1 to 10) controlling roll-off steepness for the Butterworth shape. Higher values approach an Ideal cutoff. Default: 2.",
+      },
     ],
     formula:
-      "output = IDFT(DFT(image) × H),  ideal low-pass H = 1 if D ≤ D0 else 0,  Gaussian low-pass H = e^(−D²/2D0²),  high-pass H = 1 − low-pass",
+      "output = IDFT(DFT(image) × H),  ideal H = 1 if D ≤ D0 else 0,  Gaussian H = e^(−D²/2D0²),  Butterworth H = 1 / (1 + (D/D0)^(2n)),  high-pass H = 1 − low-pass",
     useCases: [
       "Understanding that blurring removes high frequencies and edge detection keeps them.",
       "Comparing the ringing of an ideal filter with a smooth Gaussian filter.",

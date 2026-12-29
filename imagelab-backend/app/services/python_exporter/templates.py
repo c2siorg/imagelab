@@ -2793,16 +2793,23 @@ def _dft_spectrum(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("frequency_filter")
 def _frequency_filter(params: dict, var: str) -> tuple[list[str], bool]:
-    # Mirrors FrequencyFilter: per-channel DFT, centred ideal/Gaussian mask, alpha kept
-    from app.operators.frequency.frequency_filter import DEFAULT_CUTOFF, HIGH_PASS_TOLERANCE, parse_cutoff
+    # Mirrors FrequencyFilter: per-channel DFT, centred ideal/Gaussian/Butterworth mask, alpha kept
+    from app.operators.frequency.frequency_filter import (
+        DEFAULT_CUTOFF,
+        DEFAULT_ORDER,
+        HIGH_PASS_TOLERANCE,
+        parse_cutoff,
+        parse_order,
+    )
 
     filter_type = str(params.get("filter_type", "LOW_PASS")).upper()
     if filter_type not in ("LOW_PASS", "HIGH_PASS"):
         filter_type = "LOW_PASS"
     shape = str(params.get("shape", "GAUSSIAN")).upper()
-    if shape not in ("IDEAL", "GAUSSIAN"):
+    if shape not in ("IDEAL", "GAUSSIAN", "BUTTERWORTH"):
         shape = "GAUSSIAN"
     cutoff = parse_cutoff(params.get("cutoff", DEFAULT_CUTOFF))
+    order = parse_order(params.get("order", DEFAULT_ORDER))
     code = [
         "_alpha = None",
         f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
@@ -2814,6 +2821,11 @@ def _frequency_filter(params: dict, var: str) -> tuple[list[str], bool]:
     ]
     if shape == "IDEAL":
         code.append(f"_mask = _dist_sq <= {cutoff} ** 2")
+    elif shape == "BUTTERWORTH":
+        code += [
+            'with np.errstate(over="ignore"):',
+            f"    _mask = 1.0 / (1.0 + (_dist_sq / ({cutoff} ** 2)) ** {order})",
+        ]
     else:
         code.append(f"_mask = np.exp(-_dist_sq / (2.0 * {cutoff} ** 2))")
     if filter_type == "HIGH_PASS":
