@@ -23,8 +23,11 @@ const SHORTCUTS = [
       { keys: [mod, "Z"], description: "Undo" },
       { keys: [mod, "⇧Z"], description: "Redo" },
       { keys: [mod, "Y"], description: "Redo (alternative)" },
-      { keys: ["Delete"], description: "Remove selected block" },
-      { keys: ["Backspace"], description: "Remove selected block" },
+      { keys: ["⇧", "Click"], description: "Add or remove a block from the selection" },
+      { keys: [mod, "Click"], description: "Add or remove a block from the selection" },
+      { keys: ["Esc"], description: "Clear the selection" },
+      { keys: ["Delete"], description: "Remove selected blocks" },
+      { keys: ["Backspace"], description: "Remove selected blocks" },
     ],
   },
   {

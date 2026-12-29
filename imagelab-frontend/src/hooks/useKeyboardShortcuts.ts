@@ -8,6 +8,7 @@ interface ShortcutHandlers {
   onRedo: () => void;
   workspace: Blockly.WorkspaceSvg | null;
   disabled?: boolean;
+  multiSelectedIds?: string[];
 }
 
 function isTypingInBlockly(): boolean {
@@ -28,24 +29,13 @@ export function useKeyboardShortcuts({
   onRedo,
   workspace,
   disabled = false,
+  multiSelectedIds = [],
 }: ShortcutHandlers) {
   useEffect(() => {
     if (disabled) return;
 
     const handler = (e: KeyboardEvent) => {
       const meta = e.ctrlKey || e.metaKey;
-
-      // Delete/Backspace: remove selected Blockly block (not when typing)
-      if ((e.key === "Delete" || e.key === "Backspace") && !isTypingInBlockly()) {
-        if (workspace) {
-          const selected = Blockly.common.getSelected();
-          if (selected && selected instanceof Blockly.BlockSvg) {
-            e.preventDefault();
-            selected.dispose(true, true);
-            return;
-          }
-        }
-      }
 
       if (!meta) return;
 
@@ -85,7 +75,36 @@ export function useKeyboardShortcuts({
       }
     };
 
+    // Delete/Backspace runs in the capture phase, before Blockly's own Delete shortcut on the
+    // workspace, and stops the event when it deletes, so blocks are deleted only here and once
+    const deleteHandler = (e: KeyboardEvent) => {
+      if ((e.key !== "Delete" && e.key !== "Backspace") || !workspace || isTypingInBlockly())
+        return;
+      // Nothing is deleted in a read-only workspace or during a drag (Blockly's own guards)
+      if (workspace.isReadOnly() || workspace.isDragging()) return;
+      // With a multi-selection, delete exactly the outlined blocks, as one undo step
+      let targets = multiSelectedIds
+        .map((id) => workspace.getBlockById(id))
+        .filter((block): block is Blockly.BlockSvg => block !== null);
+      if (targets.length === 0) {
+        const selected = Blockly.common.getSelected();
+        if (selected instanceof Blockly.BlockSvg) targets = [selected];
+      }
+      if (targets.length === 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const blocks = targets.filter((block) => block.isDeletable());
+      if (blocks.length === 0) return;
+      Blockly.Events.setGroup(true);
+      for (const block of blocks) block.dispose(true, true);
+      Blockly.Events.setGroup(false);
+    };
+
+    window.addEventListener("keydown", deleteHandler, true);
     window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onRun, onDownload, onUndo, onRedo, workspace, disabled]);
+    return () => {
+      window.removeEventListener("keydown", deleteHandler, true);
+      window.removeEventListener("keydown", handler);
+    };
+  }, [onRun, onDownload, onUndo, onRedo, workspace, disabled, multiSelectedIds]);
 }
