@@ -96,8 +96,8 @@ describe("thresholding_percentile block", () => {
           { id: "n3", type: "thresholding_otsuthreshold", params: {} },
         ],
         edges: [
-          { id: "e1", from: "n1", to: "n2" },
-          { id: "e2", from: "n2", to: "n3" },
+          { from: "n1", to: "n2" },
+          { from: "n2", to: "n3" },
         ],
       },
       3,

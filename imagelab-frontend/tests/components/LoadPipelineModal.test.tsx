@@ -18,6 +18,7 @@ function modalWorkspace(): Blockly.WorkspaceSvg {
 }
 
 const pipelineA: persistenceApi.Pipeline = {
+  owner_id: null,
   id: "pipe-a",
   name: "Pipeline A",
   created_at: "2026-12-01T00:00:00Z",
@@ -25,6 +26,7 @@ const pipelineA: persistenceApi.Pipeline = {
 };
 
 const pipelineB: persistenceApi.Pipeline = {
+  owner_id: null,
   id: "pipe-b",
   name: "Pipeline B",
   created_at: "2026-12-02T00:00:00Z",
@@ -32,6 +34,7 @@ const pipelineB: persistenceApi.Pipeline = {
 };
 
 const pipelineC: persistenceApi.Pipeline = {
+  owner_id: null,
   id: "pipe-c",
   name: "Pipeline C",
   created_at: "2026-12-03T00:00:00Z",
