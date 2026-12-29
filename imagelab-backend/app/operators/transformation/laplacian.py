@@ -20,5 +20,11 @@ class Laplacian(BaseOperator):
         if ksize not in _VALID_KSIZE:
             raise ValueError(f"Invalid ksize={ksize}; must be one of {sorted(_VALID_KSIZE)}")
 
-        laplacian = cv2.Laplacian(image, ddepth, ksize=ksize)
-        return cv2.convertScaleAbs(laplacian)
+        if image.ndim == 3 and image.shape[2] == 4:
+            filtered = cv2.convertScaleAbs(cv2.Laplacian(image[:, :, :3], ddepth, ksize=ksize))
+            return np.dstack((filtered, image[:, :, 3]))
+
+        result = cv2.convertScaleAbs(cv2.Laplacian(image, ddepth, ksize=ksize))
+        if image.ndim == 3 and image.shape[2] == 1 and result.ndim == 2:
+            result = result[:, :, np.newaxis]
+        return result

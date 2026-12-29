@@ -1523,3 +1523,19 @@ def test_templates_use_shared_safe_param_helpers():
     assert templates.safe_int("3.0", 5) == 3
     assert templates.safe_float(True, 5.0) == 5.0
     assert templates.safe_bool("unknown", default=True) is True
+
+
+@pytest.mark.parametrize(
+    "image",
+    [np.full((12, 16, 1), 128, dtype=np.uint8), _bgra_image()],
+    ids=["hw1", "bgra"],
+)
+def test_exported_transformation_laplacian_matches_operator(image):
+    """Exported transformation_laplacian preserves (H, W, 1) dims and BGRA alpha."""
+    params = {"ksize": 3, "ddepth": -1}
+    expected = OPERATOR_REGISTRY["transformation_laplacian"](params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="transformation_laplacian", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
