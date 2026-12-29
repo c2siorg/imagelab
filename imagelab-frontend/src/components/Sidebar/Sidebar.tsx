@@ -148,7 +148,7 @@ export default function Sidebar({ workspace, defaultCollapsed }: SidebarProps) {
   return (
     <aside
       aria-label="Blocks sidebar"
-      className={`h-full bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex-shrink-0 flex flex-col transition-all duration-200 ease-in-out relative ${
+      className={`h-full bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden flex-shrink-0 flex flex-col transition-all duration-200 ease-in-out relative ${
         isCollapsed ? "w-12" : "w-80"
       }`}
       onTransitionEnd={() => {
@@ -187,10 +187,10 @@ export default function Sidebar({ workspace, defaultCollapsed }: SidebarProps) {
         className={`flex-1 flex flex-col min-h-0 overflow-hidden ${isCollapsed ? "hidden" : ""}`}
         aria-hidden={isCollapsed}
       >
-        <div className="flex-shrink-0 px-3 py-2 border-b border-gray-200 dark:border-gray-700 flex flex-col gap-2">
+        <div className="flex-shrink-0 px-3 py-2.5 bg-slate-50/70 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-              Blocks
+            <h2 className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+              Blocks Library
             </h2>
             <button
               ref={collapseButtonRef}
@@ -200,15 +200,15 @@ export default function Sidebar({ workspace, defaultCollapsed }: SidebarProps) {
               aria-expanded={true}
               aria-controls="sidebar-blocks-content"
               title="Collapse Blocks sidebar"
-              className="p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-indigo-400"
             >
-              <PanelLeftClose size={16} aria-hidden="true" />
+              <PanelLeftClose size={15} aria-hidden="true" />
             </button>
           </div>
           <div className="relative">
             <Search
-              size={12}
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+              size={13}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
             />
             <input
               type="text"
@@ -216,18 +216,22 @@ export default function Sidebar({ workspace, defaultCollapsed }: SidebarProps) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search blocks..."
-              className="w-full pl-7 pr-7 py-1.5 text-xs border border-gray-200 dark:border-gray-600 rounded-md bg-gray-50 dark:bg-gray-700 dark:text-gray-200 dark:placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-indigo-400 focus:border-indigo-400 placeholder-gray-400"
+              className="w-full pl-8 pr-12 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 dark:text-slate-200 dark:placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 placeholder-slate-400 transition-all"
             />
-            {query && (
+            {query ? (
               <button
                 type="button"
                 title="Clear search"
                 aria-label="Clear search"
                 onClick={() => setQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X size={12} aria-hidden="true" />
               </button>
+            ) : (
+              <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[9px] font-semibold text-slate-400 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-400">
+                Ctrl+K
+              </kbd>
             )}
           </div>
         </div>

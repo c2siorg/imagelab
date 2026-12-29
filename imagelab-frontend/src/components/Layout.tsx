@@ -91,10 +91,10 @@ export default function Layout({ shareToken = null }: LayoutProps) {
         </div>
       )}
       <Toolbar workspace={workspace} />
-      <div className="flex flex-1 min-h-0 relative">
+      <div className="flex flex-1 min-h-0 relative p-2 gap-2 bg-slate-100 dark:bg-slate-950">
         {isResolvingShare && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center bg-white/70 dark:bg-gray-900/70 backdrop-blur-xs">
-            <div className="flex flex-col items-center gap-2 text-gray-600 dark:text-gray-300">
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-white/70 dark:bg-slate-900/70 backdrop-blur-xs">
+            <div className="flex flex-col items-center gap-2 text-slate-600 dark:text-slate-300">
               <Loader2 size={24} className="animate-spin text-indigo-500" />
               <span className="text-xs font-medium">Loading shared pipeline...</span>
             </div>
@@ -102,10 +102,10 @@ export default function Layout({ shareToken = null }: LayoutProps) {
         )}
         {!isReadOnly && <Sidebar workspace={workspace} />}
         <ErrorBoundary key={resetKey} onReset={handleEditorReset}>
-          <div ref={dropZoneRef} className="flex-1 flex min-w-0 relative">
+          <div ref={dropZoneRef} className="flex-1 flex min-w-0 gap-2 relative">
             <DropOverlay visible={isDragOver} />
-            <div className="flex-1 flex flex-col min-w-0">
-              <div className="flex-1 flex flex-col relative min-h-0 min-w-0">
+            <div className="flex-1 flex flex-col min-w-0 gap-2">
+              <div className="flex-1 flex flex-col relative min-h-0 min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
                 <div
                   ref={containerRef}
                   className="relative flex-1 min-h-0 min-w-0 overflow-hidden w-full h-full"
