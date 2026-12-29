@@ -32,6 +32,18 @@ JOBS_DIR = os.path.abspath("jobs")
 MAX_WORKERS = min(8, os.cpu_count() or 1)
 
 
+class _UnboundSemaphore(asyncio.Semaphore):
+    """``asyncio.Semaphore`` remembers the loop it first waits on.
+
+    That reference is what leaked the loop: the semaphore is stored in a ``WeakKeyDictionary`` keyed by
+    loop, but a strong reference from the value keeps the loop alive and the entry with it. Looking the
+    loop up on demand keeps the semaphore from holding on to it.
+    """
+
+    def _get_loop(self) -> asyncio.AbstractEventLoop:
+        return asyncio.get_running_loop()
+
+
 class LoopBoundSemaphore:
     """Semaphore that creates one ``asyncio.Semaphore`` per running event loop.
 
@@ -51,7 +63,7 @@ class LoopBoundSemaphore:
         loop = asyncio.get_running_loop()
         semaphore = self._semaphores.get(loop)
         if semaphore is None:
-            semaphore = asyncio.Semaphore(self._limit)
+            semaphore = _UnboundSemaphore(self._limit)
             self._semaphores[loop] = semaphore
         return semaphore
 
