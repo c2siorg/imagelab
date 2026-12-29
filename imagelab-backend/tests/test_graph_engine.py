@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
@@ -12,6 +13,7 @@ from app.services.graph_engine import (
     execute_graph_pipeline,
     prepare_pipeline,
 )
+from app.services.pipeline_executor import execute_pipeline_array
 
 # Create in-memory SQLite engine for persistence testing
 test_db_url = "sqlite://"
@@ -569,3 +571,44 @@ def test_legacy_steps_payload_keeps_control_block_branches():
 
     assert [step.type for step in steps[-1].branches["then"]] == ["blurring_applyblur"]
     assert [step.type for step in steps[-1].branches["else"]] == ["imageconversions_invertimage"]
+
+
+@pytest.mark.parametrize("gray_branch", ["then", "else"])
+def test_conditional_with_different_output_channels_allows_selected_color_branch(gray_branch):
+    branches = {"then": {"nodes": [], "edges": []}, "else": {"nodes": [], "edges": []}}
+    branches[gray_branch] = {
+        "nodes": [{"id": "gray", "type": "imageconversions_grayimage"}],
+        "edges": [],
+    }
+    graph = PipelineGraph.model_validate(
+        {
+            "nodes": [
+                {
+                    "id": "if",
+                    "type": "macro_if_else",
+                    "params": {"metric": "width", "comparator": ">", "threshold": 1000 if gray_branch == "then" else 0},
+                    "branches": branches,
+                },
+                {"id": "hsv", "type": "imageconversions_bgrtohsv"},
+            ],
+            "edges": [{"from": "if", "to": "hsv"}],
+        }
+    )
+    steps = compile_graph(graph, input_channels=3)
+    result = execute_pipeline_array(np.zeros((40, 40, 3), dtype=np.uint8), steps)
+    assert result.shape == (40, 40, 3)
+
+
+def test_conditional_with_matching_outputs_still_validates_channels():
+    gray = {"nodes": [{"id": "gray", "type": "imageconversions_grayimage"}], "edges": []}
+    graph = PipelineGraph.model_validate(
+        {
+            "nodes": [
+                {"id": "if", "type": "macro_if_else", "branches": {"then": gray, "else": gray}},
+                {"id": "hsv", "type": "imageconversions_bgrtohsv"},
+            ],
+            "edges": [{"from": "if", "to": "hsv"}],
+        }
+    )
+    with pytest.raises(GraphTypeError, match="expected channels in \\[3, 4\\], got 1 channels"):
+        compile_graph(graph, input_channels=3)
