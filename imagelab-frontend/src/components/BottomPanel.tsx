@@ -99,27 +99,27 @@ export default function BottomPanel({ workspace }: BottomPanelProps) {
   };
 
   const tabClass = (tab: BottomTab) =>
-    `h-8 px-4 flex items-center gap-1.5 border-r border-gray-200 dark:border-gray-700 text-xs font-medium transition-colors ${
+    `h-9 px-4 flex items-center gap-1.5 border-b-2 text-xs font-medium transition-colors cursor-pointer ${
       activeTab === tab
-        ? "bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-gray-100"
-        : "bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700"
+        ? "border-indigo-500 bg-indigo-50/50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+        : "border-transparent bg-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60"
     }`;
 
   return (
     <div
-      className="relative flex flex-col border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 flex-shrink-0"
+      className="relative flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden flex-shrink-0"
       style={{ height }}
     >
       <button
         type="button"
         onPointerDown={handleResizeStart}
-        className="absolute -top-2 left-0 right-0 h-4 cursor-row-resize flex items-center justify-center text-gray-300 dark:text-gray-600 hover:text-indigo-500 dark:hover:text-indigo-400 z-10"
+        className="absolute -top-2 left-0 right-0 h-4 cursor-row-resize flex items-center justify-center text-slate-300 dark:text-slate-600 hover:text-indigo-500 dark:hover:text-indigo-400 z-10"
         title="Resize bottom panel"
         aria-label="Resize bottom panel"
       >
         <GripHorizontal size={16} />
       </button>
-      <div className="h-8 flex items-center border-b border-gray-200 dark:border-gray-700">
+      <div className="h-9 flex items-center px-1 bg-slate-50/80 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
         <div className="flex min-w-0 flex-1">
           <button className={tabClass("steps")} onClick={() => setActiveTab("steps")}>
             <Images size={14} />

@@ -226,12 +226,13 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
     isInspectingStep && activeStepIndex !== null ? `Step ${activeStepIndex}` : "Processed";
 
   return (
-    <div className="w-80 h-full bg-white dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700 flex flex-col flex-shrink-0">
+    <div className="w-80 h-full flex flex-col gap-2 flex-shrink-0">
       {/* Original Image Card — Top Half */}
-      <div className="flex-1 flex flex-col min-h-0 border-b border-gray-200 dark:border-gray-700">
-        <div className="px-3 py-1.5 border-b border-gray-200 dark:border-gray-700 flex items-center gap-1.5">
-          <Image size={14} className="text-gray-400" />
-          <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+      <div className="flex-1 flex flex-col min-h-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="px-3 py-2 bg-slate-50/80 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-slate-400 dark:bg-slate-500" />
+          <Image size={13} className="text-slate-500 dark:text-slate-400" />
+          <h2 className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
             Original
           </h2>
           <div className="ml-auto flex items-center gap-1">
@@ -295,7 +296,7 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
 
         <div
           ref={originalContainerRef}
-          className="flex-1 relative flex items-center justify-center p-3 bg-gray-50 dark:bg-gray-900 overflow-hidden"
+          className="flex-1 relative flex items-center justify-center p-4 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-50 dark:bg-slate-950 overflow-hidden"
         >
           {originalImage ? (
             isRoiActive ? (
@@ -321,10 +322,18 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
               </ImageDisplay>
             )
           ) : (
-            <p className="text-sm text-center text-gray-500 dark:text-gray-400">
-              Drag a Read Image block from the Basic category of the Blocks panel, then click its
-              upload or camera icon to load an image
-            </p>
+            <div className="flex max-w-[230px] flex-col items-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 px-4 py-5 text-center backdrop-blur-xs">
+              <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <Upload size={18} />
+              </div>
+              <p className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                No input image loaded
+              </p>
+              <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                Use the <span className="font-medium">Read image</span> block to upload a file or
+                capture from camera.
+              </p>
+            </div>
           )}
         </div>
 
@@ -336,11 +345,12 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
       </div>
 
       {/* Processed Image Card — Bottom Half */}
-      <div className="flex-1 flex flex-col min-h-0">
-        <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-200 dark:border-gray-700">
+      <div className="flex-1 flex flex-col min-h-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between px-3 py-2 bg-slate-50/80 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-1.5">
-            <ImageDown size={14} className="text-gray-400" />
-            <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <span className="h-2 w-2 rounded-full bg-indigo-500" />
+            <ImageDown size={13} className="text-indigo-500 dark:text-indigo-400" />
+            <h2 className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
               {processedLabel}
             </h2>
             {timings && !error && (
@@ -497,7 +507,7 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
 
         <div
           ref={processedContainerRef}
-          className="flex-1 relative flex items-center justify-center p-3 bg-gray-50 dark:bg-gray-900 overflow-hidden"
+          className="flex-1 relative flex items-center justify-center p-4 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-50 dark:bg-slate-950 overflow-hidden"
         >
           {targetImage ? (
             isCompareActive && originalSrc ? (
@@ -526,11 +536,19 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
               </ImageDisplay>
             )
           ) : (
-            <p className="text-sm text-center text-gray-500 dark:text-gray-400">
-              {originalImage
-                ? "Run the pipeline to see results"
-                : "Load an image and run the pipeline to see results"}
-            </p>
+            <div className="flex max-w-[230px] flex-col items-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 px-4 py-5 text-center backdrop-blur-xs">
+              <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                <ImageDown size={18} />
+              </div>
+              <p className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Waiting for output
+              </p>
+              <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                {originalImage
+                  ? "Click Run Pipeline to preview the processed image."
+                  : "Load an image and click Run Pipeline to see results."}
+              </p>
+            </div>
           )}
         </div>
 
