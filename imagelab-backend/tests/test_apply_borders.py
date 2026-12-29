@@ -115,6 +115,24 @@ class TestApplyBordersExporter:
         exec("\n".join(code), scope)
         np.testing.assert_array_equal(scope["img"], ApplyBorders(params=params).compute(color_image))
 
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"borderTop": -3, "borderBottom": 1, "borderLeft": 0, "borderRight": 2},
+            {"border_all_sides": -5},
+        ],
+    )
+    def test_exporter_clamps_negative_borders_like_operator(self, color_image, params):
+        """Negative border sizes are clamped to 0, as the ApplyBorders operator does."""
+        import cv2
+
+        from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+        code, _ = OPERATOR_TEMPLATES["thresholding_applyborders"](params, "img")
+        scope = {"cv2": cv2, "np": np, "img": color_image.copy()}
+        exec("\n".join(code), scope)
+        np.testing.assert_array_equal(scope["img"], ApplyBorders(params=params).compute(color_image))
+
 
 class TestApplyBordersOutputMemoryLimit:
     def test_oversized_border_rejected_before_allocating(self, monkeypatch):
