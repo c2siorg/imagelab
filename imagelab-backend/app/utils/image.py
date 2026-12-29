@@ -7,6 +7,8 @@ import numpy as np
 from app.exceptions import MemoryLimitExceededException
 
 MAX_IMAGE_MEMORY_BYTES = 50 * 1024 * 1024  # 50 MB default threshold
+# Temporary arrays need several bytes for each image byte, so they have their own, larger limit
+MAX_WORKING_MEMORY_BYTES = 512 * 1024 * 1024
 
 
 def _exif_orientation(exif: bytes) -> int:
@@ -101,6 +103,15 @@ def check_output_memory(image: np.ndarray, width: int, height: int, max_bytes: i
     if nbytes > max_bytes:
         raise MemoryLimitExceededException(
             f"Image memory footprint ({nbytes} bytes) exceeds memory limit threshold of {max_bytes} bytes."
+        )
+
+
+def check_working_memory(nbytes: int, max_bytes: int | None = None) -> None:
+    """Reject an operation whose temporary arrays need ``nbytes`` bytes, before they are allocated."""
+    limit = MAX_WORKING_MEMORY_BYTES if max_bytes is None else max_bytes
+    if nbytes > limit:
+        raise MemoryLimitExceededException(
+            f"Working memory ({nbytes} bytes) exceeds memory limit threshold of {limit} bytes."
         )
 
 

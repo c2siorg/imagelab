@@ -2753,6 +2753,84 @@ def _connected_components(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+# ── Frequency Domain ──────────────────────────────────────────────────────────
+@register("frequency_dftspectrum")
+def _dft_spectrum(params: dict, var: str) -> tuple[list[str], bool]:
+    # Mirrors DftSpectrum: grayscale, centred DFT, optional log scale, stretched to 0-255
+    log_scale = safe_bool(params.get("log_scale", True), True)
+    code = [
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    {var} = cv2.cvtColor({var}, cv2.COLOR_BGRA2GRAY)",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 3:",
+        f"    {var} = cv2.cvtColor({var}, cv2.COLOR_BGR2GRAY)",
+        f"elif {var}.ndim == 3:",
+        f"    {var} = {var}[:, :, 0]",
+        f"_magnitude = np.abs(np.fft.fftshift(np.fft.fft2({var}.astype(np.float64))))",
+    ]
+    if log_scale:
+        code.append("_magnitude = np.log1p(_magnitude)")
+    code += [
+        "_peak = _magnitude.max()",
+        "if _peak > 0:",
+        f"    {var} = np.round(_magnitude / _peak * 255).astype(np.uint8)",
+        "else:",
+        f"    {var} = np.zeros(_magnitude.shape, dtype=np.uint8)",
+    ]
+    return code, True
+
+
+@register("frequency_filter")
+def _frequency_filter(params: dict, var: str) -> tuple[list[str], bool]:
+    # Mirrors FrequencyFilter: per-channel DFT, centred ideal/Gaussian mask, alpha kept
+    from app.operators.frequency.frequency_filter import DEFAULT_CUTOFF, HIGH_PASS_TOLERANCE, parse_cutoff
+
+    filter_type = str(params.get("filter_type", "LOW_PASS")).upper()
+    if filter_type not in ("LOW_PASS", "HIGH_PASS"):
+        filter_type = "LOW_PASS"
+    shape = str(params.get("shape", "GAUSSIAN")).upper()
+    if shape not in ("IDEAL", "GAUSSIAN"):
+        shape = "GAUSSIAN"
+    cutoff = parse_cutoff(params.get("cutoff", DEFAULT_CUTOFF))
+    code = [
+        "_alpha = None",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _alpha = {var}[:, :, 3:4]",
+        f"    {var} = {var}[:, :, :3]",
+        f"_rows, _cols = {var}.shape[:2]",
+        "_y = np.fft.ifftshift(np.arange(_rows) - _rows // 2)[:, np.newaxis]",
+        "_dist_sq = _y**2 + np.arange(_cols // 2 + 1) ** 2",
+    ]
+    if shape == "IDEAL":
+        code.append(f"_mask = _dist_sq <= {cutoff} ** 2")
+    else:
+        code.append(f"_mask = np.exp(-_dist_sq / (2.0 * {cutoff} ** 2))")
+    if filter_type == "HIGH_PASS":
+        code.append("_mask = 1.0 - _mask")
+    code += [
+        f"_chans = {var}[:, :, np.newaxis] if {var}.ndim == 2 else {var}",
+        "_mask = _mask.astype(np.float32)",
+        "_filtered = np.empty(_chans.shape, dtype=np.float32)",
+        "for _c in range(_chans.shape[2]):",
+        "    _spec = np.fft.rfft2(_chans[:, :, _c]) * _mask",
+        "    _filtered[:, :, _c] = np.fft.irfft2(_spec, s=(_rows, _cols))",
+    ]
+    if filter_type == "HIGH_PASS":
+        code += [
+            "_low, _high = _filtered.min(), _filtered.max()",
+            "_filtered = (_filtered - _low) * (255 / (_high - _low)) "
+            f"if _high - _low > {HIGH_PASS_TOLERANCE} else np.zeros_like(_filtered)",
+        ]
+    code += [
+        "_out = np.clip(np.round(_filtered), 0, 255).astype(np.uint8)",
+        f"if {var}.ndim == 2:",
+        "    _out = _out[:, :, 0]",
+        "if _alpha is not None:",
+        "    _out = np.concatenate([_out, _alpha], axis=2)",
+        f"{var} = _out",
+    ]
+    return code, True
+
+
 # ── Detection ─────────────────────────────────────────────────────────────────
 @register("detection_cornerdetection")
 def _cornerdetection(params: dict, var: str) -> tuple[list[str], bool]:
