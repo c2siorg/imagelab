@@ -57,3 +57,10 @@ def test_small_positive_clip_limit_preserves_image():
     assert result.shape == img.shape
     assert result.dtype == np.uint8
     assert not np.all(result == 255)
+
+
+def test_single_channel_3d_preserves_shape():
+    hw1 = np.random.randint(0, 256, (32, 48, 1), dtype=np.uint8)
+    result = make_op().compute(hw1)
+    assert result.shape == (32, 48, 1)
+    assert result.dtype == np.uint8
