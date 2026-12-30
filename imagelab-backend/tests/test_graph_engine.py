@@ -623,3 +623,128 @@ def test_parameter_dependent_output_channels_still_reject_mismatches(op_type, pa
 
     with pytest.raises(GraphTypeError, match="next"):
         compile_graph(graph, input_channels=input_channels)
+
+
+@pytest.mark.parametrize(
+    ("control", "first", "second"),
+    [("macro_if_else", "then", "else"), ("macro_blend", "left", "right")],
+)
+def test_branch_first_node_type_mismatch_is_reported(control, first, second):
+    """A colour-only block as the first node of a branch is rejected when the branch receives 1 channel."""
+    graph = PipelineGraph.model_validate(
+        _branch(
+            {"id": "read", "type": "basic_readimage"},
+            {"id": "gray", "type": "imageconversions_grayimage"},
+            {
+                "id": "ctl",
+                "type": control,
+                "branches": {
+                    first: _branch({"id": "hsv", "type": "imageconversions_bgrtohsv"}),
+                    second: _branch({"id": "inv", "type": "imageconversions_invertimage"}),
+                },
+            },
+        )
+    )
+
+    with pytest.raises(GraphTypeError, match="hsv"):
+        compile_graph(graph, input_channels=3)
+
+
+@pytest.mark.parametrize(
+    ("node_type", "input_channels"),
+    [
+        ("thresholding_otsuthreshold", 3),
+        ("imageconversions_bgrtohsv", 1),
+    ],
+)
+def test_source_node_type_mismatch_is_reported(node_type, input_channels):
+    """A top-level source node with no incoming edges is validated against input_channels."""
+    graph = PipelineGraph.model_validate(_branch({"id": "op", "type": node_type}))
+
+    with pytest.raises(GraphTypeError, match="op"):
+        compile_graph(graph, input_channels=input_channels)
+
+
+def test_source_node_matching_input_channels_compiles():
+    """A top-level source node whose port spec matches input_channels compiles cleanly."""
+    graph = PipelineGraph.model_validate(_branch({"id": "otsu", "type": "thresholding_otsuthreshold"}))
+
+    steps = compile_graph(graph, input_channels=1)
+
+    assert [step.type for step in steps] == ["thresholding_otsuthreshold"]
+
+
+def test_legacy_list_branch_chains_sequential_steps(session):
+    """Legacy list-form branches run sequentially, so step 2 sees step 1's output channels."""
+    pipeline = Pipeline(name="Legacy List Branch Pipeline")
+    session.add(pipeline)
+    session.flush()
+
+    graph_json = {
+        "nodes": [
+            {"id": "read", "type": "basic_readimage"},
+            {
+                "id": "ctl",
+                "type": "macro_if_else",
+                "params": {
+                    "if_branch": [
+                        {"id": "gray", "type": "imageconversions_grayimage"},
+                        {"id": "otsu", "type": "thresholding_otsuthreshold"},
+                    ],
+                    "else_branch": [
+                        {"id": "inv", "type": "imageconversions_invertimage"},
+                    ],
+                },
+            },
+        ],
+        "edges": [{"from": "read", "to": "ctl"}],
+    }
+    session.add(PipelineVersion(pipeline_id=pipeline.id, version_number=1, pipeline_json=graph_json))
+    session.commit()
+
+    steps = prepare_pipeline(session, pipeline.id, 3)
+
+    assert [step.type for step in steps[-1].branches["then"]] == [
+        "imageconversions_grayimage",
+        "thresholding_otsuthreshold",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("if_branch", "expected_node"),
+    [
+        ([{"id": "otsu", "type": "thresholding_otsuthreshold"}], "otsu"),
+        (
+            [
+                {"id": "gray", "type": "imageconversions_grayimage"},
+                {"id": "hsv", "type": "imageconversions_bgrtohsv"},
+            ],
+            "hsv",
+        ),
+    ],
+)
+def test_legacy_list_branch_type_mismatch_is_reported(session, if_branch, expected_node):
+    """Type mismatches at step 1 or later steps of a legacy list-form branch still raise GraphTypeError."""
+    pipeline = Pipeline(name="Invalid Legacy List Branch Pipeline")
+    session.add(pipeline)
+    session.flush()
+
+    graph_json = {
+        "nodes": [
+            {"id": "read", "type": "basic_readimage"},
+            {
+                "id": "ctl",
+                "type": "macro_if_else",
+                "params": {
+                    "if_branch": if_branch,
+                    "else_branch": [{"id": "inv", "type": "imageconversions_invertimage"}],
+                },
+            },
+        ],
+        "edges": [{"from": "read", "to": "ctl"}],
+    }
+    session.add(PipelineVersion(pipeline_id=pipeline.id, version_number=1, pipeline_json=graph_json))
+    session.commit()
+
+    with pytest.raises(GraphTypeError, match=expected_node):
+        prepare_pipeline(session, pipeline.id, 3)

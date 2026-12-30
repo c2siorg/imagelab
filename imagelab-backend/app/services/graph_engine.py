@@ -5,7 +5,7 @@ import uuid
 from sqlmodel import Session, select
 
 from app.exceptions import MacroDepthLimitExceeded
-from app.models.graph import GraphCycleError, GraphNode, PipelineGraph, topological_sort
+from app.models.graph import GraphCycleError, GraphEdge, GraphNode, PipelineGraph, topological_sort
 from app.models.persistence import Pipeline, PipelineVersion
 from app.models.pipeline import PipelineRequest, PipelineResponse, PipelineStep
 from app.operators.registry import resolve_operator_name
@@ -147,6 +147,16 @@ def _coerce_graph(payload: dict) -> PipelineGraph:
     )
 
 
+def _coerce_list_branch(branch: list) -> PipelineGraph:
+    """Coerce a legacy list-form branch into a sequentially edged PipelineGraph."""
+    graph = _coerce_graph({"nodes": branch, "edges": []})
+    edges = [
+        GraphEdge(from_node=graph.nodes[index].id, to_node=graph.nodes[index + 1].id)
+        for index in range(len(graph.nodes) - 1)
+    ]
+    return graph.model_copy(update={"edges": edges})
+
+
 def _macro_id(node: GraphNode) -> str | None:
     node_type = _node_type(node)
     if node_type == "macro_ref":
@@ -165,7 +175,7 @@ def _namespace_graph(graph: PipelineGraph, prefix: str) -> PipelineGraph:
         for name, branch in node.branches.items():
             if isinstance(branch, list):
                 # Convert list to PipelineGraph and namespace it
-                branch_graph = _coerce_graph({"nodes": branch, "edges": []})
+                branch_graph = _coerce_list_branch(branch)
                 namespaced_branches[name] = _namespace_graph(branch_graph, prefix)
             elif isinstance(branch, PipelineGraph):
                 namespaced_branches[name] = _namespace_graph(branch, prefix)
@@ -198,7 +208,7 @@ def _apply_exposed_values(graph: PipelineGraph, values: dict) -> PipelineGraph:
         for name, branch in node.branches.items():
             if isinstance(branch, list):
                 # Convert list to PipelineGraph and apply values
-                branch_graph = _coerce_graph({"nodes": branch, "edges": []})
+                branch_graph = _coerce_list_branch(branch)
                 applied_branches[name] = _apply_exposed_values(branch_graph, values)
             elif isinstance(branch, PipelineGraph):
                 applied_branches[name] = _apply_exposed_values(branch, values)
@@ -228,7 +238,7 @@ def _expand_graph(
         expanded_branches = {}
         for name, branch in original.branches.items():
             if isinstance(branch, list):
-                branch_graph = _coerce_graph({"nodes": branch, "edges": []})
+                branch_graph = _coerce_list_branch(branch)
                 expanded_branches[name] = _expand_graph(branch_graph, session, active, current_stack)
             elif isinstance(branch, PipelineGraph):
                 expanded_branches[name] = _expand_graph(branch, session, active, current_stack)
@@ -342,7 +352,7 @@ def _validate_graph(
         node = nodes[node_id]
         node_type = _node_type(node)
         incoming = [edge for edge in graph.edges if edge.to_node == node_id]
-        ports = {edge.input_port: outputs[edge.from_node] for edge in incoming}
+        ports = {edge.input_port: outputs[edge.from_node] for edge in incoming} or {None: input_channels}
         primary = _primary_channels(graph, node_id, outputs, input_channels)
         for port, channels in ports.items():
             allowed = OPERATOR_PORT_SPECS.get(node_type, {}).get(port) or OPERATOR_PORT_SPECS.get(node_type, {}).get(
@@ -371,7 +381,7 @@ def _validate_graph(
                 branch = node.branches.get(name)
                 if isinstance(branch, list):
                     # Convert list to PipelineGraph and validate it
-                    branch_graph = _coerce_graph({"nodes": branch, "edges": []})
+                    branch_graph = _coerce_list_branch(branch)
                     branch_outputs.append(_validate_graph(branch_graph, primary))
                 elif isinstance(branch, PipelineGraph):
                     branch_outputs.append(_validate_graph(branch, primary))
@@ -418,7 +428,7 @@ def compile_graph(
         branch_channels = _primary_channels(expanded, node_id, outputs, input_channels)
         for name, branch in node.branches.items():
             if isinstance(branch, list):
-                branch_graph = _coerce_graph({"nodes": branch, "edges": []})
+                branch_graph = _coerce_list_branch(branch)
                 compiled_branches[name] = compile_graph(branch_graph, session, branch_channels, current_stack)
             elif isinstance(branch, PipelineGraph):
                 compiled_branches[name] = compile_graph(branch, session, branch_channels, current_stack)
