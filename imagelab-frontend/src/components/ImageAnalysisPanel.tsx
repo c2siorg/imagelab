@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { BarChart3, Loader2 } from "lucide-react";
+import { fetchQualityMetrics, type QualityMetricsResponse } from "../api/pipeline";
 import { usePipelineStore } from "../store/pipelineStore";
 import HistogramCanvas from "./HistogramCanvas";
 import StatsGrid from "./StatsGrid";
@@ -13,6 +15,7 @@ function EmptyState({ message }: { message: string }) {
 
 export default function ImageAnalysisPanel() {
   const {
+    originalImage,
     stepResults,
     activeStepBlockId,
     activeStepIndex,
@@ -22,6 +25,43 @@ export default function ImageAnalysisPanel() {
     isInspectingStep,
     workspaceDirty,
   } = usePipelineStore();
+
+  const [metricsState, setMetricsState] = useState<{
+    originalImage: string;
+    activeStepImage: string;
+    data: QualityMetricsResponse;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!originalImage || !activeStepImage) {
+      return;
+    }
+    let cancelled = false;
+    const controller = new AbortController();
+    fetchQualityMetrics(originalImage, activeStepImage, controller.signal)
+      .then((res) => {
+        if (!cancelled && !controller.signal.aborted) {
+          setMetricsState({ originalImage, activeStepImage, data: res });
+        }
+      })
+      .catch(() => {
+        if (!cancelled && !controller.signal.aborted) {
+          setMetricsState(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [originalImage, activeStepImage]);
+
+  const metrics =
+    originalImage &&
+    activeStepImage &&
+    metricsState?.originalImage === originalImage &&
+    metricsState?.activeStepImage === activeStepImage
+      ? metricsState.data
+      : null;
 
   if (stepResults.length === 0) {
     return <EmptyState message="Run the pipeline to inspect image analysis" />;
@@ -72,6 +112,29 @@ export default function ImageAnalysisPanel() {
         </section>
         <section className="min-h-0 flex flex-col gap-2">
           <div className="text-xs font-semibold text-gray-600 dark:text-gray-300">Stats</div>
+          {metrics && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-medium text-gray-500 dark:text-gray-400">vs Original:</span>
+              <span
+                className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 font-mono"
+                title="Mean Squared Error (0 = identical)"
+              >
+                MSE: {metrics.mse.toFixed(2)}
+              </span>
+              <span
+                className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 font-mono"
+                title="Peak Signal-to-Noise Ratio in dB (higher = closer to original)"
+              >
+                PSNR: {metrics.psnr !== null ? `${metrics.psnr.toFixed(2)} dB` : "∞"}
+              </span>
+              <span
+                className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 font-mono"
+                title="Structural Similarity Index (1.0 = identical)"
+              >
+                SSIM: {metrics.ssim.toFixed(4)}
+              </span>
+            </div>
+          )}
           <StatsGrid analysis={activeStepAnalysis} />
         </section>
       </div>
