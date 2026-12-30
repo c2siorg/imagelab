@@ -167,7 +167,7 @@ export const filteringBlocks = [
     nextStatement: null,
     style: "filtering_style",
     tooltip:
-      "Apply Gabor filter for texture detection - A Gabor filter is a Gaussian kernel modulated by a sinusoidal wave, making it highly sensitive to edges and textures at a specific orientation and frequency. 'Kernel size' controls the filter window (odd numbers only). 'Sigma' sets the width of the Gaussian envelope. 'Theta' (0–180°) selects the orientation — 0° targets horizontal edges, 90° targets vertical. 'Lambda' controls the texture frequency scale (higher = coarser textures). 'Gamma' adjusts the filter's aspect ratio. Useful for wood grain, fabric, fingerprint, and surface texture analysis.",
+      "Apply Gabor filter for texture detection - A Gabor filter is a Gaussian kernel modulated by a sinusoidal wave, making it highly sensitive to edges and textures at a specific orientation and frequency. 'Kernel size' controls the filter window (odd numbers only). 'Sigma' sets the width of the Gaussian envelope. 'Theta' (0–180°) selects the orientation — 0° responds to vertical structure (such as vertical edges or stripes), 90° responds to horizontal structure. 'Lambda' controls the texture frequency scale (higher = coarser textures). 'Gamma' adjusts the filter's aspect ratio. Useful for wood grain, fabric, fingerprint, and surface texture analysis.",
   },
   {
     type: "filtering_contourdetection",
