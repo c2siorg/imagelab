@@ -556,7 +556,7 @@ export default function Toolbar({ workspace }: ToolbarProps) {
           <button
             onClick={() => setShowSweepModal(true)}
             disabled={isExecuting || blockCount === 0 || isReadOnly || !originalImage}
-            className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3 py-1 rounded-md text-sm font-medium text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900 border border-indigo-200/80 dark:border-indigo-800/70 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-2xs cursor-pointer"
             title="Compare Variants"
             aria-label="Compare Variants"
           >
