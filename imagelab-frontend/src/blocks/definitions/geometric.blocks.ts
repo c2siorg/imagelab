@@ -96,6 +96,39 @@ export const geometricBlocks = [
       "Crops the image to the rectangle between two corners - x1/y1 is the top-left corner and x2/y2 the bottom-right corner, in pixels from the top-left of the image. x2 must be greater than x1 and y2 greater than y1; coordinates past the image edge are clamped, and an empty rectangle stops the pipeline with an error.",
   },
   {
+    type: "geometric_polarwarp",
+    message0:
+      "Polar Warp %1 Mode %2 Direction %3 %4 Center X (%) %5 Center Y (%) %6 Max Radius (%) %7",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "mode",
+        options: [
+          ["Linear Polar", "LINEAR_POLAR"],
+          ["Log Polar", "LOG_POLAR"],
+        ],
+      },
+      {
+        type: "field_dropdown",
+        name: "direction",
+        options: [
+          ["Forward (Cartesian → Polar)", "FORWARD"],
+          ["Inverse (Polar → Cartesian)", "INVERSE"],
+        ],
+      },
+      { type: "input_dummy" },
+      { type: "field_number", name: "center_x_pct", value: 50, min: 0, max: 100, precision: 0.5 },
+      { type: "field_number", name: "center_y_pct", value: 50, min: 0, max: 100, precision: 0.5 },
+      { type: "field_number", name: "max_radius_pct", value: 50, min: 5, max: 100, precision: 0.5 },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "geometric_style",
+    tooltip:
+      "Remaps an image between Cartesian (x, y) and polar or log-polar (angle, radius) coordinates around the specified center and max radius.",
+  },
+  {
     type: "geometric_affineimage",
     message0:
       "Apply affine transformation %1 mapping source points x %2 y %3 , x %4 y %5 , x %6 y %7 %8 onto destination points x %9 y %10 , x %11 y %12 , x %13 y %14",
