@@ -240,6 +240,7 @@ def _process_video_file(
     frame_count = 0
     output_width = None
     output_height = None
+    processed_size = None
 
     try:
         success, frame = capture.read()
@@ -261,6 +262,20 @@ def _process_video_file(
             except Exception as e:
                 raise ValueError(f"Frame {frame_count + 1}: {e}") from e
             output_frame = _writer_frame(processed_image)
+            frame_height, frame_width = output_frame.shape[:2]
+            if processed_size is None:
+                processed_size = (frame_width, frame_height)
+            elif (frame_width, frame_height) != processed_size:
+                raise ValueError(
+                    f"Processed frame dimensions changed at frame {frame_count + 1}: "
+                    f"expected {processed_size[0]}x{processed_size[1]}, got {frame_width}x{frame_height}."
+                )
+
+            # MP4 encoders may truncate odd dimensions. Preserve all pixels by padding the edges.
+            if frame_width % 2 or frame_height % 2:
+                output_frame = cv2.copyMakeBorder(
+                    output_frame, 0, frame_height % 2, 0, frame_width % 2, cv2.BORDER_REPLICATE
+                )
             check_memory_limit(output_frame)
             frame_height, frame_width = output_frame.shape[:2]
             if writer is None:
@@ -278,12 +293,6 @@ def _process_video_file(
                         "OpenCV could not open an MP4 writer with the mp4v codec; "
                         "this installation may not support MP4 encoding."
                     )
-            elif (frame_width, frame_height) != (output_width, output_height):
-                raise ValueError(
-                    f"Processed frame dimensions changed at frame {frame_count + 1}: "
-                    f"expected {output_width}x{output_height}, got {frame_width}x{frame_height}."
-                )
-
             writer.write(output_frame)
             frame_count += 1
             report_interval = max(1, round(fps / 2))

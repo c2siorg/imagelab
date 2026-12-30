@@ -485,6 +485,34 @@ async def test_video_job_uses_processed_frame_dimensions(temp_jobs_dir, monkeypa
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("width,height", [(31, 23), (32, 23), (31, 24)])
+async def test_video_job_pads_odd_processed_dimensions(temp_jobs_dir, monkeypatch, width, height):
+    job_id = "test_video_odd_dimensions"
+    job_dir = os.path.join(str(temp_jobs_dir), job_id)
+    inputs_dir = os.path.join(job_dir, "inputs")
+    os.makedirs(inputs_dir)
+    if not _write_test_video(os.path.join(inputs_dir, "clip.mp4"), frame_count=2):
+        pytest.skip("Installed OpenCV build cannot create mp4v test videos")
+
+    monkeypatch.setattr(
+        batch_executor, "execute_pipeline_array", lambda image, pipeline: np.zeros((height, width, 3), dtype=np.uint8)
+    )
+    await batch_executor.run_batch_job(job_id, ["clip.mp4"], PipelineGraph(nodes=[], edges=[]), "png")
+
+    with open(os.path.join(job_dir, "summary.json"), encoding="utf-8") as f:
+        summary = json.load(f)
+    assert summary["status"] == "completed", summary
+    capture = cv2.VideoCapture(os.path.join(job_dir, "outputs", "clip_processed.mp4"))
+    try:
+        assert capture.isOpened()
+        assert int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)) == width + width % 2
+        assert int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT)) == height + height % 2
+        assert int(capture.get(cv2.CAP_PROP_FRAME_COUNT)) == 2
+    finally:
+        capture.release()
+
+
+@pytest.mark.anyio
 async def test_video_job_rejects_inconsistent_processed_frame_dimensions(temp_jobs_dir, monkeypatch):
     job_id = "test_video_inconsistent_dimensions"
     job_dir = os.path.join(str(temp_jobs_dir), job_id)
