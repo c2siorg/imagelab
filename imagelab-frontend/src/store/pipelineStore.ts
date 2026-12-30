@@ -8,6 +8,7 @@ import {
   loadPersistedActivePipeline,
   saveActivePipeline,
 } from "../hooks/workspacePersistence";
+import { clearShareTokenFromUrl } from "../utils/shareUrl";
 import type { ImageAnalysis, ImageHistogram, PipelineTimings, StepResult } from "../types/pipeline";
 const imageResetListeners = new Set<() => void>();
 const imageLabelSyncListeners = new Set<(filename: string | null) => void>();
@@ -85,6 +86,7 @@ interface PipelineState {
   updateBlockStats: (workspace: Blockly.WorkspaceSvg) => void;
   reset: () => void;
   clearImage: () => void;
+  clearImageInMemory: () => void;
   registerImageReset: (fn: () => void) => () => void;
   registerImageLabelSync: (fn: (filename: string | null) => void) => () => void;
 }
@@ -167,17 +169,21 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       currentVersionNumber: versionNumber,
     });
   },
-  clearShareContext: () =>
+  clearShareContext: () => {
+    clearShareTokenFromUrl();
     set({
       isReadOnly: false,
       sharedPipelineName: null,
       sharedVersionNumber: null,
       shareToken: null,
-    }),
+    });
+  },
   setOriginalImage: (image, format, filename = null) => {
     cancelActivePipelineRun();
     imageLabelSyncListeners.forEach((listener) => listener(filename));
-    saveImageState({ image, format, filename });
+    if (get().shareToken === null && !get().isReadOnly) {
+      saveImageState({ image, format, filename });
+    }
     set({
       originalImage: image,
       imageFormat: format,
@@ -246,11 +252,10 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       imageLabelSyncListeners.delete(fn);
     };
   },
-  clearImage: () => {
+  clearImageInMemory: () => {
     cancelActivePipelineRun();
     imageResetListeners.forEach((listener) => listener());
     imageLabelSyncListeners.forEach((listener) => listener(null));
-    clearPersistedImage();
     set({
       originalImage: null,
       imageFormat: "png",
@@ -273,6 +278,12 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       isCameraModalOpen: false,
       cameraCaptureHandler: null,
     });
+  },
+  clearImage: () => {
+    if (get().shareToken === null && !get().isReadOnly) {
+      clearPersistedImage();
+    }
+    get().clearImageInMemory();
   },
   updateBlockStats: (workspace) => {
     const blocks = workspace.getAllBlocks(false);
@@ -303,12 +314,16 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   },
   reset: () => {
     cancelActivePipelineRun();
+    const isShareActive = get().shareToken !== null || get().isReadOnly;
     imageResetListeners.forEach((listener) => listener());
     imageLabelSyncListeners.forEach((listener) => listener(null));
     imageResetListeners.clear();
     imageLabelSyncListeners.clear();
-    clearPersistedImage();
+    if (!isShareActive) {
+      clearPersistedImage();
+    }
     clearPersistedActivePipeline();
+    clearShareTokenFromUrl();
     set({
       originalImage: null,
       imageFormat: "png",

@@ -1,19 +1,35 @@
 import * as Blockly from "blockly";
+import { withImageClearSuppressed } from "../blocks/extensions/readImageExtension";
 import type { WorkspaceJson } from "../types/blocklyWorkspace";
 import { migrateWorkspaceJson } from "./workspaceMigrations";
 
 const READ_IMAGE_BLOCK_TYPE = "basic_readimage";
 const FILENAME_LABEL_FIELD = "filename_label";
 
-export function loadWorkspaceState(workspace: Blockly.WorkspaceSvg, state: WorkspaceJson): void {
-  const snapshot = Blockly.serialization.workspaces.save(workspace);
-  workspace.clear();
+export interface LoadWorkspaceOptions {
+  preservePersistedImage?: boolean;
+}
 
-  try {
-    Blockly.serialization.workspaces.load(migrateWorkspaceJson(state), workspace);
-  } catch (loadErr) {
-    Blockly.serialization.workspaces.load(snapshot, workspace);
-    throw loadErr;
+export function loadWorkspaceState(
+  workspace: Blockly.WorkspaceSvg,
+  state: WorkspaceJson,
+  options?: LoadWorkspaceOptions,
+): void {
+  const snapshot = Blockly.serialization.workspaces.save(workspace);
+  const replace = () => {
+    workspace.clear();
+    try {
+      Blockly.serialization.workspaces.load(migrateWorkspaceJson(state), workspace);
+    } catch (loadErr) {
+      Blockly.serialization.workspaces.load(snapshot, workspace);
+      throw loadErr;
+    }
+  };
+
+  if (options?.preservePersistedImage) {
+    withImageClearSuppressed(workspace, replace);
+  } else {
+    replace();
   }
 
   resetReadImageLabels(workspace);

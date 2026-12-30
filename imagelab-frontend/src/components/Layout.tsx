@@ -26,7 +26,11 @@ interface LayoutProps {
 export default function Layout({ shareToken = null }: LayoutProps) {
   const [isDark, toggleDark] = useDarkMode();
   const { reset, isReadOnly, sharedPipelineName, sharedVersionNumber } = usePipelineStore();
-  const { containerRef, workspace } = useBlocklyWorkspace({ isDark, readOnly: isReadOnly });
+  const { containerRef, workspace } = useBlocklyWorkspace({
+    isDark,
+    readOnly: isReadOnly,
+    hasShareToken: Boolean(shareToken),
+  });
   const [isQuickSearchOpen, setIsQuickSearchOpen] = useState(false);
   const { setWorkspace } = useMacroStore();
   const [resetKey, setResetKey] = useState(0);

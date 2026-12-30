@@ -53,12 +53,14 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState({}, "", "/");
   workspace.dispose();
   vi.restoreAllMocks();
 });
 
 describe("LoadPipelineModal share context handling", () => {
   it("clears share context when loading another pipeline so Save targets the loaded pipeline", async () => {
+    window.history.replaceState({}, "", "/?share=token-a");
     usePipelineStore.getState().setShareEditContext("pipe-a", "Pipeline A", 2, "token-a");
     vi.spyOn(persistenceApi, "listPipelines").mockResolvedValue([pipelineB]);
     vi.spyOn(persistenceApi, "getPipelineLatest").mockResolvedValue({
@@ -92,6 +94,7 @@ describe("LoadPipelineModal share context handling", () => {
     expect(state.currentPipelineName).toBe("Pipeline B");
     expect(state.currentVersionNumber).toBe(5);
     expect(state.shareToken).toBeNull();
+    expect(window.location.search).toBe("");
     expect(state.sharedPipelineName).toBeNull();
     expect(state.sharedVersionNumber).toBeNull();
     expect(state.isReadOnly).toBe(false);
@@ -106,6 +109,7 @@ describe("LoadPipelineModal share context handling", () => {
   });
 
   it("clears share context when deleting the active shared pipeline", async () => {
+    window.history.replaceState({}, "", "/?share=token-a");
     usePipelineStore.getState().setShareEditContext("pipe-a", "Pipeline A", 2, "token-a");
     vi.spyOn(persistenceApi, "listPipelines").mockResolvedValue([pipelineA]);
     vi.spyOn(persistenceApi, "deletePipeline").mockResolvedValue(undefined);
@@ -118,12 +122,14 @@ describe("LoadPipelineModal share context handling", () => {
     await waitFor(() => expect(usePipelineStore.getState().currentPipelineId).toBeNull());
     const state = usePipelineStore.getState();
     expect(state.shareToken).toBeNull();
+    expect(window.location.search).toBe("");
     expect(state.sharedPipelineName).toBeNull();
     expect(state.sharedVersionNumber).toBeNull();
     expect(state.isReadOnly).toBe(false);
   });
 
   it("keeps share context when deleting a different pipeline", async () => {
+    window.history.replaceState({}, "", "/?share=token-a");
     usePipelineStore.getState().setShareEditContext("pipe-a", "Pipeline A", 2, "token-a");
     vi.spyOn(persistenceApi, "listPipelines").mockResolvedValue([pipelineC]);
     vi.spyOn(persistenceApi, "deletePipeline").mockResolvedValue(undefined);
@@ -137,11 +143,13 @@ describe("LoadPipelineModal share context handling", () => {
     const state = usePipelineStore.getState();
     expect(state.currentPipelineId).toBe("pipe-a");
     expect(state.shareToken).toBe("token-a");
+    expect(window.location.search).toBe("?share=token-a");
     expect(state.sharedPipelineName).toBe("Pipeline A");
     expect(state.sharedVersionNumber).toBe(2);
   });
 
   it("keeps share context when loading another pipeline fails", async () => {
+    window.history.replaceState({}, "", "/?share=token-a");
     usePipelineStore.getState().setShareEditContext("pipe-a", "Pipeline A", 2, "token-a");
     vi.spyOn(persistenceApi, "listPipelines").mockResolvedValue([pipelineB]);
     vi.spyOn(persistenceApi, "getPipelineLatest").mockResolvedValue({
@@ -162,5 +170,6 @@ describe("LoadPipelineModal share context handling", () => {
     const state = usePipelineStore.getState();
     expect(state.currentPipelineId).toBe("pipe-a");
     expect(state.shareToken).toBe("token-a");
+    expect(window.location.search).toBe("?share=token-a");
   });
 });

@@ -8,6 +8,7 @@ import { setupBlocklyFields } from "../../src/blockly-setup";
 import { registerAllBlocks } from "../../src/blocks/definitions";
 import Toolbar from "../../src/components/Toolbar";
 import { usePipelineStore } from "../../src/store/pipelineStore";
+import { loadPersistedImageState, saveImageState } from "../../src/hooks/imagePersistence";
 import { PIPELINE_FILE_SCHEMA_VERSION, serializePipelineFile } from "../../src/utils/pipelineFile";
 import * as pipelineApi from "../../src/api/pipeline";
 
@@ -56,6 +57,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState({}, "", "/");
   workspace.dispose();
   vi.restoreAllMocks();
 });
@@ -303,6 +305,46 @@ describe("Toolbar pipeline import", () => {
 
     expect(screen.getByTitle(EXPORT_TITLE)).toHaveProperty("disabled", true);
     expect(screen.getByTitle(IMPORT_TITLE)).toHaveProperty("disabled", true);
+  });
+});
+
+describe("Toolbar New workspace after a share", () => {
+  it("clears the URL share token and preserves the saved image when confirming New after an edit share", () => {
+    const savedImage = { image: "USER_IMG", format: "png", filename: "photo.png" };
+    saveImageState(savedImage);
+    workspace.newBlock("basic_readimage");
+    addBlurBlock(workspace, "blur-1", 5);
+    window.history.replaceState({}, "", "/?share=edit-token");
+    usePipelineStore
+      .getState()
+      .setShareEditContext("shared-id", "Shared Pipeline", 2, "edit-token");
+    render(<Toolbar workspace={toolbarWorkspace()} />);
+
+    fireEvent.click(screen.getByTitle("New"));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+
+    expect(usePipelineStore.getState().shareToken).toBeNull();
+    expect(window.location.search).toBe("");
+    expect(workspace.getAllBlocks(false)).toHaveLength(0);
+    expect(loadPersistedImageState()).toEqual(savedImage);
+  });
+
+  it("clears the URL share token and share context when importing a pipeline during an edit share", async () => {
+    const source = new Blockly.Workspace();
+    addBlurBlock(source, "blur-import", 7);
+    const file = pipelineFile(source, "Imported");
+    source.dispose();
+    window.history.replaceState({}, "", "/?share=edit-token");
+    usePipelineStore
+      .getState()
+      .setShareEditContext("shared-id", "Shared Pipeline", 2, "edit-token");
+    render(<Toolbar workspace={toolbarWorkspace()} />);
+
+    importFile(file);
+
+    await waitFor(() => expect(workspace.getBlockById("blur-import")).not.toBeNull());
+    expect(usePipelineStore.getState().shareToken).toBeNull();
+    expect(window.location.search).toBe("");
   });
 });
 
