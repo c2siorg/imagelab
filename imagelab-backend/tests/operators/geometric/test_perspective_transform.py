@@ -269,3 +269,31 @@ class TestPerspectiveTransform:
         res_col = ns_col["run_pipeline"](img.copy())
         expected_col = PerspectiveTransform(collinear_params).compute(img.copy())
         np.testing.assert_array_equal(res_col, expected_col)
+
+    @pytest.mark.parametrize("coord", ["src_x1", "dst_y2"])
+    @pytest.mark.parametrize("bad_val", ["nan", "inf", "-inf", float("nan"), float("inf")])
+    def test_nonfinite_points_fall_back_to_defaults_instead_of_blacking_out(self, coord: str, bad_val):
+        img = np.full((64, 64, 3), 200, dtype=np.uint8)
+        res = PerspectiveTransform({coord: bad_val}).compute(img)
+        np.testing.assert_array_equal(res, img)
+
+        code, warnings = export_pipeline_to_python(
+            [PipelineStep(type="geometric_perspectivetransform", params={coord: bad_val})]
+        )
+        assert warnings == []
+        ns: dict = {}
+        exec(compile(code, "<string>", "exec"), ns)
+        np.testing.assert_array_equal(ns["run_pipeline"](img.copy()), res)
+
+    def test_collinear_helper_rejects_nonfinite_points(self):
+        nonfinite = np.float32([(float("nan"), 0), (10, 0), (10, 10), (0, 10)])
+        assert _has_collinear_triplet(nonfinite)
+        infinite = np.float32([(float("inf"), 0), (10, 0), (10, 10), (0, 10)])
+        assert _has_collinear_triplet(infinite)
+
+    def test_output_memory_limit_guard(self):
+        from app.exceptions import MemoryLimitExceededException
+
+        bgra = np.zeros((32, 32, 4), dtype=np.uint8)
+        with pytest.raises(MemoryLimitExceededException):
+            PerspectiveTransform({"output_width": 10000, "output_height": 10000}).compute(bgra)

@@ -4,6 +4,7 @@ Each template takes `params: dict` and returns a tuple:
 (lines_of_code: list[str], needs_numpy: bool)
 """
 
+import math
 from collections.abc import Callable
 
 import cv2
@@ -1492,37 +1493,36 @@ def _affine(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("geometric_perspectivetransform")
 def _perspectivetransform(params: dict, var: str) -> tuple[list[str], bool]:
-    has_custom_src = any(f"src_{coord}{i}" in params for i in (1, 2, 3, 4) for coord in ("x", "y"))
-    has_custom_dst = any(f"dst_{coord}{i}" in params for i in (1, 2, 3, 4) for coord in ("x", "y"))
-
     out_w = max(0, safe_int(params.get("output_width", 0), 0))
     out_h = max(0, safe_int(params.get("output_height", 0), 0))
 
-    src_p1 = [safe_float(params.get("src_x1", 0.0), 0.0), safe_float(params.get("src_y1", 0.0), 0.0)]
-    src_p2 = [safe_float(params.get("src_x2", 200.0), 200.0), safe_float(params.get("src_y2", 0.0), 0.0)]
-    src_p3 = [safe_float(params.get("src_x3", 200.0), 200.0), safe_float(params.get("src_y3", 200.0), 200.0)]
-    src_p4 = [safe_float(params.get("src_x4", 0.0), 0.0), safe_float(params.get("src_y4", 200.0), 200.0)]
+    def _coord_expr(key: str, default_expr: str) -> str:
+        if key not in params:
+            return default_expr
+        val = safe_float(params[key], math.nan)
+        return str(val) if math.isfinite(val) else default_expr
 
-    dst_p1 = [safe_float(params.get("dst_x1", 0.0), 0.0), safe_float(params.get("dst_y1", 0.0), 0.0)]
-    dst_p2 = [safe_float(params.get("dst_x2", 200.0), 200.0), safe_float(params.get("dst_y2", 0.0), 0.0)]
-    dst_p3 = [safe_float(params.get("dst_x3", 200.0), 200.0), safe_float(params.get("dst_y3", 200.0), 200.0)]
-    dst_p4 = [safe_float(params.get("dst_x4", 0.0), 0.0), safe_float(params.get("dst_y4", 200.0), 200.0)]
+    def _quad_expr(prefix: str) -> str:
+        corners = (
+            ("0.0", "0.0"),
+            ("float(_w - 1)", "0.0"),
+            ("float(_w - 1)", "float(_h - 1)"),
+            ("0.0", "float(_h - 1)"),
+        )
+        pts = [
+            f"[{_coord_expr(f'{prefix}_x{i}', dx)}, {_coord_expr(f'{prefix}_y{i}', dy)}]"
+            for i, (dx, dy) in enumerate(corners, 1)
+        ]
+        return f"np.float32([{', '.join(pts)}])"
 
     code = [
         f"_h, _w = {var}.shape[:2]",
         f"_is_single_channel_3d = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"_out_w = {out_w} if {out_w} > 0 else _w",
         f"_out_h = {out_h} if {out_h} > 0 else _h",
+        f"_src = {_quad_expr('src')}",
+        f"_dst = {_quad_expr('dst')}",
     ]
-    if has_custom_src:
-        code.append(f"_src = np.float32([{src_p1}, {src_p2}, {src_p3}, {src_p4}])")
-    else:
-        code.append("_src = np.float32([(0, 0), (_w - 1, 0), (_w - 1, _h - 1), (0, _h - 1)])")
-
-    if has_custom_dst:
-        code.append(f"_dst = np.float32([{dst_p1}, {dst_p2}, {dst_p3}, {dst_p4}])")
-    else:
-        code.append("_dst = np.float32([(0, 0), (_out_w - 1, 0), (_out_w - 1, _out_h - 1), (0, _out_h - 1)])")
 
     code.extend(
         [

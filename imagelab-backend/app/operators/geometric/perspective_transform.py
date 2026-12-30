@@ -2,22 +2,14 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
-
-
-def _safe_int(val: object, default: int, min_val: int | None = None, max_val: int | None = None) -> int:
-    try:
-        res = int(val)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        res = default
-    if min_val is not None:
-        res = max(min_val, res)
-    if max_val is not None:
-        res = min(max_val, res)
-    return res
+from app.utils.image import check_output_memory
+from app.utils.params import safe_float, safe_int
 
 
 def _has_collinear_triplet(points: np.ndarray, tol: float = 1e-4) -> bool:
-    """Return True if any 3 points among the 4 are collinear (degenerate quad)."""
+    """Return True if any coordinate is non-finite or any 3 points among the 4 are collinear."""
+    if not np.all(np.isfinite(points)):
+        return True
     triplets = ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))
     for i, j, k in triplets:
         x1, y1 = points[i]
@@ -63,10 +55,11 @@ class PerspectiveTransform(BaseOperator):
         if _has_collinear_triplet(src) or _has_collinear_triplet(dst):
             return image
 
-        raw_w = _safe_int(self.params.get("output_width", cols), default=cols)
-        raw_h = _safe_int(self.params.get("output_height", rows), default=rows)
+        raw_w = safe_int(self.params.get("output_width", cols), default=cols)
+        raw_h = safe_int(self.params.get("output_height", rows), default=rows)
         out_w = cols if raw_w <= 0 else min(10000, max(1, raw_w))
         out_h = rows if raw_h <= 0 else min(10000, max(1, raw_h))
+        check_output_memory(image, out_w, out_h)
 
         try:
             m = cv2.getPerspectiveTransform(src, dst)
@@ -86,12 +79,6 @@ class PerspectiveTransform(BaseOperator):
             return image
 
     def _point(self, prefix: str, index: int, default_x: float, default_y: float) -> list[float]:
-        try:
-            x = float(self.params.get(f"{prefix}_x{index}", default_x))
-        except (TypeError, ValueError):
-            x = default_x
-        try:
-            y = float(self.params.get(f"{prefix}_y{index}", default_y))
-        except (TypeError, ValueError):
-            y = default_y
+        x = safe_float(self.params.get(f"{prefix}_x{index}", default_x), default=default_x)
+        y = safe_float(self.params.get(f"{prefix}_y{index}", default_y), default=default_y)
         return [x, y]
