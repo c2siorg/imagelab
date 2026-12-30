@@ -1249,6 +1249,34 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Simulating pincushion or barrel warping in synthetic benchmark datasets.",
     ],
   },
+  augmentation_colorjitter: {
+    name: "Color Jitter (HSV)",
+    description:
+      "Randomly jitters hue, saturation, and brightness/value in HSV color space for ML data augmentation.",
+    parameters: [
+      {
+        name: "Hue",
+        description:
+          "Maximum random hue shift in OpenCV hue units (0 to 90 on the 0-180 scale, where 1 unit = 2°; default 15 = up to ±30°).",
+      },
+      {
+        name: "Sat",
+        description: "Maximum saturation scale delta (0.0 to 1.0). Default: 0.3.",
+      },
+      {
+        name: "Val",
+        description: "Maximum brightness/value scale delta (0.0 to 1.0). Default: 0.3.",
+      },
+      {
+        name: "Seed",
+        description: "Random seed for reproducible jitter (0 for non-deterministic). Default: 0.",
+      },
+    ],
+    useCases: [
+      "Training-time color augmentation for object detection and image classification",
+      "Simulating varying lighting warmth, saturation, and exposure conditions",
+    ],
+  },
   augmentation_posterize: {
     name: "Posterize & Solarize",
     description:

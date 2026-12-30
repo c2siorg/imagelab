@@ -2161,6 +2161,34 @@ def _lensdistortion(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("augmentation_colorjitter")
+def _color_jitter(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.augmentation.color_jitter import normalize_color_jitter_params
+
+    hue_shift, saturation_scale, value_scale, seed = normalize_color_jitter_params(params)
+    seed_expr = repr(seed) if seed > 0 else "None"
+    code = [
+        f"_cj_rng = np.random.default_rng({seed_expr})",
+        f"_cj_dh = float(_cj_rng.uniform(-{hue_shift}, {hue_shift}))",
+        f"_cj_ds = float(_cj_rng.uniform({max(0.0, 1.0 - saturation_scale)}, {1.0 + saturation_scale}))",
+        f"_cj_dv = float(_cj_rng.uniform({max(0.0, 1.0 - value_scale)}, {1.0 + value_scale}))",
+        f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
+        f"    _cj_g = {var}[:, :, 0] if {var}.ndim == 3 else {var}",
+        "    _cj_out = np.clip(np.rint(_cj_g.astype(np.float32) * _cj_dv), 0, 255).astype(np.uint8)",
+        f"    {var} = _cj_out[:, :, np.newaxis] if {var}.ndim == 3 else _cj_out",
+        "else:",
+        f"    _cj_alpha = {var}.ndim == 3 and {var}.shape[2] == 4",
+        f"    _cj_bgr = {var}[:, :, :3] if _cj_alpha else {var}",
+        "    _cj_hsv = cv2.cvtColor(_cj_bgr, cv2.COLOR_BGR2HSV).astype(np.float32)",
+        "    _cj_hsv[:, :, 0] = (_cj_hsv[:, :, 0] + _cj_dh) % 180.0",
+        "    _cj_hsv[:, :, 1] = np.clip(_cj_hsv[:, :, 1] * _cj_ds, 0.0, 255.0)",
+        "    _cj_hsv[:, :, 2] = np.clip(_cj_hsv[:, :, 2] * _cj_dv, 0.0, 255.0)",
+        "    _cj_res = cv2.cvtColor(np.rint(_cj_hsv).astype(np.uint8), cv2.COLOR_HSV2BGR)",
+        f"    {var} = np.dstack((_cj_res, {var}[:, :, 3])) if _cj_alpha else _cj_res",
+    ]
+    return code, True
+
+
 @register("augmentation_posterize")
 def _posterize(params: dict, var: str) -> tuple[list[str], bool]:
     from app.operators.augmentation.posterize import normalize_posterize_params
