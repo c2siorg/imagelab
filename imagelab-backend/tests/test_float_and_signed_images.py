@@ -91,3 +91,43 @@ def test_invert_of_float_image_works():
 def test_8bit_tiff_is_unchanged():
     image = np.arange(16, dtype=np.uint8).reshape(4, 4)
     np.testing.assert_array_equal(decode_base64_image(_tiff_b64(image)), image)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_float_alpha_does_not_affect_the_color_range(dtype):
+    image = np.array([[[2, 2, 2, 1], [4, 4, 4, 1], [10, 10, 10, 0]]], dtype=dtype)
+    decoded = decode_base64_image(_tiff_b64(image))
+    assert decoded.dtype == np.uint8
+    np.testing.assert_array_equal(decoded, [[[0, 0, 0, 255], [64, 64, 64, 255], [255, 255, 255, 0]]])
+
+
+def test_float_alpha_in_0_to_1_is_multiplied_by_255():
+    image = np.array([[[0, 500, 1000, 0.25], [0, 500, 1000, 0.5]]], dtype=np.float32)
+    np.testing.assert_array_equal(decode_base64_image(_tiff_b64(image))[:, :, 3], [[64, 128]])
+
+
+def test_float_alpha_above_1_does_not_darken_the_color():
+    image = np.array([[[0, 0.5, 1, 255], [0, 0.5, 1, 0]]], dtype=np.float32)
+    np.testing.assert_array_equal(decode_base64_image(_tiff_b64(image)), [[[0, 128, 255, 255], [0, 128, 255, 0]]])
+
+
+@pytest.mark.parametrize("dtype", [np.int8, np.int16, np.int32])
+def test_signed_int_alpha_is_scaled_from_zero_to_its_own_max(dtype):
+    opaque = np.iinfo(dtype).max
+    image = np.array([[[-100, 0, 100, opaque], [-100, 0, 100, 0]]], dtype=dtype)
+    np.testing.assert_array_equal(decode_base64_image(_tiff_b64(image)), [[[0, 128, 255, 255], [0, 128, 255, 0]]])
+
+
+def test_flat_int_alpha_is_opaque():
+    image = np.array([[[0, 500, 1000, 255], [0, 500, 1000, 255]]], dtype=np.int32)
+    np.testing.assert_array_equal(decode_base64_image(_tiff_b64(image))[:, :, 3], [[255, 255]])
+
+
+def test_negative_alpha_is_transparent():
+    image = np.array([[[0, 500, 1000, -1], [0, 500, 1000, 1]]], dtype=np.float32)
+    np.testing.assert_array_equal(decode_base64_image(_tiff_b64(image))[:, :, 3], [[0, 255]])
+
+
+def test_nan_color_takes_the_lowest_color_value_not_alpha():
+    image = np.array([[[np.nan, 200, 1000, 1], [200, 200, 1000, 1]]], dtype=np.float32)
+    np.testing.assert_array_equal(decode_base64_image(_tiff_b64(image)), [[[0, 0, 255, 255], [0, 0, 255, 255]]])

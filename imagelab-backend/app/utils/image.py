@@ -63,18 +63,23 @@ def decode_base64_image(b64: str) -> np.ndarray:
     return image
 
 
-def _scale_to_8bit(image: np.ndarray) -> np.ndarray:
+def _scale_to_8bit(image: np.ndarray, is_alpha: bool = False) -> np.ndarray:
     """Scale a float or signed integer image (such as a 32-bit TIFF) to 0-255.
 
     Floats already in 0-1, the usual range for float images, are multiplied by 255.
     Other values have no fixed range, so they are stretched from the image's own min and max.
+    Alpha is scaled apart from the color channels, and from 0 so that a flat alpha stays opaque.
     """
+    if image.ndim == 3 and image.shape[2] == 4:
+        return np.dstack([_scale_to_8bit(image[:, :, :3]), _scale_to_8bit(image[:, :, 3], is_alpha=True)])
     finite = np.isfinite(image)
     if not finite.all():
         # NaN and infinity have no pixel value, so they take the lowest finite value
         valid = image[finite]
         image = np.where(finite, image, valid.min() if valid.size else 0)
-    low, high = float(image.min()), float(image.max())
+    if is_alpha:
+        image = np.maximum(image, 0)
+    low, high = 0.0 if is_alpha else float(image.min()), float(image.max())
     if image.dtype.kind == "f" and low >= 0 and high <= 1:
         low, high = 0.0, 1.0
     scale = 255 / (high - low) if high > low else 0
