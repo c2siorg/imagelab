@@ -4,6 +4,7 @@ Each template takes `params: dict` and returns a tuple:
 (lines_of_code: list[str], needs_numpy: bool)
 """
 
+import math
 from collections.abc import Callable
 
 import cv2
@@ -1444,21 +1445,27 @@ def _affine(params: dict, var: str) -> tuple[list[str], bool]:
         tx = safe_float(params.get("translate_x", 0.0), 0.0)
         ty = safe_float(params.get("translate_y", 0.0), 0.0)
 
-        sx1 = f"{safe_float(params['src_x1'])}" if "src_x1" in params else "0.0"
-        sy1 = f"{safe_float(params['src_y1'])}" if "src_y1" in params else "0.0"
-        sx2 = f"{safe_float(params['src_x2'])}" if "src_x2" in params else "float(_w - 1)"
-        sy2 = f"{safe_float(params['src_y2'])}" if "src_y2" in params else "0.0"
-        sx3 = f"{safe_float(params['src_x3'])}" if "src_x3" in params else "0.0"
-        sy3 = f"{safe_float(params['src_y3'])}" if "src_y3" in params else "float(_h - 1)"
+        def _aff_coord(key: str, default_expr: str) -> str:
+            if key not in params:
+                return default_expr
+            val = safe_float(params[key], math.nan)
+            return str(val) if math.isfinite(val) else default_expr
 
-        dx1 = f"{safe_float(params['dst_x1'])}" if "dst_x1" in params else (f"{tx}" if tx != 0.0 else "0.0")
-        dy1 = f"{safe_float(params['dst_y1'])}" if "dst_y1" in params else (f"{ty}" if ty != 0.0 else "0.0")
+        sx1 = _aff_coord("src_x1", "0.0")
+        sy1 = _aff_coord("src_y1", "0.0")
+        sx2 = _aff_coord("src_x2", "float(_w - 1)")
+        sy2 = _aff_coord("src_y2", "0.0")
+        sx3 = _aff_coord("src_x3", "0.0")
+        sy3 = _aff_coord("src_y3", "float(_h - 1)")
+
+        dx1 = _aff_coord("dst_x1", f"{tx}" if tx != 0.0 else "0.0")
+        dy1 = _aff_coord("dst_y1", f"{ty}" if ty != 0.0 else "0.0")
         dx2_def = f"float(_w - 1) + {tx}" if tx != 0.0 else "float(_w - 1)"
-        dx2 = f"{safe_float(params['dst_x2'])}" if "dst_x2" in params else dx2_def
-        dy2 = f"{safe_float(params['dst_y2'])}" if "dst_y2" in params else (f"{ty}" if ty != 0.0 else "0.0")
-        dx3 = f"{safe_float(params['dst_x3'])}" if "dst_x3" in params else (f"{tx}" if tx != 0.0 else "0.0")
+        dx2 = _aff_coord("dst_x2", dx2_def)
+        dy2 = _aff_coord("dst_y2", f"{ty}" if ty != 0.0 else "0.0")
+        dx3 = _aff_coord("dst_x3", f"{tx}" if tx != 0.0 else "0.0")
         dy3_def = f"float(_h - 1) + {ty}" if ty != 0.0 else "float(_h - 1)"
-        dy3 = f"{safe_float(params['dst_y3'])}" if "dst_y3" in params else dy3_def
+        dy3 = _aff_coord("dst_y3", dy3_def)
 
         code = [
             f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
