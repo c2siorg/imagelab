@@ -650,6 +650,38 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Restoring noisy digitized film or vintage archival photographs",
     ],
   },
+  filtering_cartoonize: {
+    name: "Cartoonize",
+    description:
+      "Transforms photos into cel-shaded cartoon illustrations by smoothing flat regions with repeated bilateral filtering and overlaying crisp adaptive-threshold ink outlines.",
+    parameters: [
+      {
+        name: "Bilateral Passes",
+        description:
+          "Number of edge-preserving bilateral filter passes applied to flatten color regions. Range: 1 to 5. Default: 2.",
+      },
+      {
+        name: "Edge Block Size",
+        description:
+          "Odd neighborhood size used by adaptive thresholding to extract ink outlines. Range: 3 to 15. Default: 9.",
+      },
+      {
+        name: "Edge Contrast C",
+        description:
+          "Constant subtracted from the local mean during edge thresholding; higher values produce sparser ink lines. Range: 1 to 15. Default: 5.",
+      },
+      {
+        name: "Median Kernel",
+        description:
+          "Odd median blur kernel size applied before edge extraction to suppress small speckles. Range: 3 to 9. Default: 5.",
+      },
+    ],
+    formula: "I_cartoon = Bilateral^k(I) ∧ AdaptiveThresh(Median(Gray(I)))",
+    useCases: [
+      "Stylized comic/cel-shaded visual effects for creative pipelines and avatars.",
+      "Combining edge abstraction with color simplification for non-photorealistic rendering.",
+    ],
+  },
   filtering_stylization: {
     name: "Non-Photorealistic Stylization",
     description:
