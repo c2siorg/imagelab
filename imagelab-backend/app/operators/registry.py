@@ -1,4 +1,5 @@
 from app.operators.arithmetic.add_weighted import ArithmeticAddWeighted
+from app.operators.augmentation.chromatic_aberration import ChromaticAberration
 from app.operators.augmentation.cutout import Cutout
 from app.operators.augmentation.gaussian_noise import GaussianNoise
 from app.operators.augmentation.lens_distortion import LensDistortion
@@ -175,6 +176,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "augmentation_saltpeppernoise": SaltPepperNoise,
     "augmentation_sepiafilter": SepiaFilter,
     "augmentation_vignette": VignetteFilter,
+    "augmentation_chromaticaberration": ChromaticAberration,
     "filtering_gaborfilter": GaborFilter,
     "filtering_contourdetection": ContourDetection,
     # Detection
