@@ -180,6 +180,34 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     ],
   },
 
+  geometric_resizeimage: {
+    name: "Resize Image",
+    description:
+      "Resizes the image to fixed pixel dimensions. Unlike Scale Image, which uses multiplicative factors, this block takes an explicit target width and height.",
+    parameters: [
+      {
+        name: "Width",
+        description:
+          "Target width in pixels. Values below 1 fall back to the current image width. Default: 640.",
+      },
+      {
+        name: "Height",
+        description:
+          "Target height in pixels. Values below 1 fall back to the current image height. Default: 480.",
+      },
+      {
+        name: "Interpolation",
+        description:
+          "Resampling method. LINEAR is a good default; use AREA when shrinking, CUBIC or LANCZOS4 for high-quality enlargement, and NEAREST for speed.",
+      },
+    ],
+    useCases: [
+      "Standardizing differently sized images before comparison or analysis.",
+      "Creating thumbnails and fixed-size inputs for a model.",
+      "Enlarging a small crop for closer inspection.",
+    ],
+  },
+
   // --- Conversions ---
   imageconversions_grayimage: {
     name: "Color to Grayscale",
@@ -289,6 +317,138 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     useCases: [
       "Revealing detail in dark, underexposed photos without blowing out the highlights.",
       "Comparing a non-linear adjustment with the linear Brightness and Contrast block.",
+    ],
+  },
+
+  imageconversions_clahe: {
+    name: "CLAHE",
+    description:
+      "Applies Contrast Limited Adaptive Histogram Equalization to enhance local contrast. Color images are equalized on the lightness channel (L in LAB) to limit hue shifts, and alpha is preserved for BGRA inputs.",
+    parameters: [
+      {
+        name: "Clip Limit",
+        description:
+          "Contrast clipping threshold. Higher values allow more local contrast enhancement. Range: 0.1 to 40. Default: 2.0.",
+      },
+      {
+        name: "Tile Grid Size X",
+        description:
+          "Number of horizontal tiles used for local histograms. Range: 1 to 64. Default: 8.",
+      },
+      {
+        name: "Tile Grid Size Y",
+        description:
+          "Number of vertical tiles used for local histograms. Range: 1 to 64. Default: 8.",
+      },
+    ],
+    useCases: [
+      "Revealing detail in low-contrast, unevenly lit photos or medical images.",
+      "Preprocessing images for edge detection and segmentation.",
+      "Enhancing local texture without amplifying global noise as strongly as plain histogram equalization.",
+    ],
+  },
+  imageconversions_histogramequalization: {
+    name: "Histogram Equalization",
+    description:
+      "Stretches the image's intensity histogram to use the full 0-255 range, improving global contrast. It subtracts the lowest non-empty cumulative bin (CDF_min) first, matching OpenCV's equalizeHist. Grayscale inputs are equalized directly; color images are equalized on the luminance channel in YCrCb to avoid severe hue shifts. Alpha is preserved for BGRA inputs.",
+    parameters: [],
+    formula: "output = round((CDF(input) - CDF_min) × 255 / (pixel_count - CDF_min))",
+    useCases: [
+      "Brightening dark images whose detail is compressed into a narrow intensity range.",
+      "Preparing low-contrast images for thresholding or feature detection.",
+      "Comparing global equalization with the local, tile-based CLAHE block.",
+    ],
+  },
+  imageconversions_invertimage: {
+    name: "Invert Image",
+    description:
+      "Replaces each pixel value with its complement (255 - value) using a bitwise NOT. Both grayscale and color images are supported, and the alpha channel of a BGRA image is preserved.",
+    parameters: [],
+    formula: "output = 255 - input",
+    useCases: [
+      "Creating negative-style images for inspection or presentation.",
+      "Turning light-on-dark masks or text into the opposite polarity before processing.",
+    ],
+  },
+  imageconversions_bgrtohsv: {
+    name: "BGR to HSV",
+    description:
+      "Converts a BGR image to HSV color space, which separates hue and saturation from brightness. Grayscale inputs are promoted to BGR first, and BGRA inputs lose their alpha channel. Hue is represented in OpenCV's 0-179 range.",
+    parameters: [],
+    useCases: [
+      "Isolating or thresholding colors using hue and saturation.",
+      "Adjusting brightness independently through the V channel.",
+    ],
+  },
+  imageconversions_hsvtobgr: {
+    name: "HSV to BGR",
+    description:
+      "Converts an HSV image back to BGR display color. Grayscale inputs are promoted to BGR, and BGRA inputs lose their alpha channel.",
+    parameters: [],
+    useCases: [
+      "Returning to a viewable color image after HSV edits.",
+      "Finishing a color-segmentation pipeline before saving or drawing on the result.",
+    ],
+  },
+  imageconversions_bgrtolab: {
+    name: "BGR to LAB",
+    description:
+      "Converts BGR to the LAB color space, which separates lightness (L) from two color-opponent channels (a and b) and approximates human color perception. Grayscale inputs are promoted to BGR first, and BGRA inputs lose their alpha channel.",
+    parameters: [],
+    useCases: [
+      "Adjusting lightness or color without shifting all channels together.",
+      "Performing perceptual color comparisons and segmentation.",
+    ],
+  },
+  imageconversions_labtobgr: {
+    name: "LAB to BGR",
+    description:
+      "Converts a LAB image back to BGR display color. Grayscale inputs are promoted to BGR, and BGRA inputs lose their alpha channel.",
+    parameters: [],
+    useCases: [
+      "Returning to a normal color image after processing LAB channels.",
+      "Finishing filters that operate on lightness and chroma separately.",
+    ],
+  },
+  imageconversions_bgrtoycrcb: {
+    name: "BGR to YCrCb",
+    description:
+      "Converts BGR to YCrCb, separating luminance (Y) from the red-difference and blue-difference chroma channels. Grayscale inputs are promoted to BGR first, and BGRA inputs lose their alpha channel.",
+    parameters: [],
+    useCases: [
+      "Processing brightness and color independently, for example in histogram equalization.",
+      "Color-space analysis and chroma-based segmentation.",
+    ],
+  },
+  imageconversions_ycrcbtobgr: {
+    name: "YCrCb to BGR",
+    description:
+      "Converts a YCrCb image back to BGR display color. Grayscale inputs are promoted to BGR, and BGRA inputs lose their alpha channel.",
+    parameters: [],
+    useCases: [
+      "Returning to a viewable color image after editing luminance or chroma.",
+      "Finishing a pipeline that processed YCrCb channels separately.",
+    ],
+  },
+  imageconversions_brightnessandcontrast: {
+    name: "Brightness and Contrast",
+    description:
+      "Adjusts lightness with an additive brightness offset and a multiplicative contrast scale. For BGRA images, only the BGR channels are adjusted and alpha is preserved.",
+    parameters: [
+      {
+        name: "Brightness",
+        description: "Additive offset applied to every pixel. Range: -100 to 100. Default: 0.",
+      },
+      {
+        name: "Contrast",
+        description:
+          "Multiplier around mid-gray. 1.0 leaves contrast unchanged, values below 1 flatten it, and values above 1 increase it. Range: 0.0 to 3.0. Default: 1.0.",
+      },
+    ],
+    formula: "output = clip(contrast × (input - 128) + 128 + brightness, 0, 255)",
+    useCases: [
+      "Lifting dark photos or reducing harsh contrast in overexposed scenes.",
+      "Preparing an image before thresholding by expanding or compressing its intensity range.",
     ],
   },
 
@@ -841,6 +1001,101 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     ],
   },
 
+  filtering_gaborfilter: {
+    name: "Gabor Filter",
+    description:
+      "Applies a Gabor filter: a Gaussian envelope multiplied by a sinusoidal wave, making it sensitive to texture at a chosen orientation and frequency. The response magnitude is normalized and returned as a BGR visualization. Grayscale inputs are accepted, and BGRA alpha is dropped.",
+    parameters: [
+      {
+        name: "Kernel Size",
+        description:
+          "Size of the filter window in pixels. Even values are rounded down to an odd size and the value is capped at 31. Default: 21.",
+      },
+      {
+        name: "Sigma",
+        description:
+          "Width of the Gaussian envelope. Larger values capture broader texture. Default: 5.0.",
+      },
+      {
+        name: "Theta",
+        description:
+          "Orientation in degrees (0 to 180). 0 responds most strongly to vertical structure (such as vertical stripes or edges), while 90 responds to horizontal structure. Default: 0.",
+      },
+      {
+        name: "Lambda",
+        description:
+          "Wavelength of the sinusoidal wave. Larger values target coarser texture. Default: 10.0.",
+      },
+      {
+        name: "Gamma",
+        description:
+          "Aspect ratio of the Gaussian envelope. Values below 1 stretch the filter along its orientation. Default: 0.5.",
+      },
+    ],
+    useCases: [
+      "Detecting oriented textures such as wood grain, fabric, and fingerprints.",
+      "Finding dominant edge orientations for surface inspection.",
+      "Filtering image content by frequency and direction before classification.",
+    ],
+  },
+  filtering_contourdetection: {
+    name: "Contour Detection",
+    description:
+      "Finds contours in a single-channel image and draws them over a copy of the input. Non-zero pixels are treated as foreground, so threshold or edge-detect the image first for predictable results. Grayscale inputs become BGR when rendered, and BGRA alpha is preserved.",
+    parameters: [
+      {
+        name: "Mode",
+        description:
+          "Contour retrieval mode: External returns only outer contours; Tree also returns nested contours.",
+      },
+      {
+        name: "Method",
+        description:
+          "Contour approximation: Simple compresses straight segments to save points; None stores every boundary point.",
+      },
+      {
+        name: "Color",
+        description: "Hex color used to draw the contours. Default: #00ff00 (green).",
+      },
+      {
+        name: "Thickness",
+        description: "Stroke width in pixels. Range: 1 to 50. Default: 2.",
+      },
+    ],
+    useCases: [
+      "Measuring and outlining objects in a binary mask.",
+      "Visualizing shapes after thresholding, edge detection, or color segmentation.",
+      "Extracting object boundaries for shape analysis.",
+    ],
+  },
+  filtering_cannyedge: {
+    name: "Canny Edge Detection",
+    description:
+      "Detects edges with the Canny algorithm: gradient magnitude is thresholded with hysteresis, and the result is returned as a BGR image of white edges on black. Color inputs are converted to grayscale; BGRA alpha is dropped.",
+    parameters: [
+      {
+        name: "Threshold 1",
+        description:
+          "Lower hysteresis threshold. Any gradient below this is rejected. Default: 100.",
+      },
+      {
+        name: "Threshold 2",
+        description:
+          "Upper hysteresis threshold. Strong gradients above this start an edge. Default: 200.",
+      },
+      {
+        name: "Aperture Size",
+        description:
+          "Sobel kernel size used for gradients (3, 5, or 7). Larger apertures respond to stronger gradients, so larger threshold values are usually needed. Default: 3.",
+      },
+    ],
+    useCases: [
+      "Extracting object boundaries before contour detection or shape analysis.",
+      "Preparing a binary edge map for Hough line or circle detection.",
+      "Detecting structural edges for inspection and feature extraction.",
+    ],
+  },
+
   // --- Thresholding ---
   thresholding_adaptivethreshold: {
     name: "Adaptive Threshold",
@@ -1279,6 +1534,63 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     ],
   },
 
+  augmentation_gaussiannoise: {
+    name: "Gaussian Noise",
+    description:
+      "Adds independent Gaussian noise to each pixel channel, simulating random sensor noise. BGRA alpha is preserved and is not noised. The block's noise generator is unseeded, so repeated runs vary.",
+    parameters: [
+      {
+        name: "Mean",
+        description:
+          "Average additive offset. 0 adds unbiased noise. Range: -127 to 127. Default: 0.",
+      },
+      {
+        name: "Sigma",
+        description:
+          "Standard deviation of the noise; higher values produce stronger grain. Range: 1 to 255. Default: 25.",
+      },
+    ],
+    formula: "output = clip(input + N(mean, sigma), 0, 255)",
+    useCases: [
+      "Teaching and testing denoising filters such as Gaussian and bilateral blur.",
+      "Augmenting training data to make models more robust to sensor noise.",
+      "Simulating noisy cameras or low-light acquisition.",
+    ],
+  },
+  augmentation_saltpeppernoise: {
+    name: "Salt & Pepper Noise",
+    description:
+      "Randomly replaces a fraction of pixels with white (salt) or black (pepper), split evenly between the two. BGRA alpha is preserved and is not corrupted.",
+    parameters: [
+      {
+        name: "Density",
+        description:
+          "Fraction of pixels affected, from 0 to 1. For example, 0.05 corrupts about 5% of pixels. Default: 0.05.",
+      },
+    ],
+    useCases: [
+      "Demonstrating why a median blur removes impulse noise while an averaging blur spreads it.",
+      "Testing robustness of preprocessing pipelines to corrupted pixels.",
+      "Simulating transmission errors or defective sensor elements.",
+    ],
+  },
+  augmentation_sepiafilter: {
+    name: "Sepia Filter",
+    description:
+      "Applies a sepia color matrix to produce a warm, brownish tone. Intensity blends between the original image and the full sepia result. Grayscale inputs are promoted to BGR, and BGRA alpha is preserved.",
+    parameters: [
+      {
+        name: "Intensity",
+        description:
+          "Strength of the sepia effect. 0 leaves the image unchanged and 1 applies the full sepia transformation. Range: 0 to 1. Default: 1.0.",
+      },
+    ],
+    useCases: [
+      "Creating a vintage or nostalgic look.",
+      "Demonstrating color-matrix transformations and image blending.",
+    ],
+  },
+
   // --- Detection ---
   detection_facedetection: {
     name: "Face Detection",
@@ -1597,6 +1909,80 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Generating foreground segmentation masks for downstream compositing.",
     ],
   },
+  segmentation_watershed: {
+    name: "Watershed Segmentation",
+    description:
+      "Separates touching regions with the watershed algorithm. The image is thresholded with Otsu's method, foreground markers are derived from a distance transform, and watershed boundaries are drawn in red. It assumes darker foreground objects on a lighter background, such as cells or text; color and grayscale inputs are returned as BGR, and BGRA alpha is dropped.",
+    parameters: [
+      {
+        name: "Foreground Threshold",
+        description:
+          "Fraction of the image's maximum distance-transform value above which pixels seed a watershed marker. Lower values create larger markers that can merge touching objects; higher values create smaller markers, which can split touching objects into more regions and leave small objects without a marker. Range: 0.1 to 0.9. Default: 0.5.",
+      },
+    ],
+    useCases: [
+      "Splitting touching cells or particles in microscopy images.",
+      "Separating adjacent foreground regions before counting or measurement.",
+      "Demonstrating marker-controlled segmentation.",
+    ],
+  },
+  segmentation_kmeans: {
+    name: "K-Means Segmentation",
+    description:
+      "Groups pixels into K color clusters and replaces each pixel with its cluster center, producing a posterized image. The seed fixes OpenCV's random cluster initialization, so the same settings and image give repeatable results. Color images are processed in BGR; grayscale inputs are promoted to BGR, and BGRA alpha is dropped.",
+    parameters: [
+      {
+        name: "Number of Clusters",
+        description: "K, the number of color groups. Range: 2 to 10. Default: 3.",
+      },
+      {
+        name: "Max Iterations",
+        description:
+          "Maximum number of k-means refinement iterations. Range: 1 to 500. Default: 100.",
+      },
+      {
+        name: "Epsilon",
+        description:
+          "Convergence tolerance: stop when cluster centers move less than this value. Range: 0.01 to 10.0. Default: 0.2.",
+      },
+      {
+        name: "Seed",
+        description:
+          "Seed for deterministic cluster initialization. Range: 0 to 99999. Change it when you want a different starting configuration. Default: 0.",
+      },
+    ],
+    useCases: [
+      "Simplifying an image into dominant color regions.",
+      "Color quantization and palette reduction.",
+      "Segmenting objects by color before further analysis.",
+    ],
+  },
+  segmentation_meanshift: {
+    name: "Mean Shift Segmentation",
+    description:
+      "Groups nearby pixels with similar colors using mean-shift filtering, producing flatter regions while keeping edges. Color images are processed in BGR; grayscale inputs are promoted to BGR and BGRA alpha is dropped. Large images are processed at a reduced size for speed and then resized back.",
+    parameters: [
+      {
+        name: "Spatial Radius",
+        description: "Spatial neighborhood radius in pixels. Range: 1 to 200. Default: 21.",
+      },
+      {
+        name: "Color Radius",
+        description:
+          "Color-distance tolerance. Larger values merge more colors into each region. Range: 1 to 300. Default: 51.",
+      },
+      {
+        name: "Max Level",
+        description: "Pyramid depth used for multi-scale processing. Range: 0 to 4. Default: 1.",
+      },
+    ],
+    useCases: [
+      "Edge-preserving smoothing and posterization.",
+      "Simplifying textured images before segmentation or detection.",
+      "Preprocessing for object-counting and region-analysis tasks.",
+    ],
+  },
+
   transformation_convexhull: {
     name: "Convex Hull & Defect Analysis",
     description:
@@ -1794,6 +2180,67 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     useCases: [
       "Understanding that blurring removes high frequencies and edge detection keeps them.",
       "Comparing the ringing of an ideal filter with a smooth Gaussian filter.",
+    ],
+  },
+  // --- Advanced Control Flow ---
+  macro_blend: {
+    name: "Parallel Blend",
+    description:
+      "Runs two nested operator branches on the same input image, then blends their resulting images with a weighted sum. Branch 2 (Op 2) is resized to match Branch 1 (Op 1) when needed, and differing channel counts are promoted to preserve color or alpha information.",
+    parameters: [
+      {
+        name: "Alpha",
+        description:
+          "Weight applied to Branch 1 (Op 1). The value ranges from 0.0 to 1.0 and defaults to 0.5.",
+        type: "number",
+        default: "0.5",
+      },
+      {
+        name: "Branch 1 (Op 1)",
+        description: "Operator pipeline that produces the first image in the blend.",
+      },
+      {
+        name: "Branch 2 (Op 2)",
+        description: "Operator pipeline that produces the second image in the blend.",
+      },
+    ],
+    formula: "output = alpha × Branch 1 (Op 1) + (1 - alpha) × Branch 2 (Op 2)",
+    useCases: [
+      "Combining a filtered or enhanced image with the original image at adjustable strength.",
+      "Producing gradual comparisons or overlays between two alternative processing branches.",
+    ],
+  },
+  macro_if_else: {
+    name: "Conditional (If/Else)",
+    description:
+      "Evaluates a metric of the current image and runs one of two nested operator branches. Mean brightness uses the average grayscale intensity, while width and height use the image dimensions.",
+    parameters: [
+      {
+        name: "Metric",
+        description: "Image property to compare: Mean Brightness, Width, or Height.",
+      },
+      {
+        name: "Comparator",
+        description: "Comparison operator: greater than (>), less than (<), or equal to (==).",
+      },
+      {
+        name: "Threshold",
+        description: "Value against which the selected metric is compared. Default: 128.",
+        type: "number",
+        default: "128",
+      },
+      {
+        name: "Then (If Branch)",
+        description: "Operator pipeline to run when the condition is true.",
+      },
+      {
+        name: "Else (Else Branch)",
+        description: "Operator pipeline to run when the condition is false.",
+      },
+    ],
+    useCases: [
+      "Routing bright and dark images through different enhancement pipelines.",
+      "Applying one processing strategy to wide or tall images and another to the rest.",
     ],
   },
   restoration_dehaze: {
