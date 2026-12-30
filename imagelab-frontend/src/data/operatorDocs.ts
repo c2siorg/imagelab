@@ -379,7 +379,12 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     name: "Simple Blur",
     description:
       "Smoothes an image using a normalized box filter. Replaces each pixel with the average of its neighbors.",
-    parameters: [{ name: "Kernel Size (KSize)", description: "Size of the averaging box." }],
+    parameters: [
+      {
+        name: "Kernel Size (KSize)",
+        description: "Width and height of the averaging box. Range: 1 to 99. Default: 3.",
+      },
+    ],
     formula: "K = 1/(width * height) * [1 ... 1] matrix",
     useCases: ["Removing camera noise, softening image features."],
   },
@@ -388,7 +393,10 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     description:
       "Blurs an image using a Gaussian filter. Highly effective at removing Gaussian noise from the image.",
     parameters: [
-      { name: "Kernel Size", description: "Dimensions of the kernel. Must be positive and odd." },
+      {
+        name: "Kernel Size",
+        description: "Dimensions of the kernel. Must be odd. Range: 1 to 99. Default: 1.",
+      },
       { name: "SigmaX / SigmaY", description: "Gaussian kernel standard deviation in X/Y axes." },
     ],
     formula: "G(x,y) = (1/(2 * π * σ^2)) * e^(-(x^2 + y^2) / (2 * σ^2))",
@@ -522,7 +530,10 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Blurs an image using a box filter convolution. Similar to normalized blur but can be unnormalized.",
     parameters: [
       { name: "Depth", description: "Output image depth." },
-      { name: "Kernel Size", description: "Dimensions of the filter." },
+      {
+        name: "Kernel Size",
+        description: "Width and height of the filter. Range: 1 to 99. Default: 50.",
+      },
     ],
     useCases: ["Fast integral image calculation, crude smoothing."],
   },

@@ -20,9 +20,9 @@ export const filteringBlocks = [
     type: "filtering_boxfilter",
     message0: "Apply box filter with width %1 %2 , height %3 , depth %4 , pointX %5 , pointY %6",
     args0: [
-      { type: "field_number", name: "width", value: 50, min: 1 },
+      { type: "field_number", name: "width", value: 50, min: 1, max: 99 },
       { type: "input_dummy" },
-      { type: "field_number", name: "height", value: 50, min: 1 },
+      { type: "field_number", name: "height", value: 50, min: 1, max: 99 },
       { type: "field_number", name: "depth", value: -1, min: -1, precision: 1 },
       { type: "field_number", name: "point_x", value: -1, min: -1 },
       { type: "field_number", name: "point_y", value: -1, min: -1 },

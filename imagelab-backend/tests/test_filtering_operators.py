@@ -77,6 +77,16 @@ class TestBilateralFilter:
 
 
 class TestBoxFilter:
+    def test_kernel_size_at_max_is_accepted(self, color_image):
+        result = BoxFilter({"width": 99, "height": 99}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("name", ["width", "height"])
+    @pytest.mark.parametrize("size", [100, 100_001])
+    def test_kernel_size_above_max_raises_value_error(self, color_image, name, size):
+        with pytest.raises(ValueError, match=f"'{name}' must be at most 99, got {size}"):
+            BoxFilter({name: size}).compute(color_image)
+
     def test_default_params_output_shape(self, color_image):
         result = BoxFilter({"depth": -1}).compute(color_image)
         assert result.shape == color_image.shape

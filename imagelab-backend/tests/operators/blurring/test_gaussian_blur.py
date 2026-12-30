@@ -70,6 +70,16 @@ class TestGaussianBlurInvalidInput:
         with pytest.raises(ValueError):
             GaussianBlur({"widthSize": 4, "heightSize": 4}).compute(image)
 
+    def test_kernel_size_at_max_is_accepted(self, image):
+        result = GaussianBlur({"widthSize": 99, "heightSize": 99}).compute(image)
+        assert result.shape == image.shape
+
+    @pytest.mark.parametrize("name", ["widthSize", "heightSize"])
+    @pytest.mark.parametrize("size", [100, 101, 1001])
+    def test_kernel_size_above_max_raises_value_error(self, image, name, size):
+        with pytest.raises(ValueError, match=f"'{name}' must be at most 99, got {size}"):
+            GaussianBlur({name: size}).compute(image)
+
     def test_single_channel_3d_preserves_shape(self):
         hw1 = np.full((12, 16, 1), 128, dtype=np.uint8)
         result = GaussianBlur({"widthSize": 3, "heightSize": 3}).compute(hw1)

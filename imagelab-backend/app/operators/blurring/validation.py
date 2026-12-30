@@ -10,12 +10,18 @@ Validators:
   validate_positive_odd_kernel_size - used by GaussianBlur (widthSize, heightSize)
   validate_median_kernel_size       - used by MedianBlur (kernelSize)
   validate_anchor_point             - used by Blur (pointX, pointY)
+  validate_max_value                - used by Blur, GaussianBlur (widthSize, heightSize)
 """
 
 # cv2.medianBlur counts pixels in 16-bit histogram buckets for 8-bit images.
 # Above 255 (255 * 255 = 65025) a bucket overflows, and the call either fails
 # with an OpenCV assertion or returns wrong pixel values.
 MEDIAN_MAX_KERNEL_SIZE = 255
+
+# Blur, Gaussian Blur and Box Filter have no OpenCV limit, but Gaussian Blur gets
+# slower and all three use more memory as the kernel grows. 99 matches the
+# Erosion and Dilation kernel limit.
+BLUR_MAX_KERNEL_SIZE = 99
 
 
 def _require_int(value: object, name: str) -> None:
@@ -101,3 +107,31 @@ def validate_anchor_point(value: int, kernel_dim: int, name: str) -> None:
         f"'{name}' must be -1 (centre) or between 0 and {kernel_dim - 1} "
         f"for a kernel size of {kernel_dim}, got {value}."
     )
+
+
+def validate_max_value(value: int, max_value: int, name: str) -> None:
+    """Raise ValueError if value is above max_value.
+
+    Some parameters have no OpenCV limit but get slower or use more memory as
+    they grow. A very large Gaussian Blur kernel or Bilateral filterSize takes
+    seconds to minutes, a very large Blur or Box Filter kernel uses gigabytes of
+    memory, and a very large Erosion or Dilation kernelSize or iteration count
+    makes OpenCV build a huge kernel that uses gigabytes of memory or fails to
+    allocate.
+
+    Used by Blur and GaussianBlur for widthSize and heightSize, by BoxFilter for
+    width and height, by BilateralFilter for filterSize and by Erosion and
+    Dilation for kernelSize and iteration.
+
+    Args:
+        value: The value to validate.
+        max_value: The largest allowed value.
+        name: The parameter name (for error messages).
+
+    Raises:
+        TypeError: If value is not an int.
+        ValueError: If value is greater than max_value.
+    """
+    _require_int(value, name)
+    if value > max_value:
+        raise ValueError(f"'{name}' must be at most {max_value}, got {value}.")
