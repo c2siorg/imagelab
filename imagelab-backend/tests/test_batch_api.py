@@ -365,14 +365,14 @@ async def test_run_batch_job_processes_video_streaming_to_silent_mp4(temp_jobs_d
         if summary_data["current_frame"] >= 1:
             progress_saved.set()
 
-    def process_video_after_progress(job_id, filename, graph, progress_callback):
+    def process_video_after_progress(job_id, filename, graph, progress_callback, *args, **kwargs):
         # Progress for a finished file is dropped, so hold this tiny video until its first frame's update is saved.
         def report(current_frame, total_frames_estimate):
             progress_callback(current_frame, total_frames_estimate)
             if current_frame >= 1:
                 progress_saved.wait(timeout=5)
 
-        return process_video(job_id, filename, graph, report)
+        return process_video(job_id, filename, graph, report, *args, **kwargs)
 
     monkeypatch.setattr(batch_executor, "write_summary_atomic", record_summary)
     monkeypatch.setattr(batch_executor, "_process_video_file", process_video_after_progress)
