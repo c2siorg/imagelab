@@ -601,6 +601,8 @@ def test_pipeline_routes_reject_macro_ids_and_preserve_in_use_macro(client):
         client.get(f"/api/pipelines/{macro_id}/versions/1"),
         client.post(f"/api/pipelines/{macro_id}/restore/1"),
         client.post(f"/api/pipelines/{macro_id}/share", json={"version_number": 1, "permission": "view"}),
+        client.get(f"/api/pipelines/{macro_id}/shares"),
+        client.delete(f"/api/pipelines/{macro_id}/shares/{uuid.uuid4()}"),
     ]
     for res in responses:
         assert res.status_code == 404
@@ -667,3 +669,61 @@ def test_cors_preflight_succeeds_even_when_rate_limited(client):
     )
     assert preflight.status_code == 200
     assert preflight.headers.get("access-control-allow-origin") == allowed_origin
+
+
+def test_list_and_revoke_pipeline_shares(client):
+    create_a = client.post(
+        "/api/pipelines/",
+        json={"name": "Pipeline A", "workspace_json": {}, "pipeline_json": {}, "change_note": "v1"},
+    )
+    assert create_a.status_code == 201
+    pipeline_a_id = create_a.json()["pipeline_id"]
+
+    create_b = client.post(
+        "/api/pipelines/",
+        json={"name": "Pipeline B", "workspace_json": {}, "pipeline_json": {}, "change_note": "v1"},
+    )
+    assert create_b.status_code == 201
+    pipeline_b_id = create_b.json()["pipeline_id"]
+
+    past_expiry = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    active_res = client.post(
+        f"/api/pipelines/{pipeline_a_id}/share",
+        json={"version_number": 1, "permission": "edit"},
+    )
+    expired_res = client.post(
+        f"/api/pipelines/{pipeline_a_id}/share",
+        json={"version_number": 1, "permission": "view", "expires_at": past_expiry},
+    )
+    assert active_res.status_code == 201
+    assert expired_res.status_code == 201
+    active_token = active_res.json()["token"]
+    expired_token = expired_res.json()["token"]
+
+    list_res = client.get(f"/api/pipelines/{pipeline_a_id}/shares")
+    assert list_res.status_code == 200
+    shares = list_res.json()
+    assert len(shares) == 2
+    for share in shares:
+        assert "token_hash" not in share
+        assert "token" not in share
+        assert share["version_number"] == 1
+
+    active_entry = next(s for s in shares if s["permission"] == "edit")
+    expired_entry = next(s for s in shares if s["permission"] == "view")
+    assert active_entry["is_expired"] is False
+    assert expired_entry["is_expired"] is True
+
+    # Cross-pipeline revoke must fail with 404
+    cross_res = client.delete(f"/api/pipelines/{pipeline_b_id}/shares/{active_entry['id']}")
+    assert cross_res.status_code == 404
+
+    # Revoking active share invalidates only that token
+    revoke_res = client.delete(f"/api/pipelines/{pipeline_a_id}/shares/{active_entry['id']}")
+    assert revoke_res.status_code == 204
+    assert client.get(f"/api/share/{active_token}").status_code == 404
+    assert client.get(f"/api/share/{expired_token}").status_code == 403
+    assert client.get(f"/api/pipelines/{pipeline_a_id}").status_code == 200
+
+    # Second delete returns 404
+    assert client.delete(f"/api/pipelines/{pipeline_a_id}/shares/{active_entry['id']}").status_code == 404
