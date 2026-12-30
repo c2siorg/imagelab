@@ -383,6 +383,9 @@ def _validate_graph(
             outputs[node_id] = channel_values[0] if node_type == "macro_if_else" else max(channel_values)
         elif node_type == "thresholding_percentile":
             outputs[node_id] = 4 if primary == 4 else 1
+        elif node_type == "filtering_dog":
+            mode = str(node.params.get("output_mode", "GRAYSCALE")).upper()
+            outputs[node_id] = primary if (mode == "PRESERVE_CHANNELS" or primary == 4) else 1
         elif node_type in GRAY_TO_BGR_OPERATORS:
             outputs[node_id] = 3 if primary == 1 else primary
         else:

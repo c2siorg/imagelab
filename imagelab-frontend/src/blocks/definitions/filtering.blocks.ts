@@ -115,6 +115,47 @@ export const filteringBlocks = [
     tooltip: "Applies image sharpening to enhance edges and details",
   },
   {
+    type: "filtering_dog",
+    message0:
+      "Difference of Gaussians %1 Sigma Low %2 Sigma High %3 %4 Kernel Size (0=auto) %5 Normalize %6 %7 Output %8",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_number",
+        name: "sigma_low",
+        value: 1.0,
+        min: 0.3,
+        max: 15.0,
+        precision: 0.1,
+      },
+      {
+        type: "field_number",
+        name: "sigma_high",
+        value: 2.5,
+        min: 0.5,
+        max: 25.0,
+        precision: 0.1,
+      },
+      { type: "input_dummy" },
+      { type: "field_number", name: "ksize", value: 0, min: 0, max: 31 },
+      { type: "field_checkbox", name: "normalize", checked: true },
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "output_mode",
+        options: [
+          ["Grayscale", "GRAYSCALE"],
+          ["Preserve Channels", "PRESERVE_CHANNELS"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "filtering_style",
+    tooltip:
+      "Band-pass and edge enhancement filter that subtracts a wider Gaussian blur (Sigma High) from a narrower Gaussian blur (Sigma Low).",
+  },
+  {
     type: "filtering_unsharpmask",
     message0: "Apply Unsharp Mask %1 Kernel size %2 %3 Sigma %4 %5 Amount %6 %7 Threshold %8",
     args0: [

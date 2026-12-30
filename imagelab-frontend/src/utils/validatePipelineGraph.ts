@@ -314,6 +314,9 @@ export function validatePipelineGraph(
         outputs[nodeId] = (node.params?.outputMode as string) === "masked_image" ? primary : 1;
       } else if (nodeType === "thresholding_percentile") {
         outputs[nodeId] = primary === 4 ? 4 : 1;
+      } else if (nodeType === "filtering_dog") {
+        const mode = String(node.params?.output_mode ?? "GRAYSCALE").toUpperCase();
+        outputs[nodeId] = mode === "PRESERVE_CHANNELS" || primary === 4 ? primary : 1;
       } else if (
         nodeType === "detection_cornerdetection" ||
         nodeType === "detection_orb" ||
