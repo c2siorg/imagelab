@@ -118,4 +118,24 @@ def test_execution_history_can_be_deleted(client: TestClient, sample_image_b64: 
 
 def test_execution_history_missing_record_returns_404(client: TestClient):
     assert client.get(f"{HISTORY_URL}/does-not-exist").status_code == 404
+
+
+def test_execution_history_clear_filtered_and_all(client: TestClient, sample_image_b64: str):
+    _execute(client, sample_image_b64, [GRAY_STEP])
+    _execute(client, sample_image_b64, [GRAY_STEP])
+    _execute(client, sample_image_b64, [{"type": "not_a_real_operator", "block_id": "bad", "params": {}}])
+
+    cleared_failed = client.delete(HISTORY_URL, params={"success": "false"})
+    assert cleared_failed.status_code == 200
+    assert cleared_failed.json() == {"deleted": 1}
+    assert client.get(HISTORY_URL).json()["total"] == 2
+
+    cleared_all = client.delete(HISTORY_URL)
+    assert cleared_all.status_code == 200
+    assert cleared_all.json() == {"deleted": 2}
+    assert client.get(HISTORY_URL).json()["total"] == 0
+
+    cleared_empty = client.delete(HISTORY_URL)
+    assert cleared_empty.status_code == 200
+    assert cleared_empty.json() == {"deleted": 0}
     assert client.delete(f"{HISTORY_URL}/does-not-exist").status_code == 404
