@@ -37,6 +37,15 @@ export interface SharedPipeline {
   permission: "view" | "clone" | "edit";
 }
 
+export interface PipelineShareSummary {
+  id: string;
+  version_number: number;
+  permission: "view" | "clone" | "edit";
+  expires_at: string | null;
+  created_at: string;
+  is_expired: boolean;
+}
+
 // API functions
 export async function createPipeline(payload: {
   name: string;
@@ -124,6 +133,31 @@ export async function restoreVersion(
 }
 
 // Sharing API functions
+export async function listPipelineShares(
+  pipelineId: string,
+  signal?: AbortSignal,
+): Promise<PipelineShareSummary[]> {
+  const response = await fetch(
+    `${API_URL}/api/pipelines/${encodeURIComponent(pipelineId)}/shares`,
+    { signal },
+  );
+  if (!response.ok) {
+    throw new Error("Failed to list share links");
+  }
+  return response.json();
+}
+
+export async function revokePipelineShare(pipelineId: string, shareId: string): Promise<void> {
+  const response = await fetch(
+    `${API_URL}/api/pipelines/${encodeURIComponent(pipelineId)}/shares/${encodeURIComponent(shareId)}`,
+    { method: "DELETE" },
+  );
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(formatApiError(errorData.detail, "Failed to revoke share link"));
+  }
+}
+
 export async function createShareToken(
   pipelineId: string,
   payload: {

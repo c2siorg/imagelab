@@ -102,6 +102,15 @@ class ShareTokenOut(BaseModel):
     token: str
 
 
+class ShareSummaryOut(BaseModel):
+    id: uuid.UUID
+    version_number: int
+    permission: str
+    expires_at: datetime | None
+    created_at: datetime
+    is_expired: bool
+
+
 class ShareLookupOut(BaseModel):
     pipeline_id: uuid.UUID
     pipeline_name: str
@@ -160,18 +169,23 @@ def _build_version(
     return version
 
 
+def _is_share_expired(share: PipelineShare, now: datetime) -> bool:
+    if share.expires_at is None:
+        return False
+    expires_at = share.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    return expires_at < now
+
+
 def _get_active_share(session: Session, token: str) -> PipelineShare:
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     share = session.exec(select(PipelineShare).where(PipelineShare.token_hash == token_hash)).first()
     if share is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=INVALID_SHARE_DETAIL)
 
-    if share.expires_at is not None:
-        expires_at = share.expires_at
-        if expires_at.tzinfo is None:
-            expires_at = expires_at.replace(tzinfo=UTC)
-        if expires_at < datetime.now(UTC):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Share token has expired")
+    if _is_share_expired(share, datetime.now(UTC)):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Share token has expired")
 
     return share
 
@@ -456,6 +470,54 @@ def share_pipeline(
         session.rollback()
         logger.exception("Failed to create share link")
         raise HTTPException(status_code=500, detail="Internal error") from exc
+
+
+# GET /api/pipelines/{pipeline_id}/shares
+@router.get(
+    "/{pipeline_id}/shares",
+    response_model=list[ShareSummaryOut],
+    summary="List share links for a pipeline (newest first)",
+)
+def list_pipeline_shares(pipeline_id: uuid.UUID, session: SessionDep) -> list[ShareSummaryOut]:
+    _get_pipeline_or_404(session, pipeline_id)
+    now = datetime.now(UTC)
+    rows = session.exec(
+        select(PipelineShare, PipelineVersion.version_number)
+        .join(PipelineVersion, PipelineShare.pipeline_version_id == PipelineVersion.id)
+        .where(PipelineShare.pipeline_id == pipeline_id)
+        .order_by(PipelineShare.created_at.desc())  # type: ignore[attr-defined]
+    ).all()
+    return [
+        ShareSummaryOut(
+            id=share.id,
+            version_number=version_number,
+            permission=share.permission,
+            expires_at=share.expires_at,
+            created_at=share.created_at,
+            is_expired=_is_share_expired(share, now),
+        )
+        for share, version_number in rows
+    ]
+
+
+# DELETE /api/pipelines/{pipeline_id}/shares/{share_id}
+@router.delete(
+    "/{pipeline_id}/shares/{share_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revoke a share link for a pipeline",
+)
+def revoke_pipeline_share(pipeline_id: uuid.UUID, share_id: uuid.UUID, session: SessionDep) -> None:
+    _get_pipeline_or_404(session, pipeline_id)
+    share = session.exec(
+        select(PipelineShare).where(
+            PipelineShare.id == share_id,
+            PipelineShare.pipeline_id == pipeline_id,
+        )
+    ).first()
+    if share is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share link not found")
+    session.delete(share)
+    session.commit()
 
 
 # GET /api/share/{token}
