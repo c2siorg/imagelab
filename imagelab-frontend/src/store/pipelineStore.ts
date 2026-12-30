@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { cancelActivePipelineRun } from "../utils/pipelineCancellation";
 import * as Blockly from "blockly";
 import { categories } from "../blocks/categories";
 import { clearPersistedImage, saveImageState } from "../hooks/imagePersistence";
@@ -174,6 +175,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       shareToken: null,
     }),
   setOriginalImage: (image, format, filename = null) => {
+    cancelActivePipelineRun();
     imageLabelSyncListeners.forEach((listener) => listener(filename));
     saveImageState({ image, format, filename });
     set({
@@ -190,6 +192,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       activeStepAnalysis: null,
       activeStepHistogram: null,
       workspaceDirty: false,
+      isExecuting: false,
       error: null,
       timings: null,
     });
@@ -244,6 +247,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     };
   },
   clearImage: () => {
+    cancelActivePipelineRun();
     imageResetListeners.forEach((listener) => listener());
     imageLabelSyncListeners.forEach((listener) => listener(null));
     clearPersistedImage();
@@ -262,6 +266,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       activeStepHistogram: null,
       isInspectingStep: false,
       workspaceDirty: false,
+      isExecuting: false,
       error: null,
       errorStep: null,
       timings: null,
@@ -297,6 +302,7 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
     });
   },
   reset: () => {
+    cancelActivePipelineRun();
     imageResetListeners.forEach((listener) => listener());
     imageLabelSyncListeners.forEach((listener) => listener(null));
     imageResetListeners.clear();

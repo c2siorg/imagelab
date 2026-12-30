@@ -7,6 +7,7 @@ from app.models.graph import GraphCycleError, PipelineGraph
 from app.models.persistence import Pipeline, PipelineVersion
 from app.models.pipeline import PipelineRequest
 from app.services.graph_engine import (
+    OPERATOR_PORT_SPECS,
     GraphTypeError,
     _coerce_graph,
     compile_graph,
@@ -612,3 +613,52 @@ def test_conditional_with_matching_outputs_still_validates_channels():
     )
     with pytest.raises(GraphTypeError, match="expected channels in \\[3, 4\\], got 1 channels"):
         compile_graph(graph, input_channels=3)
+@pytest.mark.parametrize(
+    ("op_type", "params", "input_channels", "next_type"),
+    [
+        ("filtering_emboss", {"grayscale": "TRUE"}, 3, "thresholding_otsuthreshold"),
+        ("filtering_emboss", {"grayscale": True}, 3, "thresholding_adaptivethreshold"),
+        ("filtering_emboss", {"grayscale": "TRUE"}, 4, "imageconversions_grayimage"),
+        ("filtering_emboss", {"grayscale": "FALSE"}, 3, "imageconversions_grayimage"),
+        ("segmentation_grabcut", {"output_mode": "OVERLAY"}, 1, "imageconversions_grayimage"),
+        ("segmentation_grabcut", {"output_mode": "FOREGROUND"}, 1, "thresholding_otsuthreshold"),
+        ("segmentation_grabcut", {"output_mode": "MASK"}, 1, "thresholding_otsuthreshold"),
+    ],
+)
+def test_parameter_dependent_output_channels_match_the_operator(op_type, params, input_channels, next_type):
+    """The compiler tracks the channels Emboss and GrabCut really return for the chosen option."""
+    graph = PipelineGraph.model_validate(
+        _branch(
+            {"id": "read", "type": "basic_readimage"},
+            {"id": "op", "type": op_type, "params": params},
+            {"id": "next", "type": next_type},
+        )
+    )
+
+    steps = compile_graph(graph, input_channels=input_channels)
+
+    shape = (32, 32) if input_channels == 1 else (32, 32, input_channels)
+    image = np.random.default_rng(0).integers(0, 256, shape, dtype=np.uint8)
+    out = execute_pipeline_array(image, steps[:2])
+    assert (1 if out.ndim == 2 else out.shape[2]) in OPERATOR_PORT_SPECS[next_type][None]
+
+
+@pytest.mark.parametrize(
+    ("op_type", "params", "input_channels", "next_type"),
+    [
+        ("filtering_emboss", {"grayscale": "FALSE"}, 3, "thresholding_otsuthreshold"),
+        ("segmentation_grabcut", {"output_mode": "OVERLAY"}, 1, "thresholding_otsuthreshold"),
+        ("segmentation_grabcut", {"output_mode": "FOREGROUND"}, 1, "imageconversions_grayimage"),
+    ],
+)
+def test_parameter_dependent_output_channels_still_reject_mismatches(op_type, params, input_channels, next_type):
+    graph = PipelineGraph.model_validate(
+        _branch(
+            {"id": "read", "type": "basic_readimage"},
+            {"id": "op", "type": op_type, "params": params},
+            {"id": "next", "type": next_type},
+        )
+    )
+
+    with pytest.raises(GraphTypeError, match="next"):
+        compile_graph(graph, input_channels=input_channels)

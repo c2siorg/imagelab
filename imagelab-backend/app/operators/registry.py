@@ -3,6 +3,7 @@ from app.operators.augmentation.cutout import Cutout
 from app.operators.augmentation.gaussian_noise import GaussianNoise
 from app.operators.augmentation.lens_distortion import LensDistortion
 from app.operators.augmentation.motion_blur import MotionBlur
+from app.operators.augmentation.pixelate import Pixelate
 from app.operators.augmentation.posterize import PosterizeSolarize
 from app.operators.augmentation.salt_pepper_noise import SaltPepperNoise
 from app.operators.augmentation.sepia_filter import SepiaFilter
@@ -67,6 +68,8 @@ from app.operators.filtering.pyramid_up import PyramidUp
 from app.operators.filtering.sharpen import Sharpen
 from app.operators.filtering.stylization import Stylization
 from app.operators.filtering.unsharp_mask import UnsharpMask
+from app.operators.frequency.dft_spectrum import DftSpectrum
+from app.operators.frequency.frequency_filter import FrequencyFilter
 from app.operators.geometric.affine_image import AffineImage
 from app.operators.geometric.crop_image import CropImage
 from app.operators.geometric.perspective_transform import PerspectiveTransform
@@ -75,6 +78,8 @@ from app.operators.geometric.resize_image import ResizeImage
 from app.operators.geometric.rotate_image import RotateImage
 from app.operators.geometric.scale_image import ScaleImage
 from app.operators.geometric.shear_image import ShearImage
+from app.operators.restoration.dehaze import Dehaze
+from app.operators.restoration.shadow_highlight import ShadowHighlight
 from app.operators.segmentation.connected_components import ConnectedComponents
 from app.operators.segmentation.grabcut import GrabCutSegmentation
 from app.operators.segmentation.kmeans_segmentation import KMeansSegmentation
@@ -165,6 +170,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "augmentation_gaussiannoise": GaussianNoise,
     "augmentation_lensdistortion": LensDistortion,
     "augmentation_motionblur": MotionBlur,
+    "augmentation_pixelate": Pixelate,
     "augmentation_posterize": PosterizeSolarize,
     "augmentation_saltpeppernoise": SaltPepperNoise,
     "augmentation_sepiafilter": SepiaFilter,
@@ -203,8 +209,14 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "segmentation_watershed": Watershed,
     "segmentation_kmeans": KMeansSegmentation,
     "segmentation_meanshift": MeanShiftSegmentation,
+    # Frequency Domain
+    "frequency_dftspectrum": DftSpectrum,
+    "frequency_filter": FrequencyFilter,
     "laplacian": FilteringLaplacian,
     "arithmetic_addweighted": ArithmeticAddWeighted,
+    # Restoration
+    "restoration_dehaze": Dehaze,
+    "restoration_shadowhighlight": ShadowHighlight,
 }
 
 # Deliberate legacy alias table for backward compatibility with saved pipelines

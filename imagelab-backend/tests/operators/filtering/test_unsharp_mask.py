@@ -128,3 +128,12 @@ class TestUnsharpMaskExporter:
         out = scope["run_pipeline"](img)
         assert out.shape == (30, 30, 3)
         assert out.dtype == np.uint8
+
+    def test_non_finite_and_bool_params_fall_back_to_defaults(self):
+        img = np.zeros((30, 30, 3), dtype=np.uint8)
+        img[10:20, 10:20] = 200
+        expected = UnsharpMask({}).compute(img)
+        actual = UnsharpMask(
+            {"kernel_size": float("nan"), "sigma": float("inf"), "amount": True, "threshold": float("nan")}
+        ).compute(img)
+        np.testing.assert_array_equal(actual, expected)

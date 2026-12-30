@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
+from app.config import get_settings
 from app.database import get_db
 from app.main import app
 from app.middleware.rate_limit import reset_share_rate_limit_state
@@ -618,3 +619,51 @@ def test_pipeline_routes_reject_macro_ids_and_preserve_in_use_macro(client):
     standalone_delete_res = client.delete(f"/api/pipelines/{standalone_id}")
     assert standalone_delete_res.status_code == 204
     assert client.get(f"/api/pipelines/{standalone_id}").status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("GET", "/api/share/dummy-token"), ("POST", "/api/share/dummy-token/clone")],
+)
+def test_rate_limit_429_includes_cors_headers_for_allowed_origin(client, method, path):
+    allowed_origin = get_settings().cors_origins[0]
+    res = None
+    for _ in range(35):
+        res = client.request(method, path, headers={"Origin": allowed_origin})
+        if res.status_code == 429:
+            break
+    assert res is not None and res.status_code == 429
+    assert res.json()["detail"] == "Too many requests. Please try again later."
+    assert res.headers.get("access-control-allow-origin") == allowed_origin
+    assert res.headers.get("access-control-allow-credentials") == "true"
+
+
+def test_rate_limit_429_omits_cors_header_for_disallowed_origin(client):
+    res = None
+    for _ in range(35):
+        res = client.get("/api/share/dummy-token", headers={"Origin": "https://untrusted.example"})
+        if res.status_code == 429:
+            break
+    assert res is not None and res.status_code == 429
+    assert "access-control-allow-origin" not in res.headers
+
+
+def test_cors_preflight_succeeds_even_when_rate_limited(client):
+    allowed_origin = get_settings().cors_origins[0]
+    blocked = False
+    for _ in range(35):
+        res = client.get("/api/share/dummy-token", headers={"Origin": allowed_origin})
+        if res.status_code == 429:
+            blocked = True
+            break
+    assert blocked, "Rate limiter did not block request after 30 hits"
+
+    preflight = client.options(
+        "/api/share/dummy-token",
+        headers={
+            "Origin": allowed_origin,
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert preflight.status_code == 200
+    assert preflight.headers.get("access-control-allow-origin") == allowed_origin

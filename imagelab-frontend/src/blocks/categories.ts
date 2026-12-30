@@ -73,6 +73,7 @@ export const categories: CategoryInfo[] = [
       { type: "augmentation_cutout", label: "Cutout" },
       { type: "augmentation_lensdistortion", label: "Lens Distortion" },
       { type: "augmentation_posterize", label: "Posterize & Solarize" },
+      { type: "augmentation_pixelate", label: "Pixelate" },
     ],
   },
   {
@@ -192,12 +193,30 @@ export const categories: CategoryInfo[] = [
     ],
   },
   {
+    name: "Frequency Domain",
+    icon: "AudioWaveform",
+    colour: "#7986CB",
+    blocks: [
+      { type: "frequency_dftspectrum", label: "DFT Magnitude Spectrum" },
+      { type: "frequency_filter", label: "Frequency Filter" },
+    ],
+  },
+  {
     name: "Advanced control flow macros",
     icon: "Workflow",
     colour: "#7058a3",
     blocks: [
       { type: "macro_blend", label: "Parallel Blend" },
       { type: "macro_if_else", label: "Conditional (If/Else)" },
+    ],
+  },
+  {
+    name: "Restoration",
+    icon: "Sparkles",
+    colour: "#0ea5e9",
+    blocks: [
+      { type: "restoration_dehaze", label: "Dehaze" },
+      { type: "restoration_shadowhighlight", label: "Shadow / Highlight" },
     ],
   },
 ];

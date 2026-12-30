@@ -8,6 +8,8 @@ interface ShortcutHandlers {
   onRedo: () => void;
   workspace: Blockly.WorkspaceSvg | null;
   disabled?: boolean;
+  multiSelectedIds?: string[];
+  onClearMultiSelect?: () => void;
 }
 
 function isTypingInBlockly(): boolean {
@@ -28,6 +30,8 @@ export function useKeyboardShortcuts({
   onRedo,
   workspace,
   disabled = false,
+  multiSelectedIds = [],
+  onClearMultiSelect,
 }: ShortcutHandlers) {
   useEffect(() => {
     if (disabled) return;
@@ -35,8 +39,28 @@ export function useKeyboardShortcuts({
     const handler = (e: KeyboardEvent) => {
       const meta = e.ctrlKey || e.metaKey;
 
-      // Delete/Backspace: remove selected Blockly block (not when typing)
+      // Delete/Backspace: remove multi-selected blocks, or the single selected Blockly block (not when typing)
       if ((e.key === "Delete" || e.key === "Backspace") && !isTypingInBlockly()) {
+        if (workspace && multiSelectedIds.length > 0) {
+          e.preventDefault();
+          // Stop Blockly's injection-div shortcut handler from also deleting a focused-but-deselected block.
+          e.stopPropagation();
+          const prevGroup = Blockly.Events.getGroup();
+          Blockly.Events.setGroup(true);
+          try {
+            for (const id of multiSelectedIds) {
+              const block = workspace.getBlockById(id);
+              if (block && !block.isDeadOrDying?.()) {
+                block.dispose(true, true);
+              }
+            }
+          } finally {
+            Blockly.Events.setGroup(prevGroup);
+          }
+          onClearMultiSelect?.();
+          return;
+        }
+
         if (workspace) {
           const selected = Blockly.common.getSelected();
           if (selected && selected instanceof Blockly.BlockSvg) {
@@ -85,7 +109,17 @@ export function useKeyboardShortcuts({
       }
     };
 
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onRun, onDownload, onUndo, onRedo, workspace, disabled]);
+    // Capture phase ensures batch Delete runs before Blockly's own keydown handler.
+    window.addEventListener("keydown", handler, true);
+    return () => window.removeEventListener("keydown", handler, true);
+  }, [
+    onRun,
+    onDownload,
+    onUndo,
+    onRedo,
+    workspace,
+    disabled,
+    multiSelectedIds,
+    onClearMultiSelect,
+  ]);
 }

@@ -1,9 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type * as Blockly from "blockly";
 import {
   Camera,
+  Check,
+  Copy,
   Crop,
   Crosshair,
+  Download,
   Image,
   ImageDown,
   SplitSquareHorizontal,
@@ -15,6 +18,7 @@ import {
 } from "lucide-react";
 import { usePipelineStore } from "../../store/pipelineStore";
 import { blobToBase64, getImageFormatFromMimeType } from "../../utils/imageData";
+import { exportImageWithFormat, type ExportImageFormat } from "../../utils/download";
 import CanvasRoiAnnotator from "./CanvasRoiAnnotator";
 import ImageComparisonModal from "./ImageComparisonModal";
 import ImageComparisonSlider from "./ImageComparisonSlider";
@@ -84,6 +88,48 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
   const [isCompareActive, setIsCompareActive] = useState<boolean>(false);
   const [isComparisonModalOpen, setIsComparisonModalOpen] = useState<boolean>(false);
   const [isInspectorActive, setIsInspectorActive] = useState<boolean>(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">("idle");
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isClipboardSupported =
+    typeof navigator !== "undefined" &&
+    Boolean(navigator.clipboard?.write) &&
+    typeof ClipboardItem !== "undefined";
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState<boolean>(false);
+  const [exportFormat, setExportFormat] = useState<ExportImageFormat>("png");
+  const [exportQuality, setExportQuality] = useState<number>(90);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isExportMenuOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsExportMenuOpen(false);
+        setExportError(null);
+      }
+    };
+    const handlePointerDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setIsExportMenuOpen(false);
+        setExportError(null);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [isExportMenuOpen]);
 
   const [originalZoom, setOriginalZoom] = useState<number | null>(null);
   const [processedZoom, setProcessedZoom] = useState<number | null>(null);
@@ -97,6 +143,61 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
     setter((prev) => Math.min((prev ?? 300) + 100, 2500));
   const zoomOut = (setter: React.Dispatch<React.SetStateAction<number | null>>) => () =>
     setter((prev) => Math.max((prev ?? 300) - 100, 100));
+
+  const scheduleCopyReset = () => {
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = setTimeout(() => {
+      setCopyStatus("idle");
+      copyTimerRef.current = null;
+    }, 2000);
+  };
+
+  const makePngBlob = async (): Promise<Blob> => {
+    const response = await fetch(processedSrc);
+    const blob = await response.blob();
+    if (blob.type === "image/png") {
+      return blob;
+    }
+    const bitmap = await createImageBitmap(blob);
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        throw new Error("2D canvas context unavailable");
+      }
+      ctx.drawImage(bitmap, 0, 0);
+      const pngBlob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/png"),
+      );
+      if (!pngBlob) {
+        throw new Error("Failed to encode image as PNG");
+      }
+      return pngBlob;
+    } finally {
+      bitmap.close();
+    }
+  };
+
+  const handleCopyProcessed = async () => {
+    if (!targetImage || !isClipboardSupported) {
+      setCopyStatus("error");
+      scheduleCopyReset();
+      return;
+    }
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": makePngBlob() })]);
+      setCopyStatus("copied");
+      scheduleCopyReset();
+    } catch (err) {
+      console.error("Failed to copy processed image to clipboard", err);
+      setCopyStatus("error");
+      scheduleCopyReset();
+    }
+  };
 
   const handleFileUpload: React.ChangeEventHandler<HTMLInputElement> = (event) => {
     const file = event.target.files?.[0];
@@ -125,12 +226,13 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
     isInspectingStep && activeStepIndex !== null ? `Step ${activeStepIndex}` : "Processed";
 
   return (
-    <div className="w-80 h-full bg-white dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700 flex flex-col flex-shrink-0">
+    <div className="w-80 h-full flex flex-col gap-2 flex-shrink-0">
       {/* Original Image Card — Top Half */}
-      <div className="flex-1 flex flex-col min-h-0 border-b border-gray-200 dark:border-gray-700">
-        <div className="px-3 py-1.5 border-b border-gray-200 dark:border-gray-700 flex items-center gap-1.5">
-          <Image size={14} className="text-gray-400" />
-          <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+      <div className="flex-1 flex flex-col min-h-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="px-3 py-2 bg-slate-50/80 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-slate-400 dark:bg-slate-500" />
+          <Image size={13} className="text-slate-500 dark:text-slate-400" />
+          <h2 className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
             Original
           </h2>
           <div className="ml-auto flex items-center gap-1">
@@ -194,7 +296,7 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
 
         <div
           ref={originalContainerRef}
-          className="flex-1 relative flex items-center justify-center p-3 bg-gray-50 dark:bg-gray-900 overflow-hidden"
+          className="flex-1 relative flex items-center justify-center p-4 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-50 dark:bg-slate-950 overflow-hidden"
         >
           {originalImage ? (
             isRoiActive ? (
@@ -220,10 +322,18 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
               </ImageDisplay>
             )
           ) : (
-            <p className="text-sm text-center text-gray-500 dark:text-gray-400">
-              Drag a Read Image block from the Basic category of the Blocks panel, then click its
-              upload or camera icon to load an image
-            </p>
+            <div className="flex max-w-[230px] flex-col items-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 px-4 py-5 text-center backdrop-blur-xs">
+              <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                <Upload size={18} />
+              </div>
+              <p className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                No input image loaded
+              </p>
+              <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                Use the <span className="font-medium">Read image</span> block to upload a file or
+                capture from camera.
+              </p>
+            </div>
           )}
         </div>
 
@@ -235,11 +345,12 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
       </div>
 
       {/* Processed Image Card — Bottom Half */}
-      <div className="flex-1 flex flex-col min-h-0">
-        <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-200 dark:border-gray-700">
+      <div className="flex-1 flex flex-col min-h-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between px-3 py-2 bg-slate-50/80 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-1.5">
-            <ImageDown size={14} className="text-gray-400" />
-            <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+            <span className="h-2 w-2 rounded-full bg-indigo-500" />
+            <ImageDown size={13} className="text-indigo-500 dark:text-indigo-400" />
+            <h2 className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
               {processedLabel}
             </h2>
             {timings && !error && (
@@ -256,7 +367,83 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
             )}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div ref={exportMenuRef} className="relative flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setExportError(null);
+                setIsExportMenuOpen((prev) => !prev);
+              }}
+              disabled={!targetImage}
+              aria-expanded={isExportMenuOpen}
+              className={`p-1 rounded cursor-pointer transition-colors ${
+                isExportMenuOpen
+                  ? "bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 ring-1 ring-indigo-500/30"
+                  : "hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              } disabled:opacity-40 disabled:cursor-not-allowed`}
+              title="Download Processed Image (PNG / JPEG / WebP)"
+              aria-label="Download Processed Image (PNG / JPEG / WebP)"
+            >
+              <Download size={14} />
+            </button>
+            {isExportMenuOpen && targetImage && (
+              <div className="absolute right-0 top-full mt-1 z-30 w-52 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg p-2.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-gray-700 dark:text-gray-200">
+                    Export Format
+                  </span>
+                  <select
+                    value={exportFormat}
+                    onChange={(e) => {
+                      setExportError(null);
+                      setExportFormat(e.target.value as ExportImageFormat);
+                    }}
+                    aria-label="Export format"
+                    className="rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-1.5 py-0.5 text-xs text-gray-800 dark:text-gray-100"
+                  >
+                    <option value="png">PNG</option>
+                    <option value="jpeg">JPEG</option>
+                    <option value="webp">WebP</option>
+                  </select>
+                </div>
+                {exportFormat !== "png" && (
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-gray-600 dark:text-gray-300">
+                      <span>Quality</span>
+                      <span className="font-mono">{exportQuality}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      step={5}
+                      value={exportQuality}
+                      onChange={(e) => setExportQuality(Number(e.target.value))}
+                      aria-label="Export quality"
+                      className="w-full accent-indigo-600"
+                    />
+                  </div>
+                )}
+                {exportError && (
+                  <p className="text-[11px] text-red-600 dark:text-red-400">{exportError}</p>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setExportError(null);
+                    try {
+                      await exportImageWithFormat(processedSrc, exportFormat, exportQuality);
+                      setIsExportMenuOpen(false);
+                    } catch (err) {
+                      setExportError(err instanceof Error ? err.message : "Export failed");
+                    }
+                  }}
+                  className="w-full py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-medium cursor-pointer transition-colors"
+                >
+                  Download .{exportFormat === "jpeg" ? "jpg" : exportFormat}
+                </button>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => setIsCompareActive((prev) => !prev)}
@@ -270,6 +457,36 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
               aria-label="Inline Before/After Split Comparison & Difference Heatmap"
             >
               <SplitSquareHorizontal size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={handleCopyProcessed}
+              disabled={!targetImage || !isClipboardSupported}
+              className={`p-1 rounded cursor-pointer transition-colors ${
+                copyStatus === "copied"
+                  ? "bg-green-50 dark:bg-green-900/40 text-green-600 dark:text-green-400"
+                  : copyStatus === "error"
+                    ? "bg-red-50 dark:bg-red-900/40 text-red-600 dark:text-red-400"
+                    : "hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              } disabled:opacity-40 disabled:cursor-not-allowed`}
+              title={
+                !isClipboardSupported
+                  ? "Clipboard image copy is not supported in this browser"
+                  : copyStatus === "copied"
+                    ? "Copied!"
+                    : copyStatus === "error"
+                      ? "Copy failed"
+                      : "Copy Processed Image to Clipboard"
+              }
+              aria-label={
+                copyStatus === "copied"
+                  ? "Copied!"
+                  : copyStatus === "error"
+                    ? "Copy failed"
+                    : "Copy Processed Image to Clipboard"
+              }
+            >
+              {copyStatus === "copied" ? <Check size={14} /> : <Copy size={14} />}
             </button>
             <button
               type="button"
@@ -290,7 +507,7 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
 
         <div
           ref={processedContainerRef}
-          className="flex-1 relative flex items-center justify-center p-3 bg-gray-50 dark:bg-gray-900 overflow-hidden"
+          className="flex-1 relative flex items-center justify-center p-4 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px] bg-slate-50 dark:bg-slate-950 overflow-hidden"
         >
           {targetImage ? (
             isCompareActive && originalSrc ? (
@@ -319,11 +536,19 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
               </ImageDisplay>
             )
           ) : (
-            <p className="text-sm text-center text-gray-500 dark:text-gray-400">
-              {originalImage
-                ? "Run the pipeline to see results"
-                : "Load an image and run the pipeline to see results"}
-            </p>
+            <div className="flex max-w-[230px] flex-col items-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 px-4 py-5 text-center backdrop-blur-xs">
+              <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                <ImageDown size={18} />
+              </div>
+              <p className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Waiting for output
+              </p>
+              <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                {originalImage
+                  ? "Click Run Pipeline to preview the processed image."
+                  : "Load an image and click Run Pipeline to see results."}
+              </p>
+            </div>
           )}
         </div>
 

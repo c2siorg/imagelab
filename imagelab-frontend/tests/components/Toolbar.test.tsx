@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import * as Blockly from "blockly";
 import { setupBlocklyFields } from "../../src/blockly-setup";
 import { registerAllBlocks } from "../../src/blocks/definitions";
@@ -340,5 +340,71 @@ describe("Toolbar narrow-window layout", () => {
     expect(strip!.contains(badge)).toBe(false);
     expect(screen.getByText(/low complexity/i)).toBeDefined();
     expect(badge.closest(".shrink-0")).not.toBeNull();
+  });
+});
+
+describe("Toolbar macro range picker and multi-select coexistence", () => {
+  it("clears and disables multi-select while in Select Range mode", () => {
+    const svgRoot1 = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    const svgRoot2 = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const injectionDiv = document.createElement("div");
+    injectionDiv.appendChild(svg);
+    const listeners = new Set<(event: Blockly.Events.Abstract) => void>();
+
+    addBlurBlock(workspace, "blur-1", 5);
+    addBlurBlock(workspace, "blur-2", 7);
+    const b1 = workspace.getBlockById("blur-1")!;
+    const b2 = workspace.getBlockById("blur-2")!;
+    (b1 as unknown as { getSvgRoot: () => SVGGElement }).getSvgRoot = () => svgRoot1;
+    (b2 as unknown as { getSvgRoot: () => SVGGElement }).getSvgRoot = () => svgRoot2;
+
+    const ws = Object.assign(workspace, {
+      rendered: true,
+      getParentSvg: () => svg,
+      getInjectionDiv: () => injectionDiv,
+      addChangeListener: (fn: (event: Blockly.Events.Abstract) => void) => {
+        listeners.add(fn);
+        return fn;
+      },
+      removeChangeListener: (fn: (event: Blockly.Events.Abstract) => void) => {
+        listeners.delete(fn);
+      },
+    }) as unknown as Blockly.WorkspaceSvg;
+
+    const emit = (event: Partial<Blockly.Events.Abstract> & Record<string, unknown>) => {
+      for (const fn of listeners) {
+        fn(event as unknown as Blockly.Events.Abstract);
+      }
+    };
+
+    usePipelineStore.setState({ blockCount: 2 });
+    render(<Toolbar workspace={ws} />);
+
+    // Select both blocks via Shift-click before entering Select Range mode
+    act(() => {
+      svg.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, shiftKey: true }));
+      emit({ type: Blockly.Events.CLICK, blockId: "blur-1" });
+      svg.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, shiftKey: true }));
+      emit({ type: Blockly.Events.CLICK, blockId: "blur-2" });
+    });
+    expect(svgRoot1.classList.contains("imagelab-multi-selected")).toBe(true);
+    expect(svgRoot2.classList.contains("imagelab-multi-selected")).toBe(true);
+
+    // Entering Select Range mode clears multi-select and blocks new selections
+    fireEvent.click(screen.getByRole("button", { name: "Select Range" }));
+    expect(screen.getByText(/Click the START block on the canvas/)).toBeDefined();
+    expect(svgRoot1.classList.contains("imagelab-multi-selected")).toBe(false);
+    expect(svgRoot2.classList.contains("imagelab-multi-selected")).toBe(false);
+
+    act(() => {
+      svg.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, shiftKey: true }));
+      emit({ type: Blockly.Events.CLICK, blockId: "blur-1" });
+    });
+    expect(svgRoot1.classList.contains("imagelab-multi-selected")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel Selection" }));
+    expect(screen.queryByText(/Click the START block on the canvas/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Select Range" })).toBeDefined();
   });
 });

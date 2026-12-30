@@ -2,13 +2,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
-
-
-def _safe_float(val: object, default: float) -> float:
-    try:
-        return float(str(val).strip())
-    except (TypeError, ValueError):
-        return default
+from app.utils.params import safe_float
 
 
 class Stylization(BaseOperator):
@@ -40,9 +34,9 @@ class Stylization(BaseOperator):
         if mode not in ("WATERCOLOR", "PENCIL_GRAY", "PENCIL_COLOR", "DETAIL_ENHANCE"):
             mode = "WATERCOLOR"
 
-        sigma_s = max(1.0, min(200.0, _safe_float(self.params.get("sigma_s", 60.0), 60.0)))
-        sigma_r = max(0.01, min(1.0, _safe_float(self.params.get("sigma_r", 0.45), 0.45)))
-        shade_factor = max(0.01, min(0.1, _safe_float(self.params.get("shade_factor", 0.05), 0.05)))
+        sigma_s = safe_float(self.params.get("sigma_s", 60.0), 60.0, min_val=1.0, max_val=200.0)
+        sigma_r = safe_float(self.params.get("sigma_r", 0.45), 0.45, min_val=0.01, max_val=1.0)
+        shade_factor = safe_float(self.params.get("shade_factor", 0.05), 0.05, min_val=0.01, max_val=0.1)
 
         # Prepare 3-channel BGR image required by OpenCV domain transform
         if image.ndim == 2:

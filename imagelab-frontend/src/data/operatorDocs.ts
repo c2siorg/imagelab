@@ -429,7 +429,10 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     name: "Bilateral Filter",
     description: "A highly effective noise-reducing filter that preserves sharp edges.",
     parameters: [
-      { name: "Diameter", description: "Diameter of each pixel neighborhood." },
+      {
+        name: "Diameter",
+        description: "Diameter of each pixel neighborhood. Range: 1 to 31. Default: 5.",
+      },
       { name: "Sigma Color", description: "Filter sigma in the color space." },
       { name: "Sigma Space", description: "Filter sigma in the coordinate space." },
     ],
@@ -533,14 +536,24 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     name: "Erosion",
     description:
       "Erodes away the boundaries of foreground object. The pixel in the original image will be considered 1 only if all the pixels under the kernel is 1.",
-    parameters: [{ name: "Iterations", description: "Number of times erosion is applied." }],
+    parameters: [
+      {
+        name: "Iterations",
+        description: "Number of times erosion is applied. Range: 1 to 100. Default: 1.",
+      },
+    ],
     useCases: ["Removing small white noises, detaching two connected objects."],
   },
   filtering_dilation: {
     name: "Dilation",
     description:
       "Increases the white region in the image or size of foreground object. Opposite of erosion.",
-    parameters: [{ name: "Iterations", description: "Number of times dilation is applied." }],
+    parameters: [
+      {
+        name: "Iterations",
+        description: "Number of times dilation is applied. Range: 1 to 100. Default: 1.",
+      },
+    ],
     useCases: ["Joining broken parts of an object, accentuating features."],
   },
   filtering_morphological: {
@@ -1720,5 +1733,84 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Tracking fiducial dots, markers, or laser spots across video frames.",
       "Detecting round or elongated objects in robotics and automated sorting.",
     ],
+  },
+  augmentation_pixelate: {
+    name: "Pixelate",
+    description:
+      "Applies a mosaic pixelation effect by downscaling the image by block_size and upscaling with nearest-neighbor interpolation.",
+    parameters: [
+      { name: "Block Size", description: "Pixel block size in pixels (2 to 64). Default: 12." },
+    ],
+    useCases: [
+      "Privacy anonymization for faces or sensitive regions.",
+      "Simulating low-resolution inputs for ML data augmentation.",
+    ],
+  },
+  frequency_dftspectrum: {
+    name: "DFT Magnitude Spectrum",
+    description:
+      "Shows the image's Fourier spectrum: how much of each spatial frequency the image contains. The zero frequency is shifted to the centre, so smooth areas show up near the centre and edges and fine detail towards the borders.",
+    parameters: [
+      {
+        name: "Log scale",
+        description:
+          "Applies log(1 + magnitude) before stretching to 0-255, so weak frequencies are visible next to the very bright centre. Default: on.",
+      },
+    ],
+    formula: "output = normalize(log(1 + |fftshift(DFT(gray))|))",
+    useCases: [
+      "Seeing which frequencies make up an image, and how edges and repeating patterns show up as lines and peaks.",
+      "Spotting periodic noise (stripes, moiré) as bright isolated dots in the spectrum.",
+    ],
+  },
+  frequency_filter: {
+    name: "Frequency Filter",
+    description:
+      "Filters each channel in the frequency domain: the image is transformed with the DFT, multiplied by a circular mask around the zero frequency and transformed back.",
+    parameters: [
+      {
+        name: "Type",
+        description:
+          "Low-pass keeps the frequencies inside the cutoff radius (blurs the image); high-pass keeps the ones outside it (keeps edges and fine detail, stretched to 0-255).",
+      },
+      {
+        name: "Shape",
+        description:
+          "Ideal is a hard circular cutoff and causes ringing near edges; Gaussian falls off smoothly and avoids ringing; Butterworth provides a smooth transition whose steepness is controlled by Order.",
+      },
+      {
+        name: "Cutoff radius",
+        description:
+          "Radius of the mask in frequency pixels from the centre (1 to 500). Smaller values remove more detail for low-pass. Default: 30.",
+      },
+      {
+        name: "Order",
+        description:
+          "Filter order (1 to 10) controlling roll-off steepness for the Butterworth shape. Higher values approach an Ideal cutoff. Default: 2.",
+      },
+    ],
+    formula:
+      "output = IDFT(DFT(image) × H),  ideal H = 1 if D ≤ D0 else 0,  Gaussian H = e^(−D²/2D0²),  Butterworth H = 1 / (1 + (D/D0)^(2n)),  high-pass H = 1 − low-pass",
+    useCases: [
+      "Understanding that blurring removes high frequencies and edge detection keeps them.",
+      "Comparing the ringing of an ideal filter with a smooth Gaussian filter.",
+    ],
+  },
+  restoration_dehaze: {
+    name: "Dehaze",
+    description:
+      "Applies fast Dark-Channel Prior dehazing to recover contrast and clarity in hazy photos.",
+    parameters: [{ name: "Strength", description: "Dehazing strength from 0.0 to 1.0." }],
+    useCases: ["Improving visibility in foggy or atmospheric-haze landscapes."],
+  },
+  restoration_shadowhighlight: {
+    name: "Shadow / Highlight",
+    description:
+      "Brightens dark shadows and recovers blown-out highlights using adaptive luminance tone mapping.",
+    parameters: [
+      { name: "Shadows", description: "Shadow lift amount (0 to 100)." },
+      { name: "Highlights", description: "Highlight recovery amount (0 to 100)." },
+    ],
+    useCases: ["Balancing high-contrast backlit photos."],
   },
 };

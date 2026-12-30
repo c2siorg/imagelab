@@ -64,6 +64,11 @@ export const imagelabTheme = Blockly.Theme.defineTheme("imagelab", {
       colourSecondary: "#7E57C2",
       colourTertiary: "#673AB7",
     },
+    frequency_style: {
+      colourPrimary: "#7986CB",
+      colourSecondary: "#5C6BC0",
+      colourTertiary: "#3F51B5",
+    },
   },
   componentStyles: {
     workspaceBackgroundColour: "#F9FAFB",
@@ -135,6 +140,11 @@ export const imagelabThemeDark = Blockly.Theme.defineTheme("imagelab-dark", {
       colourPrimary: "#9575CD",
       colourSecondary: "#7E57C2",
       colourTertiary: "#673AB7",
+    },
+    frequency_style: {
+      colourPrimary: "#7986CB",
+      colourSecondary: "#5C6BC0",
+      colourTertiary: "#3F51B5",
     },
   },
   componentStyles: {

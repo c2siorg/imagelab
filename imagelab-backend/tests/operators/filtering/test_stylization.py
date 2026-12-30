@@ -252,3 +252,10 @@ class TestStylization:
         actual = run_fn(bgra.copy())
 
         np.testing.assert_array_equal(actual, expected)
+
+    def test_non_finite_and_bool_params_fall_back_to_defaults(self, synthetic_scene):
+        expected = Stylization({}).compute(synthetic_scene)
+        actual = Stylization({"sigma_s": float("nan"), "sigma_r": float("inf"), "shade_factor": True}).compute(
+            synthetic_scene
+        )
+        np.testing.assert_array_equal(actual, expected)

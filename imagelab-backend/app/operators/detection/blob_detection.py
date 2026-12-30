@@ -1,25 +1,9 @@
-import math
-from typing import Any
-
 import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
 from app.utils.color import hex_to_bgr
-
-
-def _safe_float(val: Any, default: float = 0.0) -> float:
-    try:
-        f = float(val)
-        return default if math.isnan(f) or math.isinf(f) else f
-    except (TypeError, ValueError):
-        return default
-
-
-def _safe_bool(val: Any, default: bool = False) -> bool:
-    if isinstance(val, str):
-        return val.strip().upper() in ("TRUE", "1", "YES")
-    return bool(val) if val is not None else default
+from app.utils.params import safe_bool, safe_float
 
 
 class BlobDetection(BaseOperator):
@@ -42,27 +26,27 @@ class BlobDetection(BaseOperator):
         if image.dtype != np.uint8:
             raise ValueError(f"BlobDetection expects a uint8 image, got dtype={image.dtype}.")
 
-        min_threshold = max(0.0, min(254.0, _safe_float(self.params.get("min_threshold", 10.0), 10.0)))
-        max_threshold = max(1.0, min(255.0, _safe_float(self.params.get("max_threshold", 200.0), 200.0)))
+        min_threshold = safe_float(self.params.get("min_threshold", 10.0), 10.0, min_val=0.0, max_val=254.0)
+        max_threshold = safe_float(self.params.get("max_threshold", 200.0), 200.0, min_val=1.0, max_val=255.0)
         if min_threshold > max_threshold:
             min_threshold, max_threshold = max_threshold, min_threshold
         if min_threshold == max_threshold:
             min_threshold = max(0.0, max_threshold - 1.0)
 
-        filter_by_area = _safe_bool(self.params.get("filter_by_area", True), True)
-        min_area = max(1.0, min(100000.0, _safe_float(self.params.get("min_area", 20.0), 20.0)))
-        max_area = max(1.0, min(100000.0, _safe_float(self.params.get("max_area", 50000.0), 50000.0)))
+        filter_by_area = safe_bool(self.params.get("filter_by_area", True), True)
+        min_area = safe_float(self.params.get("min_area", 20.0), 20.0, min_val=1.0, max_val=100000.0)
+        max_area = safe_float(self.params.get("max_area", 50000.0), 50000.0, min_val=1.0, max_val=100000.0)
         if min_area > max_area:
             min_area, max_area = max_area, min_area
 
-        filter_by_circularity = _safe_bool(self.params.get("filter_by_circularity", False), False)
-        min_circularity = max(0.01, min(1.0, _safe_float(self.params.get("min_circularity", 0.7), 0.7)))
+        filter_by_circularity = safe_bool(self.params.get("filter_by_circularity", False), False)
+        min_circularity = safe_float(self.params.get("min_circularity", 0.7), 0.7, min_val=0.01, max_val=1.0)
 
-        filter_by_convexity = _safe_bool(self.params.get("filter_by_convexity", False), False)
-        min_convexity = max(0.01, min(1.0, _safe_float(self.params.get("min_convexity", 0.8), 0.8)))
+        filter_by_convexity = safe_bool(self.params.get("filter_by_convexity", False), False)
+        min_convexity = safe_float(self.params.get("min_convexity", 0.8), 0.8, min_val=0.01, max_val=1.0)
 
-        filter_by_inertia = _safe_bool(self.params.get("filter_by_inertia", False), False)
-        min_inertia = max(0.01, min(1.0, _safe_float(self.params.get("min_inertia_ratio", 0.1), 0.1)))
+        filter_by_inertia = safe_bool(self.params.get("filter_by_inertia", False), False)
+        min_inertia = safe_float(self.params.get("min_inertia_ratio", 0.1), 0.1, min_val=0.01, max_val=1.0)
 
         bgr_color = hex_to_bgr(str(self.params.get("rgbcolors_input", "#00ffff")))
 

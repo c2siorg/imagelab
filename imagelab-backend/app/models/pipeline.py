@@ -7,19 +7,48 @@ from app.models.graph import PipelineGraph
 
 
 class PipelineStep(BaseModel):
-    type: str
-    block_id: str | None = None
-    params: dict = Field(default_factory=dict)
-    branches: dict[str, list["PipelineStep"]] = Field(default_factory=dict)
-    macro_stack: list[dict[str, str]] = Field(default_factory=list)
+    type: str = Field(
+        description=(
+            "Operator key in '<category>_<operatorname>' format "
+            "(e.g. 'imageconversions_grayimage', 'blurring_applyblur')."
+        )
+    )
+    block_id: str | None = Field(
+        default=None,
+        description="Optional Blockly block ID used to map errors and step inspection results back to the UI.",
+    )
+    params: dict = Field(
+        default_factory=dict,
+        description=(
+            "Operator-specific parameters as key-value pairs "
+            "(keys vary by operator, e.g. {'widthSize': 5, 'heightSize': 5} or {'kernel_size': 3})."
+        ),
+    )
+    branches: dict[str, list["PipelineStep"]] = Field(
+        default_factory=dict,
+        description="Nested branch steps for branching operators.",
+    )
+    macro_stack: list[dict[str, str]] = Field(
+        default_factory=list,
+        description="Call-stack metadata when this step was expanded from a macro.",
+    )
 
 
 class PipelineRequest(BaseModel):
-    image: str
-    image_format: str = "png"
-    graph: PipelineGraph | None = None
-    # Keep default None so Pydantic catches when the key is completely missing in raw JSON
-    pipeline: list[PipelineStep] | None = None
+    image: str = Field(description="Raw base64-encoded input image string (without a data URI prefix).")
+    image_format: str = Field(
+        default="png",
+        description="Output image format (e.g. 'png', 'jpeg').",
+    )
+    graph: PipelineGraph | None = Field(
+        default=None,
+        description="Optional node/edge pipeline graph. Provide either 'graph' or 'pipeline'.",
+    )
+
+    pipeline: list[PipelineStep] | None = Field(
+        default=None,
+        description="Ordered list of pipeline steps to execute sequentially. Provide either 'pipeline' or 'graph'.",
+    )
 
     model_config = ConfigDict(
         json_schema_extra={

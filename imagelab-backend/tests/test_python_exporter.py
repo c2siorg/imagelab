@@ -108,10 +108,11 @@ def test_macro_if_else_code_generation():
 
 def test_numpy_import_deduplication():
     """Only import numpy if operators require numpy features."""
-    # Pipeline without numpy requirements
+    # Pipeline without numpy requirements. (Blur operators preserve BGRA alpha
+    # via numpy, so use pure OpenCV colour-conversion steps here.)
     pure_cv_steps = [
-        PipelineStep(type="blurring_applygaussianblur", params={"widthSize": 3, "heightSize": 3}),
-        PipelineStep(type="imageconvertions_grayimage", params={}),
+        PipelineStep(type="imageconversions_bgrtohsv", params={}),
+        PipelineStep(type="imageconversions_grayimage", params={}),
     ]
     code_pure, _ = export_pipeline_to_python(pure_cv_steps)
     assert "import cv2" in code_pure
@@ -746,6 +747,10 @@ def test_exported_operators_match_app_on_alpha_images():
         ("filtering_morphological", {"type": "BLACKHAT"}),
         ("filtering_sharpen", {"strength": 1.5}),
         ("filtering_bilateral", {}),
+        ("blurring_applyblur", {"widthSize": 5, "heightSize": 3}),
+        ("blurring_applygaussianblur", {"widthSize": 5, "heightSize": 3}),
+        ("blurring_applymedianblur", {"kernelSize": 5}),
+        ("filtering_boxfilter", {"width": 5, "height": 3, "depth": -1}),
         ("segmentation_meanshift", {}),
         ("segmentation_watershed", {}),
     ]
@@ -778,6 +783,32 @@ def test_exported_morphological_preserves_bgra_alpha(morph_type):
     assert result.shape == expected.shape
     np.testing.assert_array_equal(result, expected)
     np.testing.assert_array_equal(result[:, :, 3], image[:, :, 3])
+
+
+@pytest.mark.parametrize(
+    ("op_type", "params"),
+    [
+        ("blurring_applyblur", {"widthSize": 5, "heightSize": 3}),
+        ("blurring_applygaussianblur", {"widthSize": 5, "heightSize": 3}),
+        ("blurring_applymedianblur", {"kernelSize": 5}),
+        ("filtering_boxfilter", {"width": 5, "height": 3, "depth": -1}),
+    ],
+)
+def test_exported_blur_operators_preserve_bgra_alpha(op_type, params):
+    """Exported blur operators keep the input alpha channel, matching the app (#721)."""
+    rng = np.random.default_rng(721)
+    image = rng.integers(0, 256, (24, 24, 4), dtype=np.uint8)
+
+    expected = get_operator(op_type)(params).compute(image.copy())
+    np.testing.assert_array_equal(expected[:, :, 3], image[:, :, 3])
+
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=op_type, params=params)])
+    assert unsupported == []
+
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result[:, :, 3], image[:, :, 3])
+    np.testing.assert_array_equal(result, expected)
 
 
 def test_exported_filtering_operators_match_app_on_single_channel_3d_images():
@@ -1012,6 +1043,28 @@ def test_exported_script_matches_operator_with_anchor(step_type, params):
 
 
 @pytest.mark.parametrize(
+    ("step_type", "params"),
+    [
+        ("filtering_erosion", {"kernelSize": 3, "iteration": 1}),
+        ("filtering_dilation", {"kernelSize": 3, "iteration": 1}),
+    ],
+)
+def test_exported_erosion_and_dilation_preserve_alpha(step_type, params):
+    """Exported Erosion/Dilation must match the operators and keep BGRA alpha unchanged."""
+    image = _bgra_image()
+    image[:, :, 3] = 0
+    image[8:16, 8:16, 3] = 255
+    expected = OPERATOR_REGISTRY[step_type](params).compute(image.copy())
+
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=step_type, params=params)], "Morph Alpha Test")
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+
+    np.testing.assert_array_equal(result, expected)
+    np.testing.assert_array_equal(result[:, :, 3], image[:, :, 3])
+
+
+@pytest.mark.parametrize(
     "params",
     [
         {"lower1": 50, "upper1": 200, "outputMode": "mask"},
@@ -1098,6 +1151,54 @@ def test_exported_gamma_correction_clamps_out_of_range_gamma(gamma, clamped):
     )
 
     expected = OPERATOR_REGISTRY["imageconversions_gammacorrection"]({"gamma": clamped}).compute(image)
+    np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
+
+
+@pytest.mark.parametrize("log_scale", [True, False])
+@pytest.mark.parametrize("make_image", [_gray_image, lambda: _bgra_image()[:, :, :3].copy(), _bgra_image])
+def test_exported_dft_spectrum_matches_the_operator(log_scale, make_image):
+    """The exported DFT Magnitude Spectrum gives the same image as the app for gray, BGR and BGRA input."""
+    image = make_image()
+    params = {"log_scale": log_scale}
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="frequency_dftspectrum", params=params)], "DFT")
+    assert unsupported == []
+
+    expected = OPERATOR_REGISTRY["frequency_dftspectrum"](params).compute(image)
+    np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
+
+
+@pytest.mark.parametrize("filter_type", ["LOW_PASS", "HIGH_PASS"])
+@pytest.mark.parametrize("shape", ["IDEAL", "GAUSSIAN", "BUTTERWORTH"])
+@pytest.mark.parametrize("make_image", [_gray_image, lambda: _bgra_image()[:, :, :3].copy(), _bgra_image])
+def test_exported_frequency_filter_matches_the_operator(filter_type, shape, make_image):
+    """The exported Frequency Filter gives the same image as the app for every mode and input type."""
+    image = make_image()
+    params = {"filter_type": filter_type, "shape": shape, "cutoff": 6, "order": 3}
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="frequency_filter", params=params)], "Freq")
+    assert unsupported == []
+
+    expected = OPERATOR_REGISTRY["frequency_filter"](params).compute(image)
+    np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
+
+
+@pytest.mark.parametrize(("order", "clamped"), [(0, 1), (99, 10), ("inf", 2), ("1e999", 2)])
+def test_exported_frequency_filter_clamps_order(order, clamped):
+    image = _bgra_image()
+    params = {"shape": "BUTTERWORTH", "cutoff": 6, "order": order}
+    code, _ = export_pipeline_to_python([PipelineStep(type="frequency_filter", params=params)], "Freq")
+
+    expected = OPERATOR_REGISTRY["frequency_filter"]({"shape": "BUTTERWORTH", "cutoff": 6, "order": clamped}).compute(
+        image
+    )
+    np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
+
+
+@pytest.mark.parametrize(("cutoff", "clamped"), [(0, 1), (9999, 500), ("inf", 30), ("1e999", 30), (10**400, 500)])
+def test_exported_frequency_filter_clamps_cutoff(cutoff, clamped):
+    image = _bgra_image()
+    code, _ = export_pipeline_to_python([PipelineStep(type="frequency_filter", params={"cutoff": cutoff})], "Freq")
+
+    expected = OPERATOR_REGISTRY["frequency_filter"]({"cutoff": clamped}).compute(image)
     np.testing.assert_array_equal(_run_exported_pipeline(code, image), expected)
 
 
@@ -1320,6 +1421,18 @@ def test_exported_pyramid_preserves_single_channel_3d(step_type, expected_shape)
     np.testing.assert_array_equal(result, expected)
 
 
+@pytest.mark.parametrize("image", [np.full((17, 19), 137, np.uint8), np.full((17, 19, 3), 137, np.uint8)])
+@pytest.mark.parametrize("mask_shape", ["IDEAL", "GAUSSIAN"])
+def test_exported_high_pass_of_a_flat_odd_sized_image_is_black(image, mask_shape):
+    params = {"filter_type": "HIGH_PASS", "shape": mask_shape, "cutoff": 5}
+    expected = OPERATOR_REGISTRY["frequency_filter"](params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="frequency_filter", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+    assert not result.any()
+    np.testing.assert_array_equal(result, expected)
+
+
 @pytest.mark.parametrize("step_type", ["filtering_erosion", "filtering_dilation"])
 def test_exported_erosion_and_dilation_preserve_single_channel_3d(step_type):
     """Exported Erosion and Dilation preserve (H, W, 1) shape matching the operators."""
@@ -1329,4 +1442,345 @@ def test_exported_erosion_and_dilation_preserve_single_channel_3d(step_type):
     assert unsupported == []
     result = _run_exported_pipeline(code, hw1.copy())
     assert result.shape == (12, 16, 1)
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"translate_x": 4, "translate_y": 2},
+        {"src_x1": 0, "src_y1": 0, "dst_x1": 2, "dst_y1": 3},
+    ],
+)
+def test_exported_affine_preserves_single_channel_3d(params):
+    """Exported AffineImage preserves (H, W, 1) shape matching the operator."""
+    hw1 = np.full((16, 24, 1), 128, dtype=np.uint8)
+    expected = OPERATOR_REGISTRY["geometric_affineimage"](params).compute(hw1.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="geometric_affineimage", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (16, 24, 1)
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("flip_type", ["X", "Y", "Both"])
+def test_exported_reflect_preserves_single_channel_3d(flip_type):
+    """Exported ReflectImage preserves (H, W, 1) shape matching the operator."""
+    hw1 = np.arange(12 * 16, dtype=np.uint8).reshape(12, 16, 1)
+    params = {"type": flip_type}
+    expected = OPERATOR_REGISTRY["geometric_reflectimage"](params).compute(hw1.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="geometric_reflectimage", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (12, 16, 1)
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [(200, 200), (200, 200, 1), (200, 200, 3), (200, 200, 4)],
+)
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"drawFaceBoxes": "TRUE", "rgbcolors_input": "#00ff00", "thickness": 2},
+        {"drawFaceBoxes": True, "rgbcolors_input": "#0064ff", "thickness": 2},
+        {"drawFaceBoxes": False, "rgbcolors_input": "#00ff00", "thickness": 2},
+    ],
+)
+def test_exported_smile_detection_matches_operator(monkeypatch, shape, params):
+    """Exported Smile Detection matches SmileDetection on gray, (H, W, 1), BGR, and BGRA inputs."""
+
+    class _StubCascade:
+        def __init__(self, path):
+            self.is_smile = "smile" in path
+
+        def empty(self):
+            return False
+
+        def detectMultiScale(self, image, **kwargs):
+            if self.is_smile:
+                return np.array([[0, 0, 40, 20]])
+            return np.array([[40, 40, 100, 100]])
+
+    def _forbid_equalize_hist(_image):
+        raise AssertionError("equalizeHist should not be called by Smile Detection")
+
+    monkeypatch.setattr(cv2, "CascadeClassifier", _StubCascade)
+    monkeypatch.setattr(cv2, "equalizeHist", _forbid_equalize_hist)
+
+    rng = np.random.default_rng(11)
+    image = rng.integers(0, 256, size=shape, dtype=np.uint8)
+    expected = OPERATOR_REGISTRY["detection_smiledetection"](params).compute(image.copy())
+
+    code, unsupported = export_pipeline_to_python(
+        [PipelineStep(type="detection_smiledetection", params=params)], "Smile Detection Test"
+    )
+    assert unsupported == []
+
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    ("image", "expected"),
+    [
+        (
+            np.array([[0, 257, 32896, 65535]], dtype=np.uint16),
+            np.array([[0, 1, 128, 255]], dtype=np.uint8),
+        ),
+        (
+            np.full((4, 6, 3), 65535, dtype=np.uint16),
+            np.full((4, 6, 3), 255, dtype=np.uint8),
+        ),
+        (
+            np.full((4, 6, 4), 65535, dtype=np.uint16),
+            np.full((4, 6, 4), 255, dtype=np.uint8),
+        ),
+        (
+            np.arange(16, dtype=np.uint8).reshape(4, 4),
+            np.arange(16, dtype=np.uint8).reshape(4, 4),
+        ),
+    ],
+)
+def test_exported_process_image_scales_uint16_to_uint8(tmp_path, image, expected):
+    """Exported process_image scales uint16 PNGs to uint8 without requiring numpy and leaves uint8 unchanged."""
+    code, unsupported = export_pipeline_to_python([], "U16 Scale Test")
+    assert unsupported == []
+    assert "import numpy" not in code
+
+    inp = tmp_path / "in.png"
+    out = tmp_path / "out.png"
+    cv2.imwrite(str(inp), image)
+
+    namespace: dict = {}
+    exec(compile(code, "<exported_script>", "exec"), namespace)
+    namespace["process_image"](str(inp), str(out))
+
+    result = cv2.imread(str(out), cv2.IMREAD_UNCHANGED)
+    assert result.dtype == expected.dtype
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "step_type",
+    ["thresholding_adaptivethreshold", "imageconversions_bgrtohsv", "filtering_bilateral"],
+)
+def test_exported_process_image_matches_app_on_uint16_png(tmp_path, step_type):
+    """Exported scripts run uint8-only operators on 16-bit PNGs without crashing."""
+    import base64
+
+    from app.utils.image import decode_base64_image
+
+    image = np.linspace(0, 65535, 40 * 40 * 3, dtype=np.uint16).reshape(40, 40, 3)
+    inp = tmp_path / "in16.png"
+    out = tmp_path / "out.png"
+    cv2.imwrite(str(inp), image)
+
+    decoded = decode_base64_image(base64.b64encode(inp.read_bytes()).decode())
+    expected = OPERATOR_REGISTRY[step_type]({}).compute(decoded)
+
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=step_type, params={})], "U16 Op Test")
+    assert unsupported == []
+
+    namespace: dict = {}
+    exec(compile(code, "<exported_script>", "exec"), namespace)
+    namespace["process_image"](str(inp), str(out))
+
+    result = cv2.imread(str(out), cv2.IMREAD_UNCHANGED)
+    assert result.dtype == expected.dtype
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+
+
+def test_templates_use_shared_safe_param_helpers():
+    from app.services.python_exporter import templates
+    from app.utils import params
+
+    assert templates.safe_float is params.safe_float
+    assert templates.safe_int is params.safe_int
+    assert templates.safe_bool is params.safe_bool
+    assert templates.safe_int("3.0", 5) == 3
+    assert templates.safe_float(True, 5.0) == 5.0
+    assert templates.safe_bool("unknown", default=True) is True
+
+
+@pytest.mark.parametrize(
+    "image",
+    [np.full((12, 16, 1), 128, dtype=np.uint8), _bgra_image()],
+    ids=["hw1", "bgra"],
+)
+def test_exported_transformation_laplacian_matches_operator(image):
+    """Exported transformation_laplacian preserves (H, W, 1) dims and BGRA alpha."""
+    params = {"ksize": 3, "ddepth": -1}
+    expected = OPERATOR_REGISTRY["transformation_laplacian"](params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="transformation_laplacian", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "image",
+    [np.full((12, 16, 1), 128, dtype=np.uint8), _bgra_image()],
+    ids=["hw1", "bgra"],
+)
+def test_exported_apply_threshold_matches_operator(image):
+    """Exported ApplyThreshold preserves (H, W, 1) dims and BGRA alpha."""
+    params = {"thresholdValue": 127, "maxValue": 255}
+    expected = OPERATOR_REGISTRY["thresholding_applythreshold"](params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="thresholding_applythreshold", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+
+
+def test_exported_clahe_preserves_single_channel_3d():
+    """Exported ClaheImage preserves (H, W, 1) shape matching the operator."""
+    hw1 = np.full((16, 24, 1), 128, dtype=np.uint8)
+    params = {"clipLimit": 2.0, "tileGridSizeX": 8, "tileGridSizeY": 8}
+    expected = OPERATOR_REGISTRY["imageconversions_clahe"](params).compute(hw1.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="imageconversions_clahe", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (16, 24, 1)
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"fx": 0.0, "fy": 1.0},
+        {"fx": 1.0, "fy": 0.0},
+        {"fx": -1.0, "fy": 1.0},
+        {"fx": 1.0, "fy": -0.5},
+    ],
+)
+def test_exported_scale_image_rejects_nonpositive_factors(params):
+    """ScaleImage.compute rejects these, so the export must not emit a 1-pixel resize instead."""
+    image = np.full((24, 24, 3), 128, dtype=np.uint8)
+    with pytest.raises(ValueError):
+        OPERATOR_REGISTRY["geometric_scaleimage"](params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="geometric_scaleimage", params=params)])
+    assert unsupported == ["geometric_scaleimage"]
+    assert "cv2.resize" not in code
+
+
+@pytest.mark.parametrize(
+    ("params", "size"),
+    [
+        ({"fx": 0.01, "fy": 0.01}, (1080, 1920)),
+        ({"fx": 1.5, "fy": 0.7}, (24, 24)),
+        ({"fx": 0.01}, (24, 24)),
+        ({"fy": 0.01}, (24, 24)),
+    ],
+)
+def test_exported_scale_image_matches_the_operator(params, size):
+    """The exported script must pick the same output size as ScaleImage, including the 1-pixel floor."""
+    image = np.full((*size, 3), 128, dtype=np.uint8)
+    expected = OPERATOR_REGISTRY["geometric_scaleimage"](params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="geometric_scaleimage", params=params)])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "op_type",
+    [
+        "drawingoperations_drawline",
+        "drawingoperations_drawarrowline",
+        "drawingoperations_drawcircle",
+        "drawingoperations_drawellipse",
+        "drawingoperations_drawrectangle",
+    ],
+)
+def test_exported_drawing_clamps_thickness_to_opencv_limit(op_type):
+    image = np.full((60, 60, 3), 200, dtype=np.uint8)
+    results = []
+    for thickness in (40000, 32767):
+        code, unsupported = export_pipeline_to_python([PipelineStep(type=op_type, params={"thickness": thickness})])
+        assert unsupported == []
+        results.append(_run_exported_pipeline(code, image))
+    np.testing.assert_array_equal(results[0], results[1])
+
+
+def test_exported_add_weighted_preserves_single_channel_3d():
+    """Exported arithmetic_addweighted preserves (H, W, 1) dims matching the app."""
+    hw1 = np.full((12, 16, 1), 100, dtype=np.uint8)
+    params = {"alpha": 0.6, "beta": 0.4, "gamma": 10.0}
+
+    expected = OPERATOR_REGISTRY["arithmetic_addweighted"](params).compute(hw1.copy())
+    assert expected.shape == (12, 16, 1)
+
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="arithmetic_addweighted", params=params)])
+    assert unsupported == []
+
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == (12, 16, 1)
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    ("left_steps", "right_steps", "expected_shape"),
+    [
+        ([], [], (12, 16, 1)),
+        ([], [PipelineStep(type="imageconversions_grayimage", params={})], (12, 16, 1)),
+        ([PipelineStep(type="imageconversions_grayimage", params={})], [], (12, 16)),
+    ],
+)
+def test_exported_macro_blend_preserves_single_channel_3d(left_steps, right_steps, expected_shape):
+    """Exported macro_blend matches the app on single-channel 3-D inputs across branch layouts."""
+    from app.services.pipeline_executor import execute_pipeline_array
+
+    hw1 = np.full((12, 16, 1), 100, dtype=np.uint8)
+    step = PipelineStep(
+        type="macro_blend",
+        params={"alpha": 0.6, "beta": 0.4, "gamma": 0.0},
+        branches={"left": left_steps, "right": right_steps},
+    )
+
+    expected = execute_pipeline_array(hw1.copy(), [step])
+    assert expected.shape == expected_shape
+
+    code, unsupported = export_pipeline_to_python([step])
+    assert unsupported == []
+
+    result = _run_exported_pipeline(code, hw1.copy())
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+
+
+# Random output: the app and an exported script cannot match pixel for pixel.
+RANDOM_OPERATORS = {"augmentation_cutout", "augmentation_gaussiannoise", "augmentation_saltpeppernoise"}
+# The block always sends these fields; without them the operator and its template fall back to different defaults.
+BLOCK_PARAMS = {
+    "blurring_applymedianblur": {"kernelSize": 5},
+    "geometric_resizeimage": {"width": 640, "height": 480},
+}
+PARITY_IMAGES = {
+    "bgr": lambda: _bgra_image()[:, :, :3].copy(),
+    "gray": _gray_image,
+    "bgra": _bgra_image,
+}
+
+
+@pytest.mark.parametrize("kind", PARITY_IMAGES)
+@pytest.mark.parametrize("op_type", sorted(set(OPERATOR_REGISTRY) - RANDOM_OPERATORS))
+def test_every_exported_operator_matches_the_app(op_type, kind):
+    """Every exportable operator's script must reproduce the app's output exactly (#698)."""
+    params = BLOCK_PARAMS.get(op_type, {})
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=op_type, params=params)])
+    assert unsupported == []
+    image = PARITY_IMAGES[kind]()
+    expected = OPERATOR_REGISTRY[op_type](dict(params)).compute(image.copy())
+
+    result = _run_exported_pipeline(code, image.copy())
+
+    assert result.shape == expected.shape
     np.testing.assert_array_equal(result, expected)

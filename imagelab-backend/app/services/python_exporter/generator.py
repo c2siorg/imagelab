@@ -99,6 +99,10 @@ OPERATOR_NAMES: dict[str, str] = {
     "segmentation_watershed": "Watershed Segmentation",
     "segmentation_connectedcomponents": "Connected Components Labeling",
     "segmentation_grabcut": "GrabCut Foreground Extraction",
+    "frequency_dftspectrum": "DFT Magnitude Spectrum",
+    "frequency_filter": "Frequency Filter",
+    "restoration_dehaze": "Dehaze",
+    "restoration_shadowhighlight": "Shadow / Highlight",
     "augmentation_cutout": "Cutout Augmentation",
     "augmentation_lensdistortion": "Lens Distortion",
     "augmentation_posterize": "Posterize & Solarize",
@@ -247,6 +251,7 @@ def _emit_steps(
                     f"{indent}        ({left_var}.shape[1], {left_var}.shape[0]),",
                     f"{indent}        interpolation=cv2.INTER_AREA,",
                     f"{indent}    )",
+                    f"{indent}_left_singleton = {left_var}.ndim == 3 and {left_var}.shape[2] == 1",
                     f"{indent}{left_ch} = 1 if {left_var}.ndim == 2 else {left_var}.shape[2]",
                     f"{indent}{right_ch} = 1 if {right_var}.ndim == 2 else {right_var}.shape[2]",
                     f"{indent}if {left_ch} != {right_ch}:",
@@ -263,6 +268,8 @@ def _emit_steps(
                     f"{indent}if {right_var}.dtype != {left_var}.dtype:",
                     f"{indent}    {right_var} = {right_var}.astype({left_var}.dtype)",
                     f"{indent}{var_name} = cv2.addWeighted({left_var}, {alpha}, {right_var}, {beta}, {gamma})",
+                    f"{indent}if _left_singleton and {var_name}.ndim == 2:",
+                    f"{indent}    {var_name} = {var_name}[..., None]",
                 ]
             )
             continue
@@ -463,6 +470,9 @@ def process_image(input_path: str, output_path: str) -> None:
         image = cv2.imread(input_path, flags)
     if image is None:
         raise ValueError(f"Failed to read image from: {input_path}")
+    # Scale 16-bit values (0-65535) down to 8-bit to match decode_base64_image.
+    if image.dtype.name == "uint16":
+        image = cv2.convertScaleAbs(image, alpha=1 / 257)
 
     result = run_pipeline(image)
 

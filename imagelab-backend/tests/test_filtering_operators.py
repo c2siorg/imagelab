@@ -64,6 +64,14 @@ class TestBilateralFilter:
         with pytest.raises(ValueError, match="finite"):
             BilateralFilter({param: value}).compute(color_image)
 
+    def test_filter_size_at_max_is_accepted(self, color_image):
+        result = BilateralFilter({"filterSize": 31}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    def test_filter_size_above_max_raises_value_error(self, color_image):
+        with pytest.raises(ValueError, match="'filterSize' must be at most 31, got 32"):
+            BilateralFilter({"filterSize": 32}).compute(color_image)
+
 
 # BoxFilter
 
@@ -144,15 +152,18 @@ class TestBoxFilter:
         result = BoxFilter({"width": 3, "height": 3, "depth": -1}).compute(hw1)
         assert result.shape == (25, 35, 1)
 
-    def test_exporter_single_channel_3d_without_numpy(self):
-        import cv2
+    def test_rgba_input_preserves_alpha(self, rgba_image):
+        result = BoxFilter({"width": 5, "height": 5, "depth": -1}).compute(rgba_image)
+        assert result.shape == rgba_image.shape
+        np.testing.assert_array_equal(result[:, :, 3], rgba_image[:, :, 3])
 
+    def test_exporter_single_channel_3d_uses_numpy(self):
         from app.services.python_exporter.templates import OPERATOR_TEMPLATES
 
         hw1 = np.full((16, 20, 1), 128, dtype=np.uint8)
         lines, needs_np = OPERATOR_TEMPLATES["filtering_boxfilter"]({"width": 3, "height": 3, "depth": -1}, "img")
-        assert needs_np is False
-        scope = {"cv2": cv2, "img": hw1.copy()}
+        assert needs_np is True
+        scope = {"cv2": cv2, "np": np, "img": hw1.copy()}
         exec("\n".join(lines), scope)
         assert scope["img"].shape == (16, 20, 1)
 
@@ -217,6 +228,15 @@ class TestSharpen:
 
 
 class TestErosion:
+    def test_kernel_size_at_max_is_accepted(self, color_image):
+        result = Erosion({"kernelSize": 99}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("kernel_size", [100, 1001])
+    def test_kernel_size_above_max_raises_value_error(self, color_image, kernel_size):
+        with pytest.raises(ValueError, match="'kernelSize' must be at most 99"):
+            Erosion({"kernelSize": kernel_size}).compute(color_image)
+
     def test_default_params_output_shape(self, color_image):
         result = Erosion({}).compute(color_image)
         assert result.shape == color_image.shape
@@ -229,6 +249,15 @@ class TestErosion:
         result = Erosion({"iteration": 3}).compute(color_image)
         assert result.shape == color_image.shape
 
+    def test_iteration_at_max_is_accepted(self, color_image):
+        result = Erosion({"iteration": 100}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("iteration", [101, 10_000_000])
+    def test_iteration_above_max_raises_value_error(self, color_image, iteration):
+        with pytest.raises(ValueError, match=f"'iteration' must be at most 100, got {iteration}"):
+            Erosion({"iteration": iteration}).compute(color_image)
+
     def test_output_is_uint8(self, color_image):
         result = Erosion({}).compute(color_image)
         assert result.dtype == np.uint8
@@ -238,6 +267,12 @@ class TestErosion:
         image[20:30, 20:30] = 255
         result = Erosion({}).compute(image)
         assert result.sum() <= image.sum()
+
+    def test_rgba_input_preserves_alpha(self, rgba_image):
+        result = Erosion({}).compute(rgba_image)
+        assert result.shape == rgba_image.shape
+        np.testing.assert_array_equal(result[:, :, 3], rgba_image[:, :, 3])
+        np.testing.assert_array_equal(result[:, :, :3], Erosion({}).compute(rgba_image[:, :, :3]))
 
     @pytest.mark.parametrize(("param", "value"), [("point_x", 5), ("point_y", 9), ("point_x", -2), ("point_y", -5)])
     def test_anchor_outside_kernel_raises_value_error(self, color_image, param, value):
@@ -260,6 +295,15 @@ class TestErosion:
 
 
 class TestDilation:
+    def test_kernel_size_at_max_is_accepted(self, color_image):
+        result = Dilation({"kernelSize": 99}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("kernel_size", [100, 1001])
+    def test_kernel_size_above_max_raises_value_error(self, color_image, kernel_size):
+        with pytest.raises(ValueError, match="'kernelSize' must be at most 99"):
+            Dilation({"kernelSize": kernel_size}).compute(color_image)
+
     def test_default_params_output_shape(self, color_image):
         result = Dilation({}).compute(color_image)
         assert result.shape == color_image.shape
@@ -272,6 +316,15 @@ class TestDilation:
         result = Dilation({"iteration": 3}).compute(color_image)
         assert result.shape == color_image.shape
 
+    def test_iteration_at_max_is_accepted(self, color_image):
+        result = Dilation({"iteration": 100}).compute(color_image)
+        assert result.shape == color_image.shape
+
+    @pytest.mark.parametrize("iteration", [101, 10_000_000])
+    def test_iteration_above_max_raises_value_error(self, color_image, iteration):
+        with pytest.raises(ValueError, match=f"'iteration' must be at most 100, got {iteration}"):
+            Dilation({"iteration": iteration}).compute(color_image)
+
     def test_output_is_uint8(self, color_image):
         result = Dilation({}).compute(color_image)
         assert result.dtype == np.uint8
@@ -281,6 +334,12 @@ class TestDilation:
         image[20:30, 20:30] = 255
         result = Dilation({}).compute(image)
         assert result.sum() >= image.sum()
+
+    def test_rgba_input_preserves_alpha(self, rgba_image):
+        result = Dilation({}).compute(rgba_image)
+        assert result.shape == rgba_image.shape
+        np.testing.assert_array_equal(result[:, :, 3], rgba_image[:, :, 3])
+        np.testing.assert_array_equal(result[:, :, :3], Dilation({}).compute(rgba_image[:, :, :3]))
 
     @pytest.mark.parametrize(("param", "value"), [("point_x", 5), ("point_y", 9), ("point_x", -2), ("point_y", -5)])
     def test_anchor_outside_kernel_raises_value_error(self, color_image, param, value):

@@ -3,6 +3,11 @@ import type * as Blockly from "blockly";
 import { executePipeline, PipelineApiError } from "../api/pipeline";
 import { usePipelineStore } from "../store/pipelineStore";
 import { validatePipelineGraph, type ValidationWarning } from "../utils/validatePipelineGraph";
+import {
+  clearActiveAbortController,
+  getCurrentExecutionSeq,
+  startPipelineRun,
+} from "../utils/pipelineCancellation";
 import { extractExecutableGraph } from "./usePipeline";
 import { useStepInspection } from "./useStepInspection";
 
@@ -24,6 +29,8 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
     const { originalImage, imageFormat, setActiveStep, setError, setExecuting, setTiming } = store;
     if (!originalImage) return;
 
+    const { controller, seq } = startPipelineRun();
+
     setExecuting(true);
     store.setPipelineStepCount(graph.nodes.length);
     setError(null);
@@ -36,11 +43,16 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
     store.setActiveStepHistogram(null);
 
     try {
-      const response = await executePipeline({
-        image: originalImage,
-        image_format: imageFormat,
-        graph,
-      });
+      const response = await executePipeline(
+        {
+          image: originalImage,
+          image_format: imageFormat,
+          graph,
+        },
+        controller.signal,
+      );
+
+      if (seq !== getCurrentExecutionSeq()) return;
 
       setTiming(response.timings ?? null);
       store.setExecutionId(response.execution_id ?? null);
@@ -51,6 +63,7 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
         store.setProcessedImage(response.image);
         if (lastStep) {
           await inspectStep(lastStep, { clearAnalysis: false });
+          if (seq !== getCurrentExecutionSeq()) return;
         } else {
           setActiveStep(null);
         }
@@ -59,9 +72,16 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
         setError(response.error || "Pipeline execution failed", response.step);
         if (lastStep) {
           await inspectStep(lastStep, { clearAnalysis: false });
+          if (seq !== getCurrentExecutionSeq()) return;
         }
       }
     } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === "AbortError") ||
+        seq !== getCurrentExecutionSeq()
+      ) {
+        return;
+      }
       if (err instanceof PipelineApiError) {
         setError(`Step execution failed in ${err.detail.step_type}: ${err.detail.message}`);
       } else if (err instanceof Error) {
@@ -71,7 +91,10 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
       }
       setTiming(null);
     } finally {
-      setExecuting(false);
+      clearActiveAbortController(controller);
+      if (seq === getCurrentExecutionSeq()) {
+        setExecuting(false);
+      }
     }
   };
 

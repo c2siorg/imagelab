@@ -3,30 +3,7 @@ import numpy as np
 
 from app.operators.base import BaseOperator
 from app.utils.color import hex_to_bgr
-
-
-def _safe_int(val: object, default: int, min_val: int | None = None, max_val: int | None = None) -> int:
-    try:
-        res = int(val)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        res = default
-    if min_val is not None:
-        res = max(min_val, res)
-    if max_val is not None:
-        res = min(max_val, res)
-    return res
-
-
-def _safe_float(val: object, default: float, min_val: float | None = None, max_val: float | None = None) -> float:
-    try:
-        res = float(val)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        res = default
-    if min_val is not None:
-        res = max(min_val, res)
-    if max_val is not None:
-        res = min(max_val, res)
-    return res
+from app.utils.params import safe_float, safe_int
 
 
 class OrbDetection(BaseOperator):
@@ -49,14 +26,14 @@ class OrbDetection(BaseOperator):
         if image.dtype != np.uint8:
             raise ValueError(f"OrbDetection expects a uint8 image, got dtype={image.dtype}.")
 
-        nfeatures = _safe_int(self.params.get("nfeatures", 500), default=500, min_val=10, max_val=2000)
-        scale_factor = _safe_float(self.params.get("scaleFactor", 1.2), default=1.2, min_val=1.05, max_val=2.0)
-        nlevels = _safe_int(self.params.get("nlevels", 8), default=8, min_val=1, max_val=16)
+        nfeatures = safe_int(self.params.get("nfeatures", 500), default=500, min_val=10, max_val=2000)
+        scale_factor = safe_float(self.params.get("scaleFactor", 1.2), default=1.2, min_val=1.05, max_val=2.0)
+        nlevels = safe_int(self.params.get("nlevels", 8), default=8, min_val=1, max_val=16)
 
         min_dim = min(image.shape[:2])
         max_edge = max(2, min(min_dim // 2, 64))
-        edge_threshold = _safe_int(self.params.get("edgeThreshold", 31), default=31, min_val=2, max_val=max_edge)
-        fast_threshold = _safe_int(self.params.get("fastThreshold", 20), default=20, min_val=1, max_val=100)
+        edge_threshold = safe_int(self.params.get("edgeThreshold", 31), default=31, min_val=2, max_val=max_edge)
+        fast_threshold = safe_int(self.params.get("fastThreshold", 20), default=20, min_val=1, max_val=100)
 
         patch_size = edge_threshold
         max_levels = 1

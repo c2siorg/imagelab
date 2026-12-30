@@ -7,7 +7,7 @@ export interface BatchResultItem {
 
 export interface BatchJobSummary {
   job_id: string;
-  status: "pending" | "processing" | "completed" | "failed";
+  status: "pending" | "processing" | "completed" | "failed" | "cancelled";
   total_files: number;
   processed_files: number;
   success_count: number;
@@ -25,4 +25,9 @@ export interface BatchJobResponse {
   job_id: string;
   status: string;
   total_files: number;
+}
+
+export interface BatchJobCancelResponse {
+  job_id: string;
+  cancellation_requested: boolean;
 }

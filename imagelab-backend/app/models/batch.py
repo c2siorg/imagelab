@@ -12,7 +12,7 @@ class BatchResultItem(BaseModel):
 
 class BatchJobSummary(BaseModel):
     job_id: str
-    status: Literal["pending", "processing", "completed", "failed"]
+    status: Literal["pending", "processing", "completed", "failed", "cancelled"]
     total_files: int
     processed_files: int
     success_count: int
@@ -30,3 +30,8 @@ class BatchJobResponse(BaseModel):
     job_id: str
     status: str
     total_files: int
+
+
+class BatchCancelResponse(BaseModel):
+    job_id: str
+    cancellation_requested: bool

@@ -50,7 +50,7 @@ describe("useSidebarDrag", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
-    
+
     // Mock requestAnimationFrame
     vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
       cb(0);
@@ -120,7 +120,7 @@ describe("useSidebarDrag", () => {
         type: "test_block",
         label: "Test Label",
         workspace: mockWorkspace,
-      })
+      }),
     );
 
     triggerMouseDown(result.current.onMouseDown);
@@ -137,7 +137,7 @@ describe("useSidebarDrag", () => {
         type: "test_block",
         label: "Test Label",
         workspace: mockWorkspace,
-      })
+      }),
     );
 
     triggerMouseDown(result.current.onMouseDown);
@@ -157,7 +157,7 @@ describe("useSidebarDrag", () => {
         type: "test_block",
         label: "Test Label",
         workspace: mockWorkspace,
-      })
+      }),
     );
 
     triggerMouseDown(result.current.onMouseDown);
@@ -174,13 +174,13 @@ describe("useSidebarDrag", () => {
         type: "test_block",
         label: "Test Label",
         workspace: mockWorkspace,
-      })
+      }),
     );
 
     triggerMouseDown(result.current.onMouseDown);
     triggerMouseMove(50, 50);
     triggerMouseMove(100, 100);
-    
+
     mockWorkspace.getParentSvg.mockReturnValue({
       getBoundingClientRect: () => ({ left: 200, top: 200, right: 300, bottom: 300 }),
     });
@@ -188,7 +188,7 @@ describe("useSidebarDrag", () => {
     act(() => {
       window.dispatchEvent(new Event("resize"));
     });
-    
+
     triggerMouseMove(50, 50);
 
     expect(mockBlock.revertDrag).toHaveBeenCalled();
@@ -201,13 +201,13 @@ describe("useSidebarDrag", () => {
         type: "test_block",
         label: "Test Label",
         workspace: mockWorkspace,
-      })
+      }),
     );
 
     triggerMouseDown(result.current.onMouseDown);
     triggerMouseMove(50, 50);
     triggerMouseMove(100, 100);
-    
+
     triggerMouseUp(150, 150);
 
     expect(mockBlock.endDrag).toHaveBeenCalled();
@@ -224,7 +224,7 @@ describe("useSidebarDrag", () => {
         type: "singleton_type",
         label: "Singleton",
         workspace: mockWorkspace,
-      })
+      }),
     );
 
     triggerMouseDown(result.current.onMouseDown);
@@ -246,7 +246,7 @@ describe("useSidebarDrag", () => {
         type: "test_block",
         label: "Test Label",
         workspace: mockWorkspace,
-      })
+      }),
     );
 
     triggerMouseDown(result.current.onMouseDown);
@@ -255,10 +255,10 @@ describe("useSidebarDrag", () => {
 
     expect(consoleSpy).toHaveBeenCalledWith(
       expect.stringContaining("Failed to create drag block"),
-      expect.any(Error)
+      expect.any(Error),
     );
     expect(mockBlock.dispose).toHaveBeenCalled();
-    
+
     consoleSpy.mockRestore();
   });
 
@@ -268,7 +268,7 @@ describe("useSidebarDrag", () => {
         type: "test_block",
         label: "Test Label",
         workspace: mockWorkspace,
-      })
+      }),
     );
 
     mockWorkspace.getParentSvg.mockReturnValue({
@@ -276,8 +276,8 @@ describe("useSidebarDrag", () => {
     });
 
     triggerMouseDown(result.current.onMouseDown, 10, 10);
-    triggerMouseMove(50, 50); 
-    triggerMouseUp(60, 60); 
+    triggerMouseMove(50, 50);
+    triggerMouseUp(60, 60);
 
     expect(mockWorkspace.newBlock).not.toHaveBeenCalled();
     expect(document.querySelector(".sidebar-drag-ghost")).toBeNull();
@@ -289,12 +289,12 @@ describe("useSidebarDrag", () => {
         type: "test_block",
         label: "Test Label",
         workspace: mockWorkspace,
-      })
+      }),
     );
 
     triggerMouseDown(result.current.onMouseDown);
     triggerMouseMove(50, 50);
-    triggerMouseMove(100, 100); 
+    triggerMouseMove(100, 100);
 
     unmount();
 

@@ -4,38 +4,14 @@ Each template takes `params: dict` and returns a tuple:
 (lines_of_code: list[str], needs_numpy: bool)
 """
 
-import math
 from collections.abc import Callable
-from typing import Any
 
 import cv2
 
 from app.operators.blurring.validation import MEDIAN_MAX_KERNEL_SIZE
+from app.operators.drawing import MAX_THICKNESS
 from app.utils.color import hex_to_bgr
-
-
-def safe_float(val: Any, default: float = 0.0) -> float:
-    try:
-        f = float(val)
-        if math.isnan(f) or math.isinf(f):
-            return default
-        return f
-    except (TypeError, ValueError):
-        return default
-
-
-def safe_int(val: Any, default: int = 0) -> int:
-    try:
-        return int(val)
-    except (TypeError, ValueError):
-        return default
-
-
-def safe_bool(val: Any, default: bool = False) -> bool:
-    if isinstance(val, str):
-        return val.strip().upper() in ("TRUE", "1", "YES")
-    return bool(val) if val is not None else default
-
+from app.utils.params import safe_bool, safe_float, safe_int
 
 # Map interpolation strings to OpenCV constants
 INTERPOLATION_MAP = {
@@ -353,8 +329,11 @@ def _hist_eq(params: dict, var: str) -> tuple[list[str], bool]:
         f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
         f"    {var} = {var}[:, :, :3]",
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
-        f"    _gray = {var}[:, :, 0] if {var}.ndim == 3 else {var}",
+        f"    _had_singleton = {var}.ndim == 3",
+        f"    _gray = {var}[:, :, 0] if _had_singleton else {var}",
         f"    {var} = cv2.equalizeHist(_gray)",
+        "    if _had_singleton:",
+        f"        {var} = {var}[:, :, np.newaxis]",
         f"elif {var}.ndim == 3 and {var}.shape[2] == 3:",
         f"    _ycrcb = cv2.cvtColor({var}, cv2.COLOR_BGR2YCrCb)",
         "    _ycrcb[:, :, 0] = cv2.equalizeHist(_ycrcb[:, :, 0])",
@@ -379,7 +358,10 @@ def _clahe(params: dict, var: str) -> tuple[list[str], bool]:
         "    _bgr = cv2.cvtColor(_lab, cv2.COLOR_LAB2BGR)",
         f"    {var} = np.dstack([_bgr, {var}[:, :, 3]]) if {var}.shape[2] == 4 else _bgr",
         "else:",
+        f"    _had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"    {var} = _clahe.apply({var}[:, :, 0] if {var}.ndim == 3 else {var})",
+        "    if _had_singleton:",
+        f"        {var} = {var}[:, :, np.newaxis]",
     ]
     return code, True
 
@@ -452,12 +434,16 @@ def _blur(params: dict, var: str) -> tuple[list[str], bool]:
     px = max(-1, min(w - 1, safe_int(params.get("pointX", -1), -1)))
     py = max(-1, min(h - 1, safe_int(params.get("pointY", -1), -1)))
     code = [
-        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.blur({var}, ({w}, {h}), anchor=({px}, {py}))",
-        f"if _had_singleton and {var}.ndim == 2:",
-        f"    {var} = {var}[..., None]",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _res = cv2.blur({var}[:, :, :3], ({w}, {h}), anchor=({px}, {py}))",
+        f"    {var} = np.dstack([_res, {var}[:, :, 3]])",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _res = cv2.blur({var}[:, :, 0], ({w}, {h}), anchor=({px}, {py}))",
+        f"    {var} = _res[:, :, np.newaxis]",
+        "else:",
+        f"    {var} = cv2.blur({var}, ({w}, {h}), anchor=({px}, {py}))",
     ]
-    return code, False
+    return code, True
 
 
 @register("blurring_applygaussianblur")
@@ -468,12 +454,16 @@ def _gaussian_blur(params: dict, var: str) -> tuple[list[str], bool]:
     w = w if w % 2 != 0 else w + 1
     h = h if h % 2 != 0 else h + 1
     code = [
-        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.GaussianBlur({var}, ({w}, {h}), 0)",
-        f"if _had_singleton and {var}.ndim == 2:",
-        f"    {var} = {var}[..., None]",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _res = cv2.GaussianBlur({var}[:, :, :3], ({w}, {h}), 0)",
+        f"    {var} = np.dstack([_res, {var}[:, :, 3]])",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _res = cv2.GaussianBlur({var}[:, :, 0], ({w}, {h}), 0)",
+        f"    {var} = _res[:, :, np.newaxis]",
+        "else:",
+        f"    {var} = cv2.GaussianBlur({var}, ({w}, {h}), 0)",
     ]
-    return code, False
+    return code, True
 
 
 @register("blurring_applymedianblur")
@@ -483,10 +473,14 @@ def _median_blur(params: dict, var: str) -> tuple[list[str], bool]:
     # cv2.medianBlur fails or returns wrong pixels above 255 on 8-bit images
     k = min(k, MEDIAN_MAX_KERNEL_SIZE)
     code = [
-        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.medianBlur({var}, {k})",
-        f"if _had_singleton and {var}.ndim == 2:",
-        f"    {var} = {var}[:, :, np.newaxis]",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _res = cv2.medianBlur({var}[:, :, :3], {k})",
+        f"    {var} = np.dstack([_res, {var}[:, :, 3]])",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _res = cv2.medianBlur({var}[:, :, 0], {k})",
+        f"    {var} = _res[:, :, np.newaxis]",
+        "else:",
+        f"    {var} = cv2.medianBlur({var}, {k})",
     ]
     return code, True
 
@@ -562,12 +556,16 @@ def _boxfilter(params: dict, var: str) -> tuple[list[str], bool]:
     px = max(-1, min(w - 1, safe_int(params.get("point_x", -1), -1)))
     py = max(-1, min(h - 1, safe_int(params.get("point_y", -1), -1)))
     code = [
-        f"_was_single_channel_3d = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.boxFilter({var}, {depth}, ({w}, {h}), anchor=({px}, {py}))",
-        f"if _was_single_channel_3d and {var}.ndim == 2:",
-        f"    {var} = {var}[..., None]",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _res = cv2.boxFilter({var}[:, :, :3], {depth}, ({w}, {h}), anchor=({px}, {py}))",
+        f"    {var} = np.dstack([_res, {var}[:, :, 3]])",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _res = cv2.boxFilter({var}[:, :, 0], {depth}, ({w}, {h}), anchor=({px}, {py}))",
+        f"    {var} = _res[:, :, np.newaxis]",
+        "else:",
+        f"    {var} = cv2.boxFilter({var}, {depth}, ({w}, {h}), anchor=({px}, {py}))",
     ]
-    return code, False
+    return code, True
 
 
 @register("filtering_cannyedge")
@@ -609,7 +607,11 @@ def _dilate(params: dict, var: str) -> tuple[list[str], bool]:
     code = [
         f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, ({ksize}, {ksize}))",
-        f"{var} = cv2.dilate({var}, _kernel, anchor=({px}, {py}), iterations={iters})",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _bgr = cv2.dilate({var}[:, :, :3], _kernel, anchor=({px}, {py}), iterations={iters})",
+        f"    {var} = np.dstack([_bgr, {var}[:, :, 3]])",
+        "else:",
+        f"    {var} = cv2.dilate({var}, _kernel, anchor=({px}, {py}), iterations={iters})",
         f"if _had_singleton and {var}.ndim == 2:",
         f"    {var} = {var}[:, :, np.newaxis]",
     ]
@@ -622,7 +624,11 @@ def _erode(params: dict, var: str) -> tuple[list[str], bool]:
     code = [
         f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"_kernel = cv2.getStructuringElement(cv2.MORPH_RECT, ({ksize}, {ksize}))",
-        f"{var} = cv2.erode({var}, _kernel, anchor=({px}, {py}), iterations={iters})",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _bgr = cv2.erode({var}[:, :, :3], _kernel, anchor=({px}, {py}), iterations={iters})",
+        f"    {var} = np.dstack([_bgr, {var}[:, :, 3]])",
+        "else:",
+        f"    {var} = cv2.erode({var}, _kernel, anchor=({px}, {py}), iterations={iters})",
         f"if _had_singleton and {var}.ndim == 2:",
         f"    {var} = {var}[:, :, np.newaxis]",
     ]
@@ -1167,7 +1173,7 @@ def _drawline(params: dict, var: str) -> tuple[list[str], bool]:
     x2 = safe_int(params.get("ending_point_x", 0), 0)
     y2 = safe_int(params.get("ending_point_y", 0), 0)
     color = _get_bgr_color(params)
-    thickness = max(1, safe_int(params.get("thickness", 2), 2))
+    thickness = max(1, min(MAX_THICKNESS, safe_int(params.get("thickness", 2), 2)))
     code = [
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
@@ -1184,7 +1190,7 @@ def _drawcircle(params: dict, var: str) -> tuple[list[str], bool]:
     radius = max(0, safe_int(params.get("radius", 5), 5))
     color = _get_bgr_color(params)
     thickness_val = safe_int(params.get("thickness", 2), 2)
-    thickness = -1 if thickness_val == -1 else max(1, thickness_val)
+    thickness = -1 if thickness_val == -1 else max(1, min(MAX_THICKNESS, thickness_val))
     code = [
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
@@ -1203,7 +1209,7 @@ def _drawellipse(params: dict, var: str) -> tuple[list[str], bool]:
     angle = safe_int(params.get("angle", 0), 0)
     color = _get_bgr_color(params)
     thickness_val = safe_int(params.get("thickness", 2), 2)
-    thickness = -1 if thickness_val == -1 else max(1, thickness_val)
+    thickness = -1 if thickness_val == -1 else max(1, min(MAX_THICKNESS, thickness_val))
     code = [
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
@@ -1266,7 +1272,7 @@ def _drawrect(params: dict, var: str) -> tuple[list[str], bool]:
     y2 = safe_int(params.get("ending_point_y", 0), 0)
     color = _get_bgr_color(params)
     thickness_val = safe_int(params.get("thickness", 2), 2)
-    thickness = -1 if thickness_val == -1 else max(1, thickness_val)
+    thickness = -1 if thickness_val == -1 else max(1, min(MAX_THICKNESS, thickness_val))
     code = [
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
@@ -1283,7 +1289,7 @@ def _drawarrow(params: dict, var: str) -> tuple[list[str], bool]:
     x2 = safe_int(params.get("ending_point_x", 0), 0)
     y2 = safe_int(params.get("ending_point_y", 0), 0)
     color = _get_bgr_color(params)
-    thickness = max(1, safe_int(params.get("thickness", 2), 2))
+    thickness = max(1, min(MAX_THICKNESS, safe_int(params.get("thickness", 2), 2)))
     code = [
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
@@ -1317,7 +1323,13 @@ def _drawtext(params: dict, var: str) -> tuple[list[str], bool]:
 def _reflect(params: dict, var: str) -> tuple[list[str], bool]:
     flip_type = str(params.get("type", "X"))
     flip_code = FLIP_MAP.get(flip_type, 0)
-    return [f"{var} = cv2.flip({var}, {flip_code})"], False
+    code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.flip({var}, {flip_code})",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 @register("geometric_cropimage")
@@ -1386,11 +1398,17 @@ def _rotate(params: dict, var: str) -> tuple[list[str], bool]:
 def _scale(params: dict, var: str) -> tuple[list[str], bool]:
     fx = safe_float(params.get("fx", 1.0), 1.0)
     fy = safe_float(params.get("fy", 1.0), 1.0)
+    if fx <= 0:
+        raise ValueError(f"fx must be greater than 0, got {fx}")
+    if fy <= 0:
+        raise ValueError(f"fy must be greater than 0, got {fy}")
     interp_name = str(params.get("interpolation", "LINEAR")).upper()
     interp = INTERPOLATION_MAP.get(interp_name, "cv2.INTER_LINEAR")
     code = [
         f"_was_single_channel_3d = {var}.ndim == 3 and {var}.shape[2] == 1",
-        f"{var} = cv2.resize({var}, (0, 0), fx={fx}, fy={fy}, interpolation={interp})",
+        f"_sc_h, _sc_w = {var}.shape[:2]",
+        f"_sc_size = (max(1, int(_sc_w * {fx})), max(1, int(_sc_h * {fy})))",
+        f"{var} = cv2.resize({var}, _sc_size, interpolation={interp})",
         f"if _was_single_channel_3d and {var}.ndim == 2:",
         f"    {var} = {var}[..., None]",
     ]
@@ -1443,6 +1461,7 @@ def _affine(params: dict, var: str) -> tuple[list[str], bool]:
         dy3 = f"{safe_float(params['dst_y3'])}" if "dst_y3" in params else dy3_def
 
         code = [
+            f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
             f"_h, _w = {var}.shape[:2]",
             f"_src = np.float32([[{sx1}, {sy1}], [{sx2}, {sy2}], [{sx3}, {sy3}]])",
             f"_dst = np.float32([[{dx1}, {dy1}], [{dx2}, {dy2}], [{dx3}, {dy3}]])",
@@ -1453,15 +1472,20 @@ def _affine(params: dict, var: str) -> tuple[list[str], bool]:
             "if abs(float(_twice_area)) >= 1e-6:",
             "    _m = cv2.getAffineTransform(_src, _dst)",
             f"    {var} = cv2.warpAffine({var}, _m, (_w, _h))",
+            f"if _had_singleton and {var}.ndim == 2:",
+            f"    {var} = {var}[:, :, np.newaxis]",
         ]
         return code, True
 
     tx = safe_float(params.get("translate_x", 0.0), 0.0)
     ty = safe_float(params.get("translate_y", 0.0), 0.0)
     code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
         f"_h, _w = {var}.shape[:2]",
         f"_m = np.float32([[1, 0, {tx}], [0, 1, {ty}]])",
         f"{var} = cv2.warpAffine({var}, _m, (_w, _h))",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[:, :, np.newaxis]",
     ]
     return code, True
 
@@ -1531,9 +1555,19 @@ def _perspectivetransform(params: dict, var: str) -> tuple[list[str], bool]:
 # ── Thresholding ──────────────────────────────────────────────────────────────
 @register("thresholding_applythreshold")
 def _threshold(params: dict, var: str) -> tuple[list[str], bool]:
-    thresh = safe_float(params.get("thresholdValue", 0.0), 0.0)
-    max_val = safe_float(params.get("maxValue", 255.0), 255.0)
-    return [f"_, {var} = cv2.threshold({var}, {thresh}, {max_val}, cv2.THRESH_BINARY)"], False
+    thresh = max(0.0, min(255.0, safe_float(params.get("thresholdValue", 0.0), 0.0)))
+    max_val = max(0.0, min(255.0, safe_float(params.get("maxValue", 255.0), 255.0)))
+    code = [
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _, _bgr_dst = cv2.threshold({var}[:, :, :3], {thresh}, {max_val}, cv2.THRESH_BINARY)",
+        f"    {var} = np.dstack((_bgr_dst, {var}[:, :, 3]))",
+        "else:",
+        f"    _had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"    _, {var} = cv2.threshold({var}, {thresh}, {max_val}, cv2.THRESH_BINARY)",
+        f"    if _had_singleton and {var}.ndim == 2:",
+        f"        {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 @register("thresholding_adaptivethreshold")
@@ -1649,13 +1683,13 @@ def _in_range(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("thresholding_applyborders")
 def _borders(params: dict, var: str) -> tuple[list[str], bool]:
-    top = safe_int(params.get("borderTop", 0), 0)
-    bottom = safe_int(params.get("borderBottom", 0), 0)
-    left = safe_int(params.get("borderLeft", 0), 0)
-    right = safe_int(params.get("borderRight", 0), 0)
+    top = max(0, safe_int(params.get("borderTop", 0), 0))
+    bottom = max(0, safe_int(params.get("borderBottom", 0), 0))
+    left = max(0, safe_int(params.get("borderLeft", 0), 0))
+    right = max(0, safe_int(params.get("borderRight", 0), 0))
     all_sides = params.get("border_all_sides")
     if all_sides is not None:
-        val = safe_int(all_sides, 0)
+        val = max(0, safe_int(all_sides, 0))
         top, bottom, left, right = val, val, val, val
     btype_str = str(params.get("border_type", "CONSTANT")).upper()
     btype = BORDER_TYPE_MAP.get(btype_str, "cv2.BORDER_CONSTANT")
@@ -1789,7 +1823,21 @@ def _transformation_laplacian(params: dict, var: str) -> tuple[list[str], bool]:
     # Mirrors transformation Laplacian: ddepth -1 on uint8 uses a 64-bit result so
     # negative edges are kept, then convertScaleAbs takes the absolute value
     ddepth_expr = f"cv2.CV_64F if np.issubdtype({var}.dtype, np.integer) else -1" if ddepth == -1 else str(ddepth)
-    return [f"{var} = cv2.convertScaleAbs(cv2.Laplacian({var}, {ddepth_expr}, ksize={ksize}))"], True
+    code = [
+        f"_ddepth = {ddepth_expr}",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _filtered = cv2.convertScaleAbs(cv2.Laplacian({var}[:, :, :3], _ddepth, ksize={ksize}))",
+        "    _alpha = (",
+        f"        cv2.convertScaleAbs({var}[:, :, 3], alpha=1 / 257) if {var}.dtype == np.uint16 else {var}[:, :, 3]",
+        "    )",
+        f"    {var} = np.dstack((_filtered, _alpha))",
+        "else:",
+        f"    _had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"    {var} = cv2.convertScaleAbs(cv2.Laplacian({var}, _ddepth, ksize={ksize}))",
+        f"    if _had_singleton and {var}.ndim == 2:",
+        f"        {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
 
 
 # ── Transformation ────────────────────────────────────────────────────────────
@@ -2407,6 +2455,31 @@ def _motionblur(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("augmentation_pixelate")
+def _pixelate(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.augmentation.pixelate import normalize_pixelate_block_size
+
+    block_size = normalize_pixelate_block_size(params.get("block_size", 12), 12)
+    code = [
+        f"_px_h, _px_w = {var}.shape[:2]",
+        f"_px_sw, _px_sh = max(1, _px_w // {block_size}), max(1, _px_h // {block_size})",
+        f"if {var}.ndim == 2:",
+        f"    _px_s = cv2.resize({var}, (_px_sw, _px_sh), interpolation=cv2.INTER_AREA)",
+        f"    {var} = cv2.resize(_px_s, (_px_w, _px_h), interpolation=cv2.INTER_NEAREST)",
+        f"elif {var}.shape[2] == 1:",
+        f"    _px_s = cv2.resize({var}[:, :, 0], (_px_sw, _px_sh), interpolation=cv2.INTER_AREA)",
+        f"    {var} = cv2.resize(_px_s, (_px_w, _px_h), interpolation=cv2.INTER_NEAREST)[:, :, np.newaxis]",
+        f"elif {var}.shape[2] == 4:",
+        f"    _px_s = cv2.resize({var}[:, :, :3], (_px_sw, _px_sh), interpolation=cv2.INTER_AREA)",
+        "    _px_bgr = cv2.resize(_px_s, (_px_w, _px_h), interpolation=cv2.INTER_NEAREST)",
+        f"    {var} = np.dstack((_px_bgr, {var}[:, :, 3]))",
+        "else:",
+        f"    _px_s = cv2.resize({var}, (_px_sw, _px_sh), interpolation=cv2.INTER_AREA)",
+        f"    {var} = cv2.resize(_px_s, (_px_w, _px_h), interpolation=cv2.INTER_NEAREST)",
+    ]
+    return code, True
+
+
 # ── Segmentation ──────────────────────────────────────────────────────────────
 @register("segmentation_kmeans")
 def _kmeans(params: dict, var: str) -> tuple[list[str], bool]:
@@ -2692,6 +2765,96 @@ def _connected_components(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+# ── Frequency Domain ──────────────────────────────────────────────────────────
+@register("frequency_dftspectrum")
+def _dft_spectrum(params: dict, var: str) -> tuple[list[str], bool]:
+    # Mirrors DftSpectrum: grayscale, centred DFT, optional log scale, stretched to 0-255
+    log_scale = safe_bool(params.get("log_scale", True), True)
+    code = [
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    {var} = cv2.cvtColor({var}, cv2.COLOR_BGRA2GRAY)",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 3:",
+        f"    {var} = cv2.cvtColor({var}, cv2.COLOR_BGR2GRAY)",
+        f"elif {var}.ndim == 3:",
+        f"    {var} = {var}[:, :, 0]",
+        f"_magnitude = np.abs(np.fft.fftshift(np.fft.fft2({var}.astype(np.float64))))",
+    ]
+    if log_scale:
+        code.append("_magnitude = np.log1p(_magnitude)")
+    code += [
+        "_peak = _magnitude.max()",
+        "if _peak > 0:",
+        f"    {var} = np.round(_magnitude / _peak * 255).astype(np.uint8)",
+        "else:",
+        f"    {var} = np.zeros(_magnitude.shape, dtype=np.uint8)",
+    ]
+    return code, True
+
+
+@register("frequency_filter")
+def _frequency_filter(params: dict, var: str) -> tuple[list[str], bool]:
+    # Mirrors FrequencyFilter: per-channel DFT, centred ideal/Gaussian/Butterworth mask, alpha kept
+    from app.operators.frequency.frequency_filter import (
+        DEFAULT_CUTOFF,
+        DEFAULT_ORDER,
+        HIGH_PASS_TOLERANCE,
+        parse_cutoff,
+        parse_order,
+    )
+
+    filter_type = str(params.get("filter_type", "LOW_PASS")).upper()
+    if filter_type not in ("LOW_PASS", "HIGH_PASS"):
+        filter_type = "LOW_PASS"
+    shape = str(params.get("shape", "GAUSSIAN")).upper()
+    if shape not in ("IDEAL", "GAUSSIAN", "BUTTERWORTH"):
+        shape = "GAUSSIAN"
+    cutoff = parse_cutoff(params.get("cutoff", DEFAULT_CUTOFF))
+    order = parse_order(params.get("order", DEFAULT_ORDER))
+    code = [
+        "_alpha = None",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _alpha = {var}[:, :, 3:4]",
+        f"    {var} = {var}[:, :, :3]",
+        f"_rows, _cols = {var}.shape[:2]",
+        "_y = np.fft.ifftshift(np.arange(_rows) - _rows // 2)[:, np.newaxis]",
+        "_dist_sq = _y**2 + np.arange(_cols // 2 + 1) ** 2",
+    ]
+    if shape == "IDEAL":
+        code.append(f"_mask = _dist_sq <= {cutoff} ** 2")
+    elif shape == "BUTTERWORTH":
+        code += [
+            'with np.errstate(over="ignore"):',
+            f"    _mask = 1.0 / (1.0 + (_dist_sq / ({cutoff} ** 2)) ** {order})",
+        ]
+    else:
+        code.append(f"_mask = np.exp(-_dist_sq / (2.0 * {cutoff} ** 2))")
+    if filter_type == "HIGH_PASS":
+        code.append("_mask = 1.0 - _mask")
+    code += [
+        f"_chans = {var}[:, :, np.newaxis] if {var}.ndim == 2 else {var}",
+        "_mask = _mask.astype(np.float32)",
+        "_filtered = np.empty(_chans.shape, dtype=np.float32)",
+        "for _c in range(_chans.shape[2]):",
+        "    _spec = np.fft.rfft2(_chans[:, :, _c]) * _mask",
+        "    _filtered[:, :, _c] = np.fft.irfft2(_spec, s=(_rows, _cols))",
+    ]
+    if filter_type == "HIGH_PASS":
+        code += [
+            "_low, _high = _filtered.min(), _filtered.max()",
+            "_filtered = (_filtered - _low) * (255 / (_high - _low)) "
+            f"if _high - _low > {HIGH_PASS_TOLERANCE} else np.zeros_like(_filtered)",
+        ]
+    code += [
+        "_out = np.clip(np.round(_filtered), 0, 255).astype(np.uint8)",
+        f"if {var}.ndim == 2:",
+        "    _out = _out[:, :, 0]",
+        "if _alpha is not None:",
+        "    _out = np.concatenate([_out, _alpha], axis=2)",
+        f"{var} = _out",
+    ]
+    return code, True
+
+
 # ── Detection ─────────────────────────────────────────────────────────────────
 @register("detection_cornerdetection")
 def _cornerdetection(params: dict, var: str) -> tuple[list[str], bool]:
@@ -2888,6 +3051,7 @@ def _smiledetection(params: dict, var: str) -> tuple[list[str], bool]:
     mw = safe_int(params.get("minWidth", 30), 30)
     mh = safe_int(params.get("minHeight", 30), 30)
     color = _get_bgr_color(params, default="#00ff00")
+    face_color = (0, 100, 255) if color == (255, 100, 0) else (255, 100, 0)
     thickness = safe_int(params.get("thickness", 2), 2)
     draw_faces_raw = params.get("drawFaceBoxes", False)
     draw_faces = draw_faces_raw == "TRUE" if isinstance(draw_faces_raw, str) else bool(draw_faces_raw)
@@ -2899,18 +3063,18 @@ def _smiledetection(params: dict, var: str) -> tuple[list[str], bool]:
             f"(cv2.cvtColor({var}, cv2.COLOR_BGR2GRAY if {var}.shape[2] == 3 else cv2.COLOR_BGRA2GRAY) "
             f"if {var}.ndim == 3 else {var})"
         ),
-        "_eq = cv2.equalizeHist(_gray)",
-        f"_faces = _face_cascade.detectMultiScale(_eq, scaleFactor={sf}, minNeighbors={mn}, minSize=({mw}, {mh}))",
+        f"_faces = _face_cascade.detectMultiScale(_gray, scaleFactor={sf}, minNeighbors={mn}, minSize=({mw}, {mh}))",
         f"if {var}.ndim == 2 or ({var}.ndim == 3 and {var}.shape[2] == 1):",
         f"    {var} = cv2.cvtColor({var} if {var}.ndim == 2 else {var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
-        "for (_x, _y, _w, _h) in _faces:",
+        _draw_color_line(color, var),
     ]
     if draw_faces:
-        code.append(f"    cv2.rectangle({var}, (_x, _y), (_x + _w, _y + _h), (255, 100, 0), {thickness})")
+        code.append(f"_face_color = {face_color} + ((255,) if {var}.ndim == 3 and {var}.shape[2] == 4 else ())")
     code.extend(
         [
+            "for (_x, _y, _w, _h) in _faces:",
             "    _roi_y = _y + int(_h * 0.6)",
-            "    _smile_roi = _eq[_roi_y : _y + _h, _x : _x + _w]",
+            "    _smile_roi = _gray[_roi_y : _y + _h, _x : _x + _w]",
             (
                 f"    _smiles = _smile_cascade.detectMultiScale("
                 f"_smile_roi, scaleFactor={sf}, minNeighbors={mn}, minSize=({mw} // 2, {mh} // 2))"
@@ -2918,10 +3082,12 @@ def _smiledetection(params: dict, var: str) -> tuple[list[str], bool]:
             "    for (_sx, _sy, _sw, _sh) in _smiles:",
             (
                 f"        cv2.rectangle("
-                f"{var}, (_x + _sx, _roi_y + _sy), (_x + _sx + _sw, _roi_y + _sy + _sh), {color}, {thickness})"
+                f"{var}, (_x + _sx, _roi_y + _sy), (_x + _sx + _sw, _roi_y + _sy + _sh), _color, {thickness})"
             ),
         ]
     )
+    if draw_faces:
+        code.append(f"    cv2.rectangle({var}, (_x, _y), (_x + _w, _y + _h), _face_color, {thickness})")
     return code, False
 
 
@@ -3040,13 +3206,78 @@ def _qrcodedetection(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("restoration_dehaze")
+def _dehaze(params: dict, var: str) -> tuple[list[str], bool]:
+    strength = max(0.0, min(1.0, safe_float(params.get("strength", 0.75), 0.75)))
+    code = [
+        f"if {strength} > 0.0:",
+        f"    if {var}.ndim == 2:",
+        f"        _dh_bgr = cv2.cvtColor({var}, cv2.COLOR_GRAY2BGR)",
+        f"    elif {var}.shape[2] == 1:",
+        f"        _dh_bgr = cv2.cvtColor({var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
+        "    else:",
+        f"        _dh_bgr = {var}[:, :, :3]",
+        "    _dh_f = _dh_bgr.astype(np.float32) / 255.0",
+        "    _dh_atm = np.maximum(np.percentile(_dh_f.reshape(-1, 3), 99.0, axis=0), 0.1)",
+        "    _dh_k = cv2.getStructuringElement(cv2.MORPH_RECT, (15, 15))",
+        "    _dh_dark = cv2.erode(np.min(_dh_f / _dh_atm, axis=2), _dh_k)",
+        f"    _dh_t = np.clip(1.0 - {strength} * 0.95 * _dh_dark, 0.15, 1.0)[:, :, np.newaxis]",
+        "    _dh_out = (np.clip((_dh_f - _dh_atm) / _dh_t + _dh_atm, 0.0, 1.0) * 255.0).astype(np.uint8)",
+        f"    if {var}.ndim == 2:",
+        f"        {var} = cv2.cvtColor(_dh_out, cv2.COLOR_BGR2GRAY)",
+        f"    elif {var}.shape[2] == 1:",
+        f"        {var} = cv2.cvtColor(_dh_out, cv2.COLOR_BGR2GRAY)[:, :, np.newaxis]",
+        f"    elif {var}.shape[2] == 4:",
+        f"        {var} = np.dstack((_dh_out, {var}[:, :, 3]))",
+        "    else:",
+        f"        {var} = _dh_out",
+    ]
+    return code, True
+
+
+@register("restoration_shadowhighlight")
+def _shadow_highlight(params: dict, var: str) -> tuple[list[str], bool]:
+    shadows = max(0.0, min(100.0, safe_float(params.get("shadows", 40.0), 40.0))) / 100.0
+    highlights = max(0.0, min(100.0, safe_float(params.get("highlights", 30.0), 30.0))) / 100.0
+    code = [
+        f"if {shadows} > 0.0 or {highlights} > 0.0:",
+        f"    if {var}.ndim == 2:",
+        f"        _sh_bgr = cv2.cvtColor({var}, cv2.COLOR_GRAY2BGR)",
+        f"    elif {var}.shape[2] == 1:",
+        f"        _sh_bgr = cv2.cvtColor({var}[:, :, 0], cv2.COLOR_GRAY2BGR)",
+        "    else:",
+        f"        _sh_bgr = {var}[:, :, :3]",
+        "    _sh_f = _sh_bgr.astype(np.float32) / 255.0",
+        "    _sh_lum = 0.114 * _sh_f[:, :, 0] + 0.587 * _sh_f[:, :, 1] + 0.299 * _sh_f[:, :, 2]",
+        "    _sh_sm = np.clip(1.0 - _sh_lum * 2.0, 0.0, 1.0)",
+        "    _sh_hm = np.clip((_sh_lum - 0.5) * 2.0, 0.0, 1.0)",
+        f"    _sh_gain = 1.0 + {shadows} * _sh_sm - {highlights} * 0.25 * _sh_hm",
+        "    _sh_out = np.clip(_sh_f * _sh_gain[:, :, np.newaxis] * 255.0, 0, 255).astype(np.uint8)",
+        f"    if {var}.ndim == 2:",
+        f"        {var} = cv2.cvtColor(_sh_out, cv2.COLOR_BGR2GRAY)",
+        f"    elif {var}.shape[2] == 1:",
+        f"        {var} = cv2.cvtColor(_sh_out, cv2.COLOR_BGR2GRAY)[:, :, np.newaxis]",
+        f"    elif {var}.shape[2] == 4:",
+        f"        {var} = np.dstack((_sh_out, {var}[:, :, 3]))",
+        "    else:",
+        f"        {var} = _sh_out",
+    ]
+    return code, True
+
+
 # ── Arithmetic ────────────────────────────────────────────────────────────────
 @register("arithmetic_addweighted")
 def _add_weighted(params: dict, var: str) -> tuple[list[str], bool]:
     alpha = safe_float(params.get("alpha", 0.5), 0.5)
     beta = safe_float(params.get("beta", 1.0 - alpha), 1.0 - alpha)
     gamma = safe_float(params.get("gamma", 0.0), 0.0)
-    return [f"{var} = cv2.addWeighted({var}, {alpha}, {var}, {beta}, {gamma})"], False
+    code = [
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"{var} = cv2.addWeighted({var}, {alpha}, {var}, {beta}, {gamma})",
+        f"if _had_singleton and {var}.ndim == 2:",
+        f"    {var} = {var}[..., None]",
+    ]
+    return code, False
 
 
 @register("detection_blobdetection")

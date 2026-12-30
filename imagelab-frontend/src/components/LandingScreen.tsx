@@ -1,89 +1,84 @@
-import { useState, useEffect, useRef } from "react";
-import styles from "./LandingScreen.module.css";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Blocks,
+  Code2,
+  Eye,
+  Github,
+  Layers,
+  Moon,
+  Play,
+  Share2,
+  Sparkles,
+  Sun,
+  Upload,
+  Zap,
+} from "lucide-react";
+import { useDarkMode } from "../hooks/useDarkMode";
 
 export const STORAGE_KEY = "imagelab:skipLanding";
-
-const COLORS = {
-  primary: "#6366f1",
-  success: "#10b981",
-  warning: "#f59e0b",
-  background: "#0a0a0f",
-  primaryLight: "#a5b4fc",
-  primaryDark: "#7c3aed",
-  successDark: "#059669",
-} as const;
-
-const ORBS = [
-  {
-    top: "10%",
-    left: "15%",
-    width: "400px",
-    height: "400px",
-    background: "radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%)",
-    className: "orbFloat1",
-  },
-  {
-    bottom: "10%",
-    right: "10%",
-    width: "500px",
-    height: "500px",
-    background: "radial-gradient(circle, rgba(16,185,129,0.1) 0%, transparent 70%)",
-    className: "orbFloat2",
-  },
-  {
-    top: "50%",
-    right: "20%",
-    width: "300px",
-    height: "300px",
-    background: "radial-gradient(circle, rgba(245,158,11,0.08) 0%, transparent 70%)",
-    className: "orbFloat1Reverse",
-  },
-];
-
-const STEPS = [
-  {
-    num: "01",
-    title: "Load",
-    desc: "Upload any image — JPEG, PNG, or GIF",
-    color: COLORS.primary,
-  },
-  {
-    num: "02",
-    title: "Build",
-    desc: "Drag & connect processing blocks visually",
-    color: COLORS.success,
-  },
-  {
-    num: "03",
-    title: "Run",
-    desc: "Execute your pipeline and see results instantly",
-    color: COLORS.warning,
-  },
-];
 
 interface LandingScreenProps {
   onStart: () => void;
 }
 
+const STEPS = [
+  {
+    num: "01",
+    title: "Load",
+    desc: "Upload any image — JPEG, PNG, WebP, or capture directly from your camera.",
+    icon: Upload,
+    accent: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
+    numColor: "text-indigo-600 dark:text-indigo-400",
+  },
+  {
+    num: "02",
+    title: "Build",
+    desc: "Drag and connect 80+ OpenCV processing blocks in the visual Blockly workspace.",
+    icon: Blocks,
+    accent: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+    numColor: "text-emerald-600 dark:text-emerald-400",
+  },
+  {
+    num: "03",
+    title: "Run & Export",
+    desc: "Inspect intermediate step outputs, timings, and export runnable Python code.",
+    icon: Play,
+    accent: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+    numColor: "text-amber-600 dark:text-amber-400",
+  },
+] as const;
+
+const FEATURES = [
+  {
+    title: "80+ OpenCV Operators",
+    desc: "Filtering, thresholding, segmentation, morphological ops, edge detection, and color conversions.",
+    icon: Zap,
+  },
+  {
+    title: "Step-by-Step Inspection",
+    desc: "Click any block in your pipeline to inspect full-resolution intermediate results and execution timings.",
+    icon: Eye,
+  },
+  {
+    title: "Python Script Export",
+    desc: "Turn any visual block pipeline into a clean, standalone Python OpenCV script with one click.",
+    icon: Code2,
+  },
+  {
+    title: "Macros & Pipeline Sharing",
+    desc: "Package reusable sub-graphs as custom macros, save versions, and share pipelines via link.",
+    icon: Share2,
+  },
+] as const;
+
 export function LandingScreen({ onStart }: LandingScreenProps) {
   const [dontShowAgain, setDontShowAgain] = useState(false);
-  const [visible, setVisible] = useState(false);
-  const [transitioning, setTransitioning] = useState(false);
+  const [isDark, toggleTheme] = useDarkMode();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const raf1 = requestAnimationFrame(() => {
-      const raf2 = requestAnimationFrame(() => setVisible(true));
-      return () => cancelAnimationFrame(raf2);
-    });
-    return () => cancelAnimationFrame(raf1);
-  }, []);
-
-  useEffect(() => {
-    const id = setTimeout(() => {
-      buttonRef.current?.focus();
-    }, 700);
-    return () => clearTimeout(id);
+    buttonRef.current?.focus();
   }, []);
 
   const handleStart = () => {
@@ -91,279 +86,237 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
       try {
         localStorage.setItem(STORAGE_KEY, "true");
       } catch {
-        // storage restricted
+        // Ignore storage errors in restricted environments
       }
     }
-    setTransitioning(true);
     onStart();
   };
 
   return (
-    <div
-      role="main"
-      style={{
-        height: "100vh",
-        overflow: "hidden",
-        background: COLORS.background,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontFamily: "monospace",
-        position: "relative",
-      }}
-    >
-      <div role="status" aria-live="polite" className={styles.srOnly}>
-        {transitioning ? "Loading workspace" : ""}
-      </div>
-
-      {ORBS.map(({ className, ...orb }, i) => (
-        <div
-          key={i}
-          aria-hidden="true"
-          className={styles[className as keyof typeof styles]}
-          style={{
-            position: "absolute",
-            borderRadius: "50%",
-            pointerEvents: "none",
-            ...orb,
-          }}
-        />
-      ))}
-
+    <div className="relative flex min-h-screen w-full flex-col bg-slate-50 text-slate-900 transition-colors duration-200 dark:bg-[#09090f] dark:text-slate-100">
+      {/* Subtle ambient glow */}
       <div
         aria-hidden="true"
-        style={{
-          position: "absolute",
-          inset: 0,
-          backgroundImage: `
-            linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px)
-          `,
-          backgroundSize: "60px 60px",
-          pointerEvents: "none",
-        }}
+        className="pointer-events-none fixed -top-32 left-1/4 h-96 w-96 rounded-full bg-indigo-500/10 blur-3xl dark:bg-indigo-600/15"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -bottom-32 right-1/4 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl"
       />
 
-      <div
-        style={{
-          position: "relative",
-          zIndex: 10,
-          maxWidth: "560px",
-          width: "90%",
-          padding: "1.5rem",
-          opacity: visible ? 1 : 0,
-          transform: visible ? "translateY(0)" : "translateY(40px)",
-          transition:
-            "opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1)",
-        }}
-      >
-        <div
-          className={visible ? styles.fadeUpDelay1 : undefined}
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            marginBottom: "1.25rem",
-          }}
-        >
-          <span
-            style={{
-              background: "rgba(99,102,241,0.15)",
-              border: "1px solid rgba(99,102,241,0.3)",
-              color: COLORS.primaryLight,
-              padding: "5px 14px",
-              borderRadius: "100px",
-              fontSize: "0.72rem",
-              letterSpacing: "0.15em",
-              textTransform: "uppercase",
-              fontFamily: "monospace",
-            }}
-          >
-            Visual Image Processing
-          </span>
-        </div>
+      {/* Header / Navbar */}
+      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 backdrop-blur-md dark:border-white/10 dark:bg-[#09090f]/80">
+        <div className="flex w-full items-center justify-between px-4 py-3.5 sm:px-8 lg:px-12">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/logo.svg"
+              alt="ImageLab logo"
+              width={26}
+              height={26}
+              className="dark:invert"
+            />
+            <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              Image<span className="text-indigo-600 dark:text-indigo-400">Lab</span>
+            </span>
+          </div>
 
-        <div
-          className={visible ? styles.fadeUpDelay2 : undefined}
-          style={{
-            textAlign: "center",
-            marginBottom: "0.75rem",
-          }}
-        >
-          <h1
-            style={{
-              fontSize: "clamp(2.5rem, 8vw, 4rem)",
-              fontWeight: 400,
-              color: "#ffffff",
-              margin: 0,
-              lineHeight: 1.1,
-              letterSpacing: "-0.02em",
-              fontFamily: "monospace",
-            }}
-          >
-            Image
-            <span
-              style={{
-                fontStyle: "italic",
-                background: `linear-gradient(135deg, ${COLORS.primary}, ${COLORS.success})`,
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-              }}
+          <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 dark:text-slate-300 md:flex">
+            <a href="#how-it-works" className="hover:text-indigo-600 dark:hover:text-indigo-400">
+              How It Works
+            </a>
+            <a href="#features" className="hover:text-indigo-600 dark:hover:text-indigo-400">
+              Features
+            </a>
+            <a
+              href="https://github.com/c2siorg/imagelab"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-400"
             >
-              Lab
+              <Github className="h-4 w-4" />
+              GitHub
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleStart}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-indigo-500 sm:text-sm"
+            >
+              Launch Studio
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="relative z-10 flex-1">
+        {/* Hero Section */}
+        <section className="mx-auto flex max-w-5xl flex-col items-center px-4 pt-16 pb-14 text-center sm:px-6 sm:pt-24 sm:pb-20">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-indigo-700 uppercase dark:text-indigo-300">
+            <Sparkles className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+            Visual Image Processing Studio
+          </div>
+
+          <h1 className="mb-5 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-6xl dark:text-white">
+            Build OpenCV Pipelines{" "}
+            <span className="bg-gradient-to-r from-indigo-600 via-cyan-500 to-emerald-500 bg-clip-text text-transparent dark:from-indigo-400 dark:via-cyan-300 dark:to-emerald-400">
+              Visually
             </span>
           </h1>
-          <p
-            style={{
-              color: "rgba(255,255,255,0.5)",
-              fontSize: "0.9rem",
-              marginTop: "0.5rem",
-              letterSpacing: "0.05em",
-              fontFamily: "monospace",
-            }}
-          >
-            Build pipelines. Process visually. No code.
+
+          <p className="mb-8 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg dark:text-slate-400">
+            ImageLab is an open-source, block-based image processing environment. Drag and connect
+            OpenCV operators, inspect every intermediate step, and export runnable Python code, no
+            boilerplate required.
           </p>
-        </div>
 
-        <div
-          aria-hidden="true"
-          className={visible ? styles.fadeUpDelay3 : undefined}
-          style={{
-            height: "1px",
-            background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent)",
-            margin: "1rem 0",
-          }}
-        />
+          {/* Mini pipeline preview strip */}
+          <div className="mb-9 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/10 px-2.5 py-1 font-mono font-medium text-emerald-700 dark:text-emerald-300">
+              <Upload className="h-3.5 w-3.5" /> Read Image
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-indigo-500/10 px-2.5 py-1 font-mono font-medium text-indigo-700 dark:text-indigo-300">
+              <Layers className="h-3.5 w-3.5" /> Filter &amp; Transform
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-1 font-mono font-medium text-amber-700 dark:text-amber-300">
+              <Code2 className="h-3.5 w-3.5" /> Preview &amp; Export .py
+            </span>
+          </div>
 
-        <div
-          className={visible ? styles.fadeUpDelay4 : undefined}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.5rem",
-            marginBottom: "1rem",
-          }}
-        >
-          {STEPS.map(({ num, title, desc, color }) => (
-            <div
-              key={num}
-              className={styles.stepCard}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "1rem",
-                padding: "0.65rem 1rem",
-                background: "rgba(255,255,255,0.03)",
-                border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: "12px",
-                cursor: "default",
-                transition: "background 0.2s ease, border-color 0.2s ease",
-              }}
+          {/* Primary CTA */}
+          <div className="flex w-full max-w-xs flex-col items-center gap-3.5">
+            <button
+              ref={buttonRef}
+              type="button"
+              onClick={handleStart}
+              aria-label="Start Building with ImageLab"
+              className="group inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-indigo-500/20 transition-all duration-200 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-slate-50 active:scale-[0.99] dark:from-indigo-500 dark:to-emerald-500 dark:focus:ring-offset-[#09090f]"
             >
-              <span
-                style={{
-                  fontFamily: "monospace",
-                  fontSize: "0.7rem",
-                  color,
-                  fontWeight: 700,
-                  letterSpacing: "0.1em",
-                  minWidth: "24px",
-                }}
-              >
-                {num}
-              </span>
-              <div
-                aria-hidden="true"
-                style={{
-                  width: "1px",
-                  height: "28px",
-                  background: "rgba(255,255,255,0.08)",
-                }}
+              Start Building
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </button>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-500 select-none hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300">
+              <input
+                type="checkbox"
+                checked={dontShowAgain}
+                onChange={(e) => setDontShowAgain(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-slate-300 bg-white text-indigo-600 focus:ring-indigo-500 dark:border-slate-600 dark:bg-slate-800"
               />
-              <div>
-                <div
-                  style={{
-                    color: "#fff",
-                    fontWeight: 600,
-                    fontSize: "0.88rem",
-                    marginBottom: "1px",
-                  }}
-                >
-                  {title}
+              Don&apos;t show this again
+            </label>
+          </div>
+        </section>
+
+        {/* How It Works */}
+        <section id="how-it-works" className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+          <div className="mb-8 text-center">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+              How It Works
+            </h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              Go from raw image to a reproducible OpenCV pipeline in three simple steps.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {STEPS.map(({ num, title, desc, icon: Icon, accent, numColor }) => (
+              <div
+                key={num}
+                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-all duration-200 hover:border-slate-300 hover:shadow-md dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/20 dark:hover:bg-white/[0.05]"
+              >
+                <div className="mb-4 flex items-center justify-between">
+                  <div
+                    className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${accent}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <span className={`font-mono text-xs font-bold ${numColor}`}>{num}</span>
                 </div>
-                <div
-                  style={{
-                    color: "rgba(255,255,255,0.45)",
-                    fontSize: "0.78rem",
-                    fontFamily: "monospace",
-                  }}
-                >
-                  {desc}
+                <h3 className="mb-1.5 text-base font-semibold text-slate-900 dark:text-white">
+                  {title}
+                </h3>
+                <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Features / About */}
+        <section id="features" className="mx-auto max-w-5xl px-4 py-12 pb-20 sm:px-6">
+          <div className="mb-8 text-center">
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+              Built for Experimentation &amp; Learning
+            </h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              Everything you need to prototype computer vision workflows interactively.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {FEATURES.map(({ title, desc, icon: Icon }) => (
+              <div
+                key={title}
+                className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-white/[0.03]"
+              >
+                <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="mb-1 text-sm font-semibold text-slate-900 dark:text-white">
+                    {title}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                    {desc}
+                  </p>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </section>
+      </main>
 
-        <div className={visible ? styles.fadeUpDelay5 : undefined}>
-          <button
-            ref={buttonRef}
-            className={styles.startBtn}
-            onClick={handleStart}
-            aria-label="Start Building with ImageLab"
-            style={{
-              width: "100%",
-              padding: "0.9rem",
-              background: `linear-gradient(135deg, ${COLORS.primary}, ${COLORS.success})`,
-              color: "#fff",
-              border: "none",
-              borderRadius: "12px",
-              fontSize: "0.95rem",
-              fontWeight: 600,
-              cursor: "pointer",
-              letterSpacing: "0.05em",
-              transition:
-                "transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease",
-              boxShadow: "0 8px 24px rgba(99,102,241,0.25)",
-              fontFamily: "monospace",
-            }}
-          >
-            Start Building
-          </button>
+      {/* Footer */}
+      <footer className="relative z-10 border-t border-slate-200 bg-white/70 py-8 dark:border-white/10 dark:bg-[#09090f]/80">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-slate-500 sm:flex-row sm:px-6 dark:text-slate-400">
+          <div className="flex items-center gap-2">
+            <img src="/logo.svg" alt="" width={18} height={18} className="dark:invert" />
+            <span className="font-semibold text-slate-700 dark:text-slate-200">ImageLab</span>
+            <span>· Open-source visual image processing by C2SI</span>
+          </div>
+          <div className="flex items-center gap-5">
+            <a
+              href="https://github.com/c2siorg/imagelab"
+              target="_blank"
+              rel="noreferrer"
+              className="hover:text-indigo-600 dark:hover:text-indigo-400"
+            >
+              GitHub
+            </a>
+            <button
+              type="button"
+              onClick={handleStart}
+              className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+            >
+              Launch Studio
+            </button>
+          </div>
         </div>
-
-        <div
-          className={visible ? styles.fadeUpDelay6 : undefined}
-          style={{
-            display: "flex",
-            justifyContent: "center",
-            marginTop: "0.6rem",
-            marginBottom: "0.5rem",
-          }}
-        >
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              cursor: "pointer",
-              color: "rgba(255,255,255,0.5)",
-              fontSize: "0.75rem",
-              fontFamily: "monospace",
-              letterSpacing: "0.05em",
-            }}
-          >
-            <input
-              type="checkbox"
-              className={styles.checkbox}
-              checked={dontShowAgain}
-              onChange={(e) => setDontShowAgain(e.target.checked)}
-              style={{ accentColor: COLORS.primary, cursor: "pointer" }}
-            />
-            {"Don't show this again"}
-          </label>
-        </div>
-      </div>
+      </footer>
     </div>
   );
 }

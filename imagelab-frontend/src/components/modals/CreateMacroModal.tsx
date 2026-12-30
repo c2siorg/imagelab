@@ -9,6 +9,7 @@ import {
   extractMacroGraph,
   filterMacroBlocks,
   hasMacroCycle,
+  isBlockEnabled,
   isExcludedMacroBlock,
 } from "../../utils/extractMacroGraph";
 
@@ -104,7 +105,9 @@ export default function CreateMacroModal({ selectedBlocks, onClose }: CreateMacr
     };
 
     const workspace_json: Record<string, unknown> = {
-      block_ids: filterMacroBlocks(selectedBlocks).map((b) => b.id),
+      block_ids: filterMacroBlocks(selectedBlocks)
+        .filter(isBlockEnabled)
+        .map((b) => b.id),
     };
 
     try {

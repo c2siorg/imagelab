@@ -34,7 +34,10 @@ describe("Frontend Macro API Client", () => {
 
     const result = await fetchMacros();
     expect(result).toEqual(mockMacros);
-    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/v1/macros"), expect.objectContaining({ method: "GET" }));
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining("/api/v1/macros"),
+      expect.objectContaining({ method: "GET" }),
+    );
   });
 
   it("creates a macro", async () => {
@@ -118,7 +121,9 @@ describe("Frontend Macro API Client", () => {
       json: async () => ({ detail: "Cannot delete macro: referenced by active pipelines/macros" }),
     } as Response);
 
-    await expect(deleteMacro("macro-123")).rejects.toThrow("Cannot delete macro: referenced by active pipelines/macros");
+    await expect(deleteMacro("macro-123")).rejects.toThrow(
+      "Cannot delete macro: referenced by active pipelines/macros",
+    );
   });
 });
 
@@ -197,9 +202,27 @@ describe("PipelineStore Macro Step Result Lookup", () => {
 
   it("looks up step result by exact block ID or parent macro prefix", () => {
     const results = [
-      { index: 1, block_id: "step_1", type: "basic_readimage",has_full_image: false, success: true },
-      { index: 2, block_id: "m1_node:blur_1", type: "blurring_applyblur",has_full_image: false, success: true },
-      { index: 3, block_id: "m1_node:canny_1", type: "filtering_cannyedge",has_full_image: false, success: true },
+      {
+        index: 1,
+        block_id: "step_1",
+        type: "basic_readimage",
+        has_full_image: false,
+        success: true,
+      },
+      {
+        index: 2,
+        block_id: "m1_node:blur_1",
+        type: "blurring_applyblur",
+        has_full_image: false,
+        success: true,
+      },
+      {
+        index: 3,
+        block_id: "m1_node:canny_1",
+        type: "filtering_cannyedge",
+        has_full_image: false,
+        success: true,
+      },
     ];
 
     usePipelineStore.getState().setStepResults(results);
