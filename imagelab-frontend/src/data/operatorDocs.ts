@@ -1488,6 +1488,54 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Educational demonstrations of modern local invariant feature extraction and descriptor theory.",
     ],
   },
+  detection_sift: {
+    name: "SIFT Feature Detection",
+    description:
+      "Detects scale- and rotation-invariant local feature keypoints using SIFT (Scale-Invariant Feature Transform). Builds a Difference-of-Gaussians scale-space pyramid, filters low-contrast and edge responses, assigns dominant gradient orientations, and renders keypoint markers.",
+    parameters: [
+      {
+        name: "Max Features",
+        description:
+          "Maximum number of best keypoints to retain (0 keeps all detected features). Range: 0 to 5000. Default: 500.",
+      },
+      {
+        name: "Octave Layers",
+        description:
+          "Number of layers in each octave of the scale-space pyramid. Range: 1 to 8. Default: 3.",
+      },
+      {
+        name: "Contrast Threshold",
+        description:
+          "Threshold used to filter out weak features in low-contrast regions. Larger values produce fewer features. Range: 0.01 to 0.2. Default: 0.04.",
+      },
+      {
+        name: "Edge Threshold",
+        description:
+          "Threshold used to filter out unstable edge-like responses. Larger values retain more edge features. Range: 1 to 50. Default: 10.",
+      },
+      {
+        name: "Sigma",
+        description:
+          "Gaussian blur sigma applied to the input image at octave 0. Range: 0.5 to 5.0. Default: 1.6.",
+      },
+      {
+        name: "Draw Rich Keypoints",
+        description:
+          "When enabled, draws circles proportional to keypoint scale and lines showing dominant orientation.",
+      },
+      {
+        name: "Marker Color",
+        description:
+          "Color of the keypoint markers drawn on the output image. Default: green (#00ff00).",
+      },
+    ],
+    formula: "L(x, y, σ) = G(x, y, σ) * I(x, y),  D(x, y, σ) = L(x, y, kσ) - L(x, y, σ)",
+    useCases: [
+      "High-precision image stitching, panorama alignment, and multi-view 3D reconstruction.",
+      "Object recognition and template matching invariant to scale, rotation, and illumination.",
+      "Benchmarking classical SIFT keypoints against fast binary ORB descriptors.",
+    ],
+  },
   detection_qrcodedetection: {
     name: "QR Code Detection",
     description:

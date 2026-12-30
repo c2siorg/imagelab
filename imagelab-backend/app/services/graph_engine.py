@@ -389,6 +389,7 @@ def _validate_graph(
             if node_type in (
                 "detection_cornerdetection",
                 "detection_orb",
+                "detection_sift",
                 "detection_blobdetection",
                 "segmentation_connectedcomponents",
             ):

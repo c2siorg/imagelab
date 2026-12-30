@@ -2986,6 +2986,52 @@ def _orb_detection(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
+@register("detection_sift")
+def _sift_detection(params: dict, var: str) -> tuple[list[str], bool]:
+    nfeatures = max(0, min(5000, safe_int(params.get("nfeatures", 500), 500)))
+    n_octave_layers = max(1, min(8, safe_int(params.get("nOctaveLayers", 3), 3)))
+    contrast_threshold = max(0.01, min(0.2, safe_float(params.get("contrastThreshold", 0.04), 0.04)))
+    edge_threshold = max(1.0, min(50.0, safe_float(params.get("edgeThreshold", 10.0), 10.0)))
+    sigma = max(0.5, min(5.0, safe_float(params.get("sigma", 1.6), 1.6)))
+
+    draw_rich = params.get("drawRichKeypoints", True)
+    is_rich = draw_rich.lower() in ("true", "1", "yes") if isinstance(draw_rich, str) else bool(draw_rich)
+    flags = "cv2.DRAW_MATCHES_FLAGS_DRAW_RICH_KEYPOINTS" if is_rich else "cv2.DRAW_MATCHES_FLAGS_DEFAULT"
+
+    color_key = "color" if "color" in params else "rgbcolors_input"
+    color = _get_bgr_color(params, key=color_key, default="#00ff00")
+
+    code = [
+        f"_has_alpha = {var}.ndim == 3 and {var}.shape[2] == 4",
+        f"if {var}.ndim == 2:",
+        f"    _gray = {var}",
+        f"    _canvas = cv2.cvtColor({var}, cv2.COLOR_GRAY2BGR)",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _gray = {var}[:, :, 0]",
+        "    _canvas = cv2.cvtColor(_gray, cv2.COLOR_GRAY2BGR)",
+        "elif _has_alpha:",
+        f"    _gray = cv2.cvtColor({var}, cv2.COLOR_BGRA2GRAY)",
+        f"    _canvas = np.ascontiguousarray({var}[:, :, :3])",
+        "else:",
+        f"    _gray = cv2.cvtColor({var}, cv2.COLOR_BGR2GRAY)",
+        f"    _canvas = {var}.copy()",
+        "_sift = cv2.SIFT_create(",
+        f"    nfeatures={nfeatures},",
+        f"    nOctaveLayers={n_octave_layers},",
+        f"    contrastThreshold={contrast_threshold},",
+        f"    edgeThreshold={edge_threshold},",
+        f"    sigma={sigma},",
+        ")",
+        "_keypoints = _sift.detect(_gray, None)",
+        "if _keypoints:",
+        f"    _drawn = cv2.drawKeypoints(_canvas, _keypoints, None, color={color}, flags={flags})",
+        "else:",
+        "    _drawn = _canvas",
+        f"{var} = np.dstack((_drawn, {var}[:, :, 3])) if _has_alpha else _drawn",
+    ]
+    return code, True
+
+
 @register("detection_eyedetection")
 def _eyedetection(params: dict, var: str) -> tuple[list[str], bool]:
     sf = safe_float(params.get("scaleFactor", 1.1), 1.1)

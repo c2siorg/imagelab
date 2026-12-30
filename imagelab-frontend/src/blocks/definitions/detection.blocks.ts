@@ -172,6 +172,53 @@ export const detectionBlocks = [
       "Detects scale- and rotation-invariant feature keypoints using ORB (Oriented FAST and Rotated BRIEF). Extracts feature interest points across multiple pyramid levels, calculates dominant orientation angles, and renders keypoint markers. Enable 'Draw rich keypoints' to display circular markers indicating keypoint scale and orientation lines.",
   },
   {
+    type: "detection_sift",
+    message0:
+      "SIFT features %1 Max features %2 %3 Octave layers %4 %5 Contrast threshold %6 %7 Edge threshold %8 %9 Sigma %10 %11 Draw rich keypoints %12 %13 Marker color %14",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_number", name: "nfeatures", value: 500, min: 0, max: 5000 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "nOctaveLayers", value: 3, min: 1, max: 8 },
+      { type: "input_dummy" },
+      {
+        type: "field_number",
+        name: "contrastThreshold",
+        value: 0.04,
+        min: 0.01,
+        max: 0.2,
+        precision: 0.01,
+      },
+      { type: "input_dummy" },
+      {
+        type: "field_number",
+        name: "edgeThreshold",
+        value: 10,
+        min: 1,
+        max: 50,
+        precision: 0.5,
+      },
+      { type: "input_dummy" },
+      {
+        type: "field_number",
+        name: "sigma",
+        value: 1.6,
+        min: 0.5,
+        max: 5.0,
+        precision: 0.1,
+      },
+      { type: "input_dummy" },
+      { type: "field_checkbox", name: "drawRichKeypoints", checked: true },
+      { type: "input_dummy" },
+      { type: "field_colour", name: "color", colour: "#00ff00" },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "detection_style",
+    tooltip:
+      "Detects scale- and rotation-invariant keypoints using SIFT (Scale-Invariant Feature Transform) across a Difference-of-Gaussians pyramid. Enable 'Draw rich keypoints' to display keypoint scale circles and orientation vectors.",
+  },
+  {
     type: "detection_qrcodedetection",
     message0: "Detect QR Codes %1 Box color %2 %3 Thickness %4 %5 Draw label %6 %7 Text color %8",
     args0: [
