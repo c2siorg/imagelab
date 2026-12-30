@@ -152,8 +152,8 @@ export function calculateRoiMeasurements(
   imageData: ImageData,
   box: BoundingBox,
 ): RoiMeasurements | null {
-  const x1 = Math.max(0, Math.min(imageData.width - 1, Math.floor(Math.min(box.x1, box.x2))));
-  const y1 = Math.max(0, Math.min(imageData.height - 1, Math.floor(Math.min(box.y1, box.y2))));
+  const x1 = Math.max(0, Math.min(imageData.width, Math.floor(Math.min(box.x1, box.x2))));
+  const y1 = Math.max(0, Math.min(imageData.height, Math.floor(Math.min(box.y1, box.y2))));
   const x2 = Math.max(0, Math.min(imageData.width, Math.ceil(Math.max(box.x1, box.x2))));
   const y2 = Math.max(0, Math.min(imageData.height, Math.ceil(Math.max(box.y1, box.y2))));
 

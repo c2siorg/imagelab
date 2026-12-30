@@ -139,5 +139,17 @@ describe("pixelInspector utility", () => {
       expect(metrics?.meanIntensity).toBe(100);
       expect(metrics?.stdDev).toBeGreaterThan(0);
     });
+
+    it("returns null when ROI box is completely outside any image edge", () => {
+      const imgData = createMockImageData(10, 10, () => [100, 100, 100, 255]);
+      // Left and top out-of-bounds
+      expect(calculateRoiMeasurements(imgData, { x1: -20, y1: 0, x2: -5, y2: 10 })).toBeNull();
+      expect(calculateRoiMeasurements(imgData, { x1: 0, y1: -20, x2: 10, y2: -5 })).toBeNull();
+      // Right and bottom out-of-bounds (previously clamped x1/y1 to width-1/height-1)
+      expect(calculateRoiMeasurements(imgData, { x1: 10, y1: 0, x2: 20, y2: 10 })).toBeNull();
+      expect(calculateRoiMeasurements(imgData, { x1: 15, y1: 2, x2: 25, y2: 8 })).toBeNull();
+      expect(calculateRoiMeasurements(imgData, { x1: 0, y1: 10, x2: 10, y2: 20 })).toBeNull();
+      expect(calculateRoiMeasurements(imgData, { x1: 2, y1: 15, x2: 8, y2: 25 })).toBeNull();
+    });
   });
 });
