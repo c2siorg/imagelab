@@ -126,6 +126,7 @@ export const categories: CategoryInfo[] = [
       { type: "filtering_emboss", label: "Emboss Filter" },
       { type: "filtering_highpass", label: "High-Pass Filter" },
       { type: "filtering_lsd", label: "Line Segment Detector" },
+      { type: "filtering_customkernel", label: "Custom 2D Kernel" },
     ],
   },
   {
