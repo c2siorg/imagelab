@@ -616,6 +616,34 @@ def test_api_hostile_payload_sanitization(client):
     assert isinstance(tree, ast.Module)
 
 
+@pytest.mark.parametrize("op_type", ["augmentation_gaussiannoise", "augmentation_saltpeppernoise"])
+@pytest.mark.parametrize("seed", ["", "  ", "0"])
+def test_exported_noise_optional_seed(op_type, seed):
+    image = _bgra_image()
+    step = PipelineStep(type=op_type, params={"seed": seed})
+    expected = get_operator(op_type)(step.params).compute(image.copy())
+    code, unsupported = export_pipeline_to_python([step])
+    assert unsupported == []
+    result = _run_exported_pipeline(code, image.copy())
+    if seed.strip():
+        np.testing.assert_array_equal(result, expected)
+    else:
+        assert result.shape == expected.shape
+        np.testing.assert_array_equal(result[:, :, 3], image[:, :, 3])
+
+
+@pytest.mark.parametrize("op_type", ["augmentation_gaussiannoise", "augmentation_saltpeppernoise"])
+@pytest.mark.parametrize("seed", [True, 1.5, -1, "bad"])
+def test_export_reports_invalid_noise_seed(client, op_type, seed):
+    payload = {"pipeline": [{"type": op_type, "params": {"seed": seed}}]}
+    response = client.post(EXPORT_ENDPOINT, json=payload)
+    assert response.status_code == 200
+    assert response.json()["unsupported_operators"] == [op_type]
+    with pytest.warns(RuntimeWarning, match="skipped"):
+        result = _run_exported_pipeline(response.json()["code"], _bgra_image())
+    np.testing.assert_array_equal(result, _bgra_image())
+
+
 def test_exported_gaussian_noise_matches_app():
     """Exported Gaussian noise must honor sigma and preserve alpha (#448)."""
     image_bgr = _bgra_image()[:, :, :3]

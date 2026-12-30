@@ -8,6 +8,7 @@ from collections.abc import Callable
 
 import cv2
 
+from app.operators.augmentation.validation import parse_seed
 from app.operators.blurring.validation import MEDIAN_MAX_KERNEL_SIZE
 from app.operators.drawing import MAX_THICKNESS
 from app.utils.color import hex_to_bgr
@@ -2283,8 +2284,7 @@ def _gaussian_noise(params: dict, var: str) -> tuple[list[str], bool]:
     # Accept both the block param ("sigma") and the legacy name ("std")
     sigma = safe_float(params.get("sigma", params.get("std", 25.0)), 25.0)
     sigma = max(1.0, sigma)
-    seed = params.get("seed")
-    seed_expr = "None" if seed is None else f"int({seed!r})"
+    seed = parse_seed(params.get("seed"))
     # Mirrors GaussianNoise: noise only on BGR, alpha preserved, seeded RNG
     code = [
         f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
@@ -2292,7 +2292,7 @@ def _gaussian_noise(params: dict, var: str) -> tuple[list[str], bool]:
         f"    {var} = cv2.cvtColor({var}, cv2.COLOR_BGRA2BGR)",
         "else:",
         "    _alpha = None",
-        f"_rng = np.random.default_rng({seed_expr})",
+        f"_rng = np.random.default_rng({seed})",
         f"_noise = _rng.normal({mean}, {sigma}, {var}.shape).astype(np.float32)",
         f"{var} = np.clip({var}.astype(np.float32) + _noise, 0, 255).astype(np.uint8)",
         "if _alpha is not None:",
@@ -2306,8 +2306,7 @@ def _salt_pepper(params: dict, var: str) -> tuple[list[str], bool]:
     # Accept both the block param ("density") and the legacy name ("amount")
     density = safe_float(params.get("density", params.get("amount", 0.05)), 0.05)
     density = max(0.0, min(1.0, density))
-    seed = params.get("seed")
-    seed_expr = "None" if seed is None else f"int({seed!r})"
+    seed = parse_seed(params.get("seed"))
     # Mirrors SaltPepperNoise: noise only on BGR, alpha preserved, spatial pixel counts
     code = [
         f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
@@ -2315,7 +2314,7 @@ def _salt_pepper(params: dict, var: str) -> tuple[list[str], bool]:
         f"    {var} = cv2.cvtColor({var}, cv2.COLOR_BGRA2BGR)",
         "else:",
         "    _alpha = None",
-        f"_rng = np.random.default_rng({seed_expr})",
+        f"_rng = np.random.default_rng({seed})",
         f"_result = {var}.copy()",
         f"_total_pixels = {var}.shape[0] * {var}.shape[1]",
         f"_num_affected = int(_total_pixels * {density})",
