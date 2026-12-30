@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
+from app.utils.params import safe_int
 
 DISTANCE_TYPES = {
     "DIST_C": cv2.DIST_C,
@@ -14,10 +15,10 @@ MASK_SIZES = {3: 3, 5: 5}
 
 class DistanceTransform(BaseOperator):
     def compute(self, image: np.ndarray) -> np.ndarray:
-        dist_name = self.params.get("type", "DIST_L2")
+        dist_name = str(self.params.get("type", "DIST_L2")).upper()
         dist_type = DISTANCE_TYPES.get(dist_name, cv2.DIST_L2)
 
-        mask_size_param = int(self.params.get("maskSize", 5))
+        mask_size_param = safe_int(self.params.get("maskSize", 5), 5)
         mask_size = MASK_SIZES.get(mask_size_param, 5)
 
         # Convert to grayscale based on number of channels
