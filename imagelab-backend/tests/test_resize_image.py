@@ -114,3 +114,31 @@ def test_resize_exporter_falls_back_to_original_dims(params):
     exec("\n".join(lines), scope)
     assert scope["img"].shape == expected.shape
     np.testing.assert_array_equal(scope["img"], expected)
+
+
+@pytest.mark.parametrize(
+    "bad_width",
+    ["inf", "-inf", float("inf"), float("-inf"), "nan", float("nan"), "abc", None, True],
+)
+def test_resize_nonfinite_or_invalid_width_falls_back_independently(bad_width):
+    import cv2
+
+    from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+    img = np.full((15, 25, 3), 90, dtype=np.uint8)
+    params = {"width": bad_width, "height": 40}
+    result = ResizeImage(params=params).compute(img.copy())
+    assert result.shape == (40, 25, 3)
+
+    lines, needs_np = OPERATOR_TEMPLATES["geometric_resizeimage"](params, "img")
+    assert needs_np is False
+    scope = {"cv2": cv2, "img": img.copy()}
+    exec("\n".join(lines), scope)
+    np.testing.assert_array_equal(scope["img"], result)
+
+
+@pytest.mark.parametrize("bad_height", ["inf", "-inf", float("nan"), "bad"])
+def test_resize_nonfinite_or_invalid_height_falls_back_independently(bad_height):
+    img = np.full((15, 25, 3), 90, dtype=np.uint8)
+    result = ResizeImage(params={"width": 35, "height": bad_height}).compute(img.copy())
+    assert result.shape == (15, 35, 3)
