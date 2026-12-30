@@ -85,6 +85,19 @@ def _node_type(node: GraphNode) -> str:
     return resolve_operator_name(raw)
 
 
+def coerce_saved_pipeline_graph(payload: object) -> PipelineGraph:
+    """Validate and coerce a saved pipeline payload.
+
+    Accepts current ``{nodes: [...]}`` graphs and legacy ``{steps: [...]}``
+    linear versions, but rejects payloads that provide neither representation.
+    """
+    if not isinstance(payload, dict):
+        raise ValueError("Saved pipeline payload must be a JSON object.")
+    if "nodes" not in payload and "steps" not in payload:
+        raise ValueError("Saved pipeline payload must contain 'nodes' or 'steps'.")
+    return _coerce_graph(payload)
+
+
 def _coerce_graph(payload: dict) -> PipelineGraph:
     """Accept legacy persisted ``{steps: [...]}`` linear pipeline versions."""
     if "nodes" in payload:
