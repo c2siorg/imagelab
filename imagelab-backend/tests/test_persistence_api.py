@@ -595,6 +595,7 @@ def test_pipeline_routes_reject_macro_ids_and_preserve_in_use_macro(client):
 
     responses = [
         client.get(f"/api/pipelines/{macro_id}"),
+        client.patch(f"/api/pipelines/{macro_id}", json={"name": "Renamed Macro"}),
         client.delete(f"/api/pipelines/{macro_id}"),
         client.get(f"/api/pipelines/{macro_id}/versions"),
         client.post(f"/api/pipelines/{macro_id}/versions", json={"workspace_json": {}, "pipeline_json": {}}),
@@ -667,3 +668,57 @@ def test_cors_preflight_succeeds_even_when_rate_limited(client):
     )
     assert preflight.status_code == 200
     assert preflight.headers.get("access-control-allow-origin") == allowed_origin
+
+
+def test_rename_pipeline_trims_and_preserves_versions_and_shares(client):
+    create_res = client.post(
+        "/api/pipelines/",
+        json={
+            "name": "Original Name",
+            "workspace_json": {"blocks": []},
+            "pipeline_json": {"steps": []},
+            "change_note": "v1",
+        },
+    )
+    assert create_res.status_code == 201
+    pipeline_id = create_res.json()["pipeline_id"]
+
+    share_res = client.post(
+        f"/api/pipelines/{pipeline_id}/share",
+        json={"version_number": 1, "permission": "view"},
+    )
+    assert share_res.status_code == 201
+    token = share_res.json()["token"]
+
+    rename_res = client.patch(f"/api/pipelines/{pipeline_id}", json={"name": "  Renamed Pipeline  "})
+    assert rename_res.status_code == 200
+    data = rename_res.json()
+    assert data["id"] == pipeline_id
+    assert data["name"] == "Renamed Pipeline"
+    assert data["updated_at"] >= data["created_at"]
+
+    # Versions remain intact
+    versions_res = client.get(f"/api/pipelines/{pipeline_id}/versions")
+    assert versions_res.status_code == 200
+    assert len(versions_res.json()) == 1
+
+    # Share link remains valid and reflects the updated name
+    lookup_res = client.get(f"/api/share/{token}")
+    assert lookup_res.status_code == 200
+    assert lookup_res.json()["pipeline_name"] == "Renamed Pipeline"
+
+
+def test_rename_pipeline_validation_and_not_found(client):
+    create_res = client.post(
+        "/api/pipelines/",
+        json={"name": "Valid", "workspace_json": {}, "pipeline_json": {}},
+    )
+    assert create_res.status_code == 201
+    pipeline_id = create_res.json()["pipeline_id"]
+
+    blank_res = client.patch(f"/api/pipelines/{pipeline_id}", json={"name": "   "})
+    assert blank_res.status_code == 422
+
+    missing_res = client.patch(f"/api/pipelines/{uuid.uuid4()}", json={"name": "New Name"})
+    assert missing_res.status_code == 404
+    assert missing_res.json()["detail"] == "Pipeline not found"

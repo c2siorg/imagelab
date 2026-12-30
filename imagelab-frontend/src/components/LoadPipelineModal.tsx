@@ -1,8 +1,13 @@
 import { useState, useEffect } from "react";
 import * as Blockly from "blockly";
-import { X, Loader2, FolderOpen, Trash2, Search } from "lucide-react";
+import { Check, FolderOpen, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
 import { usePipelineStore } from "../store/pipelineStore";
-import { listPipelines, getPipelineLatest, deletePipeline } from "../api/persistence";
+import {
+  deletePipeline,
+  getPipelineLatest,
+  listPipelines,
+  renamePipeline,
+} from "../api/persistence";
 import type { Pipeline } from "../api/persistence";
 import { migrateWorkspaceJson } from "../utils/workspaceMigrations";
 import ConfirmDialog from "./ConfirmDialog";
@@ -13,12 +18,22 @@ interface LoadPipelineModalProps {
 }
 
 export default function LoadPipelineModal({ workspace, onClose }: LoadPipelineModalProps) {
-  const { setCurrentPipeline, clearShareContext, setWorkspaceDirty, currentPipelineId } =
-    usePipelineStore();
+  const {
+    setCurrentPipeline,
+    setShareEditContext,
+    clearShareContext,
+    setWorkspaceDirty,
+    currentPipelineId,
+    currentVersionNumber,
+    shareToken,
+    sharedVersionNumber,
+  } = usePipelineStore();
   const [pipelines, setPipelines] = useState<Pipeline[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showLoadConfirm, setShowLoadConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -44,11 +59,18 @@ export default function LoadPipelineModal({ workspace, onClose }: LoadPipelineMo
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      if (editingId !== null) {
+        setEditingId(null);
+        setEditingName("");
+        setError(null);
+        return;
+      }
+      onClose();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
+  }, [onClose, editingId]);
 
   const handleLoad = async (pipeline: Pipeline) => {
     if (!workspace) return;
@@ -138,6 +160,51 @@ export default function LoadPipelineModal({ workspace, onClose }: LoadPipelineMo
     }
   };
 
+  const handleStartRename = (pipeline: Pipeline) => {
+    setEditingId(pipeline.id);
+    setEditingName(pipeline.name);
+    setError(null);
+  };
+
+  const handleCancelRename = () => {
+    setEditingId(null);
+    setEditingName("");
+    setError(null);
+  };
+
+  const handleSaveRename = async (pipeline: Pipeline) => {
+    const trimmed = editingName.trim();
+    if (!trimmed) {
+      setError("Pipeline name cannot be empty.");
+      return;
+    }
+    if (trimmed === pipeline.name) {
+      handleCancelRename();
+      return;
+    }
+
+    setActionId(pipeline.id);
+    setError(null);
+
+    try {
+      const updated = await renamePipeline(pipeline.id, trimmed);
+      setPipelines((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      if (currentPipelineId === updated.id && currentVersionNumber !== null) {
+        if (shareToken && sharedVersionNumber !== null) {
+          setShareEditContext(updated.id, updated.name, currentVersionNumber, shareToken);
+        } else {
+          setCurrentPipeline(updated.id, updated.name, currentVersionNumber);
+        }
+      }
+      setEditingId(null);
+      setEditingName("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to rename pipeline");
+    } finally {
+      setActionId(null);
+    }
+  };
+
   const filteredPipelines = pipelines.filter((p) =>
     p.name.toLowerCase().includes(searchQuery.toLowerCase()),
   );
@@ -207,46 +274,109 @@ export default function LoadPipelineModal({ workspace, onClose }: LoadPipelineMo
             </div>
           ) : (
             <div className="divide-y divide-gray-100 dark:divide-gray-700 border border-gray-100 dark:border-gray-700 rounded-lg overflow-hidden">
-              {filteredPipelines.map((pipeline) => (
-                <div
-                  key={pipeline.id}
-                  className="flex items-center justify-between p-3.5 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                >
-                  <div className="min-w-0 pr-4">
-                    <h3 className="text-xs font-semibold text-gray-800 dark:text-gray-100 truncate">
-                      {pipeline.name}
-                    </h3>
-                    <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">
-                      Last updated: {new Date(pipeline.updated_at).toLocaleDateString()} at{" "}
-                      {new Date(pipeline.updated_at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
+              {filteredPipelines.map((pipeline) => {
+                const isEditing = editingId === pipeline.id;
+                const isBusy = actionId === pipeline.id;
+                return (
+                  <div
+                    key={pipeline.id}
+                    className="flex items-center justify-between p-3.5 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                  >
+                    {isEditing ? (
+                      <>
+                        <div className="min-w-0 flex-1 pr-3">
+                          <input
+                            type="text"
+                            aria-label="Rename pipeline"
+                            value={editingName}
+                            onChange={(e) => setEditingName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                void handleSaveRename(pipeline);
+                              } else if (e.key === "Escape") {
+                                e.stopPropagation();
+                                handleCancelRename();
+                              }
+                            }}
+                            disabled={isBusy}
+                            autoFocus
+                            className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-gray-900 border border-indigo-400 dark:border-indigo-500 rounded-lg text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-50"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveRename(pipeline)}
+                            disabled={isBusy}
+                            className="p-1.5 rounded-lg text-white bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 transition-colors"
+                            title="Save rename"
+                            aria-label="Save rename"
+                          >
+                            {isBusy ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <Check size={14} />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleCancelRename}
+                            disabled={isBusy}
+                            className="p-1.5 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-600 text-gray-500 dark:text-gray-300 disabled:opacity-50 transition-colors"
+                            title="Cancel rename"
+                            aria-label="Cancel rename"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="min-w-0 pr-4">
+                          <h3 className="text-xs font-semibold text-gray-800 dark:text-gray-100 truncate">
+                            {pipeline.name}
+                          </h3>
+                          <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">
+                            Last updated: {new Date(pipeline.updated_at).toLocaleDateString()} at{" "}
+                            {new Date(pipeline.updated_at).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <button
+                            onClick={() => handleLoad(pipeline)}
+                            disabled={actionId !== null}
+                            className="py-1.5 px-3 rounded-lg text-xs font-medium text-white bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 transition-colors shadow-xs"
+                          >
+                            {isBusy ? <Loader2 size={12} className="animate-spin" /> : "Load"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleStartRename(pipeline)}
+                            disabled={actionId !== null}
+                            className="p-1.5 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 disabled:opacity-50 transition-colors"
+                            title="Rename pipeline"
+                            aria-label="Rename pipeline"
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(pipeline.id)}
+                            disabled={actionId !== null}
+                            className="p-1.5 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-red-50 dark:hover:bg-red-950/20 text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-50 transition-colors"
+                            title="Delete pipeline"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <button
-                      onClick={() => handleLoad(pipeline)}
-                      disabled={actionId !== null}
-                      className="py-1.5 px-3 rounded-lg text-xs font-medium text-white bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 transition-colors shadow-xs"
-                    >
-                      {actionId === pipeline.id ? (
-                        <Loader2 size={12} className="animate-spin" />
-                      ) : (
-                        "Load"
-                      )}
-                    </button>
-                    <button
-                      onClick={() => handleDelete(pipeline.id)}
-                      disabled={actionId !== null}
-                      className="p-1.5 rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-red-50 dark:hover:bg-red-950/20 text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-50 transition-colors"
-                      title="Delete pipeline"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

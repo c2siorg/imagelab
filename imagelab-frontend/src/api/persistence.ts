@@ -82,6 +82,19 @@ export async function deletePipeline(pipelineId: string): Promise<void> {
   }
 }
 
+export async function renamePipeline(pipelineId: string, name: string): Promise<Pipeline> {
+  const response = await fetch(`${API_URL}/api/pipelines/${encodeURIComponent(pipelineId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(formatApiError(errorData.detail, "Failed to rename pipeline"));
+  }
+  return response.json();
+}
+
 export async function createVersion(
   pipelineId: string,
   payload: {
