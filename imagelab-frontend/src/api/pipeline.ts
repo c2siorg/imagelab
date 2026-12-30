@@ -124,6 +124,50 @@ export async function fetchExecutionHistory(
   return response.json();
 }
 
+export interface ExecutionDetail extends ExecutionSummary {
+  request: Record<string, unknown>;
+  timings: {
+    total_ms?: number;
+    steps?: Array<{ step: number; operator_type: string; duration_ms: number }>;
+  } | null;
+  step_results: Array<Record<string, unknown>> | null;
+}
+
+export interface ClearExecutionsResponse {
+  deleted: number;
+}
+
+export async function fetchExecutionDetail(
+  executionId: string,
+  signal?: AbortSignal,
+): Promise<ExecutionDetail> {
+  const response = await fetch(`${API_URL}/api/v1/executions/${encodeURIComponent(executionId)}`, {
+    signal,
+  });
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Fetching execution detail failed (${response.status}): ${errorText}`);
+  }
+  return response.json();
+}
+
+export async function clearExecutionHistory(
+  success?: boolean | null,
+): Promise<ClearExecutionsResponse> {
+  const query = new URLSearchParams();
+  if (success !== undefined && success !== null) {
+    query.set("success", String(success));
+  }
+  const qs = query.toString();
+  const url = `${API_URL}/api/v1/executions${qs ? `?${qs}` : ""}`;
+  const response = await fetch(url, { method: "DELETE" });
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Clearing execution history failed (${response.status}): ${errorText}`);
+  }
+  return response.json();
+}
+
 export async function deleteExecutionRecord(executionId: string): Promise<void> {
   const response = await fetch(`${API_URL}/api/v1/executions/${encodeURIComponent(executionId)}`, {
     method: "DELETE",

@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel
-from sqlalchemy import func
+from sqlalchemy import delete, func
 from sqlmodel import Session, select
 
 from app.database import get_db
@@ -37,6 +37,10 @@ class ExecutionHistoryPage(BaseModel):
     limit: int
     offset: int
     items: list[ExecutionSummary]
+
+
+class ClearExecutionsResponse(BaseModel):
+    deleted: int
 
 
 def _summary(record: PipelineExecution) -> ExecutionSummary:
@@ -94,6 +98,17 @@ def get_execution(execution_id: str, session: SessionDep):
         timings=record.timings_json,
         step_results=record.step_results_json,
     )
+
+
+@router.delete("", response_model=ClearExecutionsResponse)
+def clear_executions(session: SessionDep, success: bool | None = None):
+    """Delete persisted execution history records, optionally filtered by status."""
+    stmt = delete(PipelineExecution)
+    if success is not None:
+        stmt = stmt.where(PipelineExecution.success == success)
+    result = session.exec(stmt)
+    session.commit()
+    return ClearExecutionsResponse(deleted=int(result.rowcount or 0))
 
 
 @router.delete("/{execution_id}", status_code=status.HTTP_204_NO_CONTENT)
