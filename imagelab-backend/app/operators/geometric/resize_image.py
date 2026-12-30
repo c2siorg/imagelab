@@ -3,6 +3,7 @@ import numpy as np
 
 from app.operators.base import BaseOperator
 from app.utils.image import check_output_memory
+from app.utils.params import safe_float
 
 _INTERPOLATION_MAP: dict[str, int] = {
     "LINEAR": cv2.INTER_LINEAR,
@@ -18,12 +19,9 @@ class ResizeImage(BaseOperator):
         # Default fallback to original dimensions if invalid or not set
         original_rows, original_cols = image.shape[:2]
 
-        try:
-            width = int(round(float(self.params.get("width", original_cols))))
-            height = int(round(float(self.params.get("height", original_rows))))
-        except (ValueError, TypeError):
-            width = original_cols
-            height = original_rows
+        # Parse each axis independently so a non-finite/invalid value only falls back that axis
+        width = int(round(safe_float(self.params.get("width", original_cols), float(original_cols))))
+        height = int(round(safe_float(self.params.get("height", original_rows), float(original_rows))))
 
         # Validate dimensions individually. Defaults to current length on that axis.
         if width < 1:
