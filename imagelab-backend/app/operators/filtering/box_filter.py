@@ -3,7 +3,9 @@ import numpy as np
 
 from app.operators.base import BaseOperator
 from app.operators.filtering.validation import (
+    BLUR_MAX_KERNEL_SIZE,
     validate_anchor_point,
+    validate_max_value,
     validate_output_depth,
     validate_positive_kernel_dim,
 )
@@ -22,6 +24,8 @@ class BoxFilter(BaseOperator):
 
         validate_positive_kernel_dim(width, "width")
         validate_positive_kernel_dim(height, "height")
+        validate_max_value(width, BLUR_MAX_KERNEL_SIZE, "width")
+        validate_max_value(height, BLUR_MAX_KERNEL_SIZE, "height")
         validate_anchor_point(point_x, width, "point_x")
         validate_anchor_point(point_y, height, "point_y")
         validate_output_depth(depth, "depth")

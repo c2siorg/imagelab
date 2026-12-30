@@ -2,7 +2,11 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
-from app.operators.blurring.validation import validate_positive_odd_kernel_size
+from app.operators.blurring.validation import (
+    BLUR_MAX_KERNEL_SIZE,
+    validate_max_value,
+    validate_positive_odd_kernel_size,
+)
 
 
 class GaussianBlur(BaseOperator):
@@ -10,6 +14,9 @@ class GaussianBlur(BaseOperator):
         width_size = int(self.params.get("widthSize", 1))
         height_size = int(self.params.get("heightSize", 1))
 
+        # Check the maximum first so an even size above it does not suggest a larger one.
+        validate_max_value(width_size, BLUR_MAX_KERNEL_SIZE, "widthSize")
+        validate_max_value(height_size, BLUR_MAX_KERNEL_SIZE, "heightSize")
         validate_positive_odd_kernel_size(width_size, "widthSize")
         validate_positive_odd_kernel_size(height_size, "heightSize")
 

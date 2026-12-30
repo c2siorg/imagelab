@@ -63,6 +63,16 @@ class TestBlurInvalidInput:
         with pytest.raises(ValueError, match=f"'{param}'"):
             Blur(params).compute(image)
 
+    def test_kernel_size_at_max_is_accepted(self, image):
+        result = Blur({"widthSize": 99, "heightSize": 99}).compute(image)
+        assert result.shape == image.shape
+
+    @pytest.mark.parametrize("name", ["widthSize", "heightSize"])
+    @pytest.mark.parametrize("size", [100, 100_001])
+    def test_kernel_size_above_max_raises_value_error(self, image, name, size):
+        with pytest.raises(ValueError, match=f"'{name}' must be at most 99, got {size}"):
+            Blur({name: size}).compute(image)
+
 
 class TestBlurAnchor:
     @pytest.mark.parametrize(("point_x", "point_y"), [(-1, -1), (0, 0), (2, 1)])

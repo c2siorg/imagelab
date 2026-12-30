@@ -11,17 +11,20 @@ Validators:
   validate_positive_number          - used for positive numeric parameters
   validate_anchor_point             - used by BoxFilter, Erosion, Dilation (point_x, point_y)
   validate_output_depth             - used by BoxFilter (depth)
-  validate_max_value                - used by BilateralFilter (filterSize), Erosion, Dilation (kernelSize, iteration)
+  validate_max_value                - used by BilateralFilter (filterSize), BoxFilter (width, height),
+                                      Erosion, Dilation (kernelSize, iteration)
 
-validate_positive_kernel_dim and validate_anchor_point are shared with the
-blurring validators and re-exported from there.
+validate_positive_kernel_dim, validate_anchor_point and validate_max_value are
+shared with the blurring validators and re-exported from there.
 """
 
 import math
 
 from app.operators.blurring.validation import (  # noqa: F401  (re-exported)
+    BLUR_MAX_KERNEL_SIZE,
     _require_int,
     validate_anchor_point,
+    validate_max_value,
     validate_positive_kernel_dim,
 )
 
@@ -70,28 +73,3 @@ def validate_output_depth(value: int, name: str) -> None:
     if value in (-1, 0):
         return
     raise ValueError(f"'{name}' must be -1 (same as the input) or 0 (8-bit), got {value}.")
-
-
-def validate_max_value(value: int, max_value: int, name: str) -> None:
-    """Raise ValueError if value is above max_value.
-
-    Some parameters have no OpenCV limit but get slower or use more memory as
-    they grow. A very large Bilateral filterSize takes seconds to minutes, and
-    a very large Erosion or Dilation kernelSize or iteration count makes OpenCV
-    build a huge kernel that uses gigabytes of memory or fails to allocate.
-
-    Used by BilateralFilter for filterSize and by Erosion and Dilation for
-    kernelSize and iteration.
-
-    Args:
-        value: The value to validate.
-        max_value: The largest allowed value.
-        name: The parameter name (for error messages).
-
-    Raises:
-        TypeError: If value is not an int.
-        ValueError: If value is greater than max_value.
-    """
-    _require_int(value, name)
-    if value > max_value:
-        raise ValueError(f"'{name}' must be at most {max_value}, got {value}.")
