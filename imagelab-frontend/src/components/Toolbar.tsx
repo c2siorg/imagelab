@@ -11,6 +11,7 @@ import {
   Keyboard,
   Save,
   FolderOpen,
+  Lightbulb,
   FileDown,
   FileCode,
   FileUp,
@@ -41,6 +42,7 @@ import {
 import type { PipelineFile } from "../utils/pipelineFile";
 import SharePipelineModal from "./SharePipelineModal";
 import KeyboardShortcutsModal from "./KeyboardShortcutsModal";
+import ExamplesModal from "./ExamplesModal";
 import SavePipelineModal from "./SavePipelineModal";
 import LoadPipelineModal from "./LoadPipelineModal";
 import VersionHistoryModal from "./VersionHistoryModal";
@@ -102,6 +104,7 @@ export default function Toolbar({ workspace }: ToolbarProps) {
   const [importError, setImportError] = useState<string | null>(null);
   // A parsed file waiting for the user to confirm replacing a non-empty workspace
   const [pendingImport, setPendingImport] = useState<PipelineFile | null>(null);
+  const [showExamples, setShowExamples] = useState(false);
   const [isExportingPython, setIsExportingPython] = useState(false);
 
   // ── Fallback single-click selection (used outside range-selection mode) ────
@@ -436,6 +439,15 @@ export default function Toolbar({ workspace }: ToolbarProps) {
               <FolderOpen size={16} />
             </button>
             <button
+              onClick={() => setShowExamples(true)}
+              disabled={!workspace || isReadOnly}
+              className={iconBtn}
+              title="Examples"
+              aria-label="Examples"
+            >
+              <Lightbulb size={16} />
+            </button>
+            <button
               onClick={handleExport}
               disabled={!workspace || isReadOnly}
               className={iconBtn}
@@ -698,6 +710,10 @@ export default function Toolbar({ workspace }: ToolbarProps) {
 
       {showLoadModal && (
         <LoadPipelineModal workspace={workspace} onClose={() => setShowLoadModal(false)} />
+      )}
+
+      {showExamples && (
+        <ExamplesModal workspace={workspace} onClose={() => setShowExamples(false)} />
       )}
 
       {showVersionModal && (

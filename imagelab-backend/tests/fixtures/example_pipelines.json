@@ -1,0 +1,388 @@
+[
+  {
+    "id": "scan-document",
+    "graph": {
+      "nodes": [
+        {
+          "id": "scan-document-0",
+          "type": "basic_readimage",
+          "params": {}
+        },
+        {
+          "id": "scan-document-1",
+          "type": "imageconversions_grayimage",
+          "params": {}
+        },
+        {
+          "id": "scan-document-2",
+          "type": "blurring_applygaussianblur",
+          "params": {
+            "widthSize": 5,
+            "heightSize": 5
+          }
+        },
+        {
+          "id": "scan-document-3",
+          "type": "thresholding_adaptivethreshold",
+          "params": {
+            "adaptiveMethod": "GAUSSIAN",
+            "blockSize": 21,
+            "cValue": 10,
+            "maxValue": 255
+          }
+        },
+        {
+          "id": "scan-document-4",
+          "type": "basic_writeimage",
+          "params": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "scan-document-0",
+          "to": "scan-document-1"
+        },
+        {
+          "from": "scan-document-1",
+          "to": "scan-document-2"
+        },
+        {
+          "from": "scan-document-2",
+          "to": "scan-document-3"
+        },
+        {
+          "from": "scan-document-3",
+          "to": "scan-document-4"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cartoon",
+    "graph": {
+      "nodes": [
+        {
+          "id": "cartoon-0",
+          "type": "basic_readimage",
+          "params": {}
+        },
+        {
+          "id": "cartoon-1",
+          "type": "filtering_bilateral",
+          "params": {
+            "filterSize": 9,
+            "sigmaColor": 75,
+            "sigmaSpace": 75
+          }
+        },
+        {
+          "id": "cartoon-2",
+          "type": "augmentation_posterize",
+          "params": {
+            "mode": "POSTERIZE",
+            "bits": 3,
+            "threshold": 128
+          }
+        },
+        {
+          "id": "cartoon-3",
+          "type": "basic_writeimage",
+          "params": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "cartoon-0",
+          "to": "cartoon-1"
+        },
+        {
+          "from": "cartoon-1",
+          "to": "cartoon-2"
+        },
+        {
+          "from": "cartoon-2",
+          "to": "cartoon-3"
+        }
+      ]
+    }
+  },
+  {
+    "id": "line-drawing",
+    "graph": {
+      "nodes": [
+        {
+          "id": "line-drawing-0",
+          "type": "basic_readimage",
+          "params": {}
+        },
+        {
+          "id": "line-drawing-1",
+          "type": "imageconversions_grayimage",
+          "params": {}
+        },
+        {
+          "id": "line-drawing-2",
+          "type": "blurring_applymedianblur",
+          "params": {
+            "kernelSize": 5
+          }
+        },
+        {
+          "id": "line-drawing-3",
+          "type": "filtering_cannyedge",
+          "params": {
+            "threshold1": 50,
+            "threshold2": 150,
+            "apertureSize": "3"
+          }
+        },
+        {
+          "id": "line-drawing-4",
+          "type": "imageconversions_invertimage",
+          "params": {}
+        },
+        {
+          "id": "line-drawing-5",
+          "type": "basic_writeimage",
+          "params": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "line-drawing-0",
+          "to": "line-drawing-1"
+        },
+        {
+          "from": "line-drawing-1",
+          "to": "line-drawing-2"
+        },
+        {
+          "from": "line-drawing-2",
+          "to": "line-drawing-3"
+        },
+        {
+          "from": "line-drawing-3",
+          "to": "line-drawing-4"
+        },
+        {
+          "from": "line-drawing-4",
+          "to": "line-drawing-5"
+        }
+      ]
+    }
+  },
+  {
+    "id": "find-faces",
+    "graph": {
+      "nodes": [
+        {
+          "id": "find-faces-0",
+          "type": "basic_readimage",
+          "params": {}
+        },
+        {
+          "id": "find-faces-1",
+          "type": "detection_facedetection",
+          "params": {
+            "scaleFactor": 1.1,
+            "minNeighbors": 5,
+            "minWidth": 30,
+            "minHeight": 30,
+            "rgbcolors_input": "#00ff00",
+            "thickness": 2
+          }
+        },
+        {
+          "id": "find-faces-2",
+          "type": "basic_writeimage",
+          "params": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "find-faces-0",
+          "to": "find-faces-1"
+        },
+        {
+          "from": "find-faces-1",
+          "to": "find-faces-2"
+        }
+      ]
+    }
+  },
+  {
+    "id": "brighten-dark-photo",
+    "graph": {
+      "nodes": [
+        {
+          "id": "brighten-dark-photo-0",
+          "type": "basic_readimage",
+          "params": {}
+        },
+        {
+          "id": "brighten-dark-photo-1",
+          "type": "imageconversions_gammacorrection",
+          "params": {
+            "gamma": 1.8
+          }
+        },
+        {
+          "id": "brighten-dark-photo-2",
+          "type": "imageconversions_clahe",
+          "params": {
+            "clipLimit": 2,
+            "tileGridSizeX": 8,
+            "tileGridSizeY": 8
+          }
+        },
+        {
+          "id": "brighten-dark-photo-3",
+          "type": "basic_writeimage",
+          "params": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "brighten-dark-photo-0",
+          "to": "brighten-dark-photo-1"
+        },
+        {
+          "from": "brighten-dark-photo-1",
+          "to": "brighten-dark-photo-2"
+        },
+        {
+          "from": "brighten-dark-photo-2",
+          "to": "brighten-dark-photo-3"
+        }
+      ]
+    }
+  },
+  {
+    "id": "vintage-photo",
+    "graph": {
+      "nodes": [
+        {
+          "id": "vintage-photo-0",
+          "type": "basic_readimage",
+          "params": {}
+        },
+        {
+          "id": "vintage-photo-1",
+          "type": "augmentation_sepiafilter",
+          "params": {
+            "intensity": 0.8
+          }
+        },
+        {
+          "id": "vintage-photo-2",
+          "type": "augmentation_vignette",
+          "params": {
+            "radius": 0.9,
+            "intensity": 0.6
+          }
+        },
+        {
+          "id": "vintage-photo-3",
+          "type": "basic_writeimage",
+          "params": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "vintage-photo-0",
+          "to": "vintage-photo-1"
+        },
+        {
+          "from": "vintage-photo-1",
+          "to": "vintage-photo-2"
+        },
+        {
+          "from": "vintage-photo-2",
+          "to": "vintage-photo-3"
+        }
+      ]
+    }
+  },
+  {
+    "id": "remove-noise",
+    "graph": {
+      "nodes": [
+        {
+          "id": "remove-noise-0",
+          "type": "basic_readimage",
+          "params": {}
+        },
+        {
+          "id": "remove-noise-1",
+          "type": "augmentation_saltpeppernoise",
+          "params": {
+            "density": 0.05
+          }
+        },
+        {
+          "id": "remove-noise-2",
+          "type": "blurring_applymedianblur",
+          "params": {
+            "kernelSize": 3
+          }
+        },
+        {
+          "id": "remove-noise-3",
+          "type": "basic_writeimage",
+          "params": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "remove-noise-0",
+          "to": "remove-noise-1"
+        },
+        {
+          "from": "remove-noise-1",
+          "to": "remove-noise-2"
+        },
+        {
+          "from": "remove-noise-2",
+          "to": "remove-noise-3"
+        }
+      ]
+    }
+  },
+  {
+    "id": "frequency-blur",
+    "graph": {
+      "nodes": [
+        {
+          "id": "frequency-blur-0",
+          "type": "basic_readimage",
+          "params": {}
+        },
+        {
+          "id": "frequency-blur-1",
+          "type": "frequency_filter",
+          "params": {
+            "filter_type": "LOW_PASS",
+            "shape": "GAUSSIAN",
+            "cutoff": 30,
+            "order": 2
+          }
+        },
+        {
+          "id": "frequency-blur-2",
+          "type": "basic_writeimage",
+          "params": {}
+        }
+      ],
+      "edges": [
+        {
+          "from": "frequency-blur-0",
+          "to": "frequency-blur-1"
+        },
+        {
+          "from": "frequency-blur-1",
+          "to": "frequency-blur-2"
+        }
+      ]
+    }
+  }
+]

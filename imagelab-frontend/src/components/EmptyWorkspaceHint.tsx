@@ -40,6 +40,9 @@ export default function EmptyWorkspaceHint({ workspace }: EmptyWorkspaceHintProp
         <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
           Start with Read Image under Basic to load an image
         </p>
+        <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+          or open Examples in the toolbar for a ready-made pipeline
+        </p>
       </div>
     </div>
   );
