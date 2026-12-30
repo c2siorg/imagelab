@@ -78,6 +78,8 @@ GRAY_TO_BGR_OPERATORS = {
     "augmentation_sepiafilter",
 }
 CONTROL_BRANCHES = {"macro_blend": ("left", "right"), "macro_if_else": ("then", "else")}
+# A conditional can produce different channel counts at runtime.
+UNKNOWN_CHANNELS = 0
 
 
 def _node_type(node: GraphNode) -> str:
@@ -348,7 +350,7 @@ def _validate_graph(
             allowed = OPERATOR_PORT_SPECS.get(node_type, {}).get(port) or OPERATOR_PORT_SPECS.get(node_type, {}).get(
                 None
             )
-            if allowed and channels not in allowed:
+            if allowed and channels != UNKNOWN_CHANNELS and channels not in allowed:
                 raise GraphTypeError(
                     f"Type mismatch on node '{node_id}' ({node_type}), port '{port}': "
                     f"expected channels in {allowed}, got {channels} channels."
@@ -380,9 +382,12 @@ def _validate_graph(
             channel_values = [
                 next(reversed(result.values()), primary) if result else primary for result in branch_outputs
             ]
-            outputs[node_id] = channel_values[0] if node_type == "macro_if_else" else max(channel_values)
+            if node_type == "macro_if_else":
+                outputs[node_id] = channel_values[0] if len(set(channel_values)) == 1 else UNKNOWN_CHANNELS
+            else:
+                outputs[node_id] = UNKNOWN_CHANNELS if UNKNOWN_CHANNELS in channel_values else max(channel_values)
         elif node_type == "thresholding_percentile":
-            outputs[node_id] = 4 if primary == 4 else 1
+            outputs[node_id] = UNKNOWN_CHANNELS if primary == UNKNOWN_CHANNELS else (4 if primary == 4 else 1)
         elif node_type in GRAY_TO_BGR_OPERATORS:
             outputs[node_id] = 3 if primary == 1 else primary
         else:
@@ -392,7 +397,7 @@ def _validate_graph(
                 "detection_blobdetection",
                 "segmentation_connectedcomponents",
             ):
-                outputs[node_id] = 4 if primary == 4 else 3
+                outputs[node_id] = UNKNOWN_CHANNELS if primary == UNKNOWN_CHANNELS else (4 if primary == 4 else 3)
             else:
                 outputs[node_id] = OPERATOR_OUTPUT_CHANNELS.get(node_type, primary)
     return outputs
