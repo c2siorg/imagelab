@@ -106,3 +106,39 @@ def test_single_channel_3d_preserves_shape():
     result = AffineImage({"translate_x": 4, "translate_y": 2}).compute(hw1)
     assert result.shape == (24, 32, 1)
     assert result.dtype == np.uint8
+
+
+def test_invalid_or_nonfinite_params_fall_back_safely_and_match_exporter():
+    import pytest
+
+    from app.operators.geometric.affine_image import _is_collinear
+    from app.services.python_exporter.generator import PipelineStep, export_pipeline_to_python
+
+    image = _single_bright_pixel(rows=40, cols=50, x=20, y=15)
+
+    assert _is_collinear(np.float32([(float("nan"), 0), (10, 0), (0, 10)]))
+    assert _is_collinear(np.float32([(float("inf"), 0), (10, 0), (0, 10)]))
+
+    bad_cases = [
+        {"translate_x": "abc"},
+        {"translate_y": None},
+        {"src_x1": "bad"},
+        {"src_x1": "nan"},
+        {"src_x2": "inf"},
+        {"dst_y2": "nan"},
+        {"dst_y3": float("-inf")},
+    ]
+    for params in bad_cases:
+        res = AffineImage(params).compute(image)
+        np.testing.assert_array_equal(res, image)
+
+        code, warnings = export_pipeline_to_python([PipelineStep(type="geometric_affineimage", params=params)])
+        assert warnings == []
+        ns: dict = {}
+        exec(compile(code, "<exported>", "exec"), ns)
+        np.testing.assert_array_equal(ns["run_pipeline"](image.copy()), res)
+
+    # Confirm non-finite coordinate doesn't erase a valid translation on the other axis
+    res_tx = AffineImage({"translate_x": 5, "translate_y": "nan"}).compute(image)
+    assert _bright_pixel_position(res_tx) == (15, 25)
+    assert pytest.approx(res_tx.max()) == 255
