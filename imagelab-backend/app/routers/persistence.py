@@ -46,6 +46,18 @@ class PipelineCreate(BaseModel):
     change_note: str | None = None
 
 
+class PipelineUpdate(BaseModel):
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def name_must_not_be_blank(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError("Pipeline name must not be empty")
+        return trimmed
+
+
 class VersionCreate(BaseModel):
     workspace_json: dict[str, Any]
     pipeline_json: dict[str, Any]
@@ -246,6 +258,24 @@ def get_pipeline(pipeline_id: uuid.UUID, session: SessionDep) -> VersionOut:
         raise HTTPException(status_code=404, detail="No versions found for this pipeline")
 
     return VersionOut.model_validate(version)
+
+
+# PATCH /api/pipelines/{pipeline_id}  – rename a pipeline
+
+
+@router.patch(
+    "/{pipeline_id}",
+    response_model=PipelineOut,
+    summary="Rename an existing pipeline",
+)
+def rename_pipeline(pipeline_id: uuid.UUID, body: PipelineUpdate, session: SessionDep) -> PipelineOut:
+    pipeline = _get_pipeline_or_404(session, pipeline_id)
+    pipeline.name = body.name
+    pipeline.updated_at = datetime.now(UTC)
+    session.add(pipeline)
+    session.commit()
+    session.refresh(pipeline)
+    return PipelineOut.model_validate(pipeline)
 
 
 # DELETE /api/pipelines/{pipeline_id}

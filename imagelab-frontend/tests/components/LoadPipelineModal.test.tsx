@@ -164,3 +164,69 @@ describe("LoadPipelineModal share context handling", () => {
     expect(state.shareToken).toBe("token-a");
   });
 });
+
+describe("LoadPipelineModal inline rename", () => {
+  it("renames a pipeline with Enter and syncs active pipeline name in store", async () => {
+    usePipelineStore.getState().setCurrentPipeline("pipe-a", "Pipeline A", 3);
+    vi.spyOn(persistenceApi, "listPipelines").mockResolvedValue([pipelineA]);
+    const renameSpy = vi.spyOn(persistenceApi, "renamePipeline").mockResolvedValue({
+      ...pipelineA,
+      name: "Edge Detector",
+      updated_at: "2026-12-30T12:00:00Z",
+    });
+
+    render(<LoadPipelineModal workspace={modalWorkspace()} onClose={vi.fn()} />);
+    await screen.findByText("Pipeline A");
+
+    fireEvent.click(screen.getByRole("button", { name: "Rename pipeline" }));
+    const input = screen.getByRole("textbox", { name: "Rename pipeline" });
+    fireEvent.change(input, { target: { value: "  Edge Detector  " } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => expect(renameSpy).toHaveBeenCalledWith("pipe-a", "Edge Detector"));
+    await screen.findByText("Edge Detector");
+    expect(usePipelineStore.getState().currentPipelineName).toBe("Edge Detector");
+    expect(usePipelineStore.getState().currentVersionNumber).toBe(3);
+  });
+
+  it("cancels inline rename on Escape without closing the modal", async () => {
+    vi.spyOn(persistenceApi, "listPipelines").mockResolvedValue([pipelineA]);
+    const renameSpy = vi.spyOn(persistenceApi, "renamePipeline");
+    const onClose = vi.fn();
+
+    render(<LoadPipelineModal workspace={modalWorkspace()} onClose={onClose} />);
+    await screen.findByText("Pipeline A");
+
+    fireEvent.click(screen.getByRole("button", { name: "Rename pipeline" }));
+    const input = screen.getByRole("textbox", { name: "Rename pipeline" });
+    fireEvent.change(input, { target: { value: "Changed" } });
+    fireEvent.keyDown(input, { key: "Escape" });
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(renameSpy).not.toHaveBeenCalled();
+    expect(screen.getByText("Pipeline A")).toBeTruthy();
+  });
+
+  it("rejects blank names and surfaces API errors", async () => {
+    vi.spyOn(persistenceApi, "listPipelines").mockResolvedValue([pipelineA]);
+    const renameSpy = vi
+      .spyOn(persistenceApi, "renamePipeline")
+      .mockRejectedValue(new Error("Server rejected rename"));
+
+    render(<LoadPipelineModal workspace={modalWorkspace()} onClose={vi.fn()} />);
+    await screen.findByText("Pipeline A");
+
+    fireEvent.click(screen.getByRole("button", { name: "Rename pipeline" }));
+    const input = screen.getByRole("textbox", { name: "Rename pipeline" });
+    fireEvent.change(input, { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save rename" }));
+
+    await screen.findByText("Pipeline name cannot be empty.");
+    expect(renameSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: "New Name" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save rename" }));
+
+    await screen.findByText("Server rejected rename");
+  });
+});
