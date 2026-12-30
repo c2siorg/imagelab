@@ -215,6 +215,7 @@ export const categories: CategoryInfo[] = [
     icon: "Sparkles",
     colour: "#0ea5e9",
     blocks: [
+      { type: "restoration_autolevels", label: "Auto Levels" },
       { type: "restoration_dehaze", label: "Dehaze" },
       { type: "restoration_shadowhighlight", label: "Shadow / Highlight" },
     ],

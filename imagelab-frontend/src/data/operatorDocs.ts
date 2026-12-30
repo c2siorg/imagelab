@@ -1796,6 +1796,28 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Comparing the ringing of an ideal filter with a smooth Gaussian filter.",
     ],
   },
+  restoration_autolevels: {
+    name: "Auto Levels",
+    description:
+      "Automatically stretches image contrast by clipping extreme dark and bright pixel percentiles and remapping intensities across the full [0, 255] dynamic range.",
+    parameters: [
+      {
+        name: "Clip %",
+        description:
+          "Percentage of darkest and brightest pixels to clip at each tail before stretching. Range: 0.0 to 10.0. Default: 1.0.",
+      },
+      {
+        name: "Mode",
+        description:
+          "Per Channel stretches B, G, R independently (also neutralizing color casts); Luminance Only stretches the Y channel in YCrCb to preserve original hue and saturation.",
+      },
+    ],
+    formula: "I_out = clip((I_in - P_low) * 255 / (P_high - P_low), 0, 255)",
+    useCases: [
+      "Enhancing washed-out, low-contrast scans, documents, and underexposed photos.",
+      "Correcting color casts in underwater or tungsten-lit images via Per Channel stretching.",
+    ],
+  },
   restoration_dehaze: {
     name: "Dehaze",
     description:

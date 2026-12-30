@@ -3235,6 +3235,66 @@ def _dehaze(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("restoration_autolevels")
+def _auto_levels(params: dict, var: str) -> tuple[list[str], bool]:
+    clip_percent = max(0.0, min(10.0, safe_float(params.get("clipPercent", 1.0), 1.0)))
+    mode = str(params.get("mode", "PER_CHANNEL")).upper()
+    if mode not in ("PER_CHANNEL", "LUMINANCE"):
+        mode = "PER_CHANNEL"
+
+    def _stretch_lines(ch_expr: str, out_var: str) -> list[str]:
+        if clip_percent <= 0.0:
+            bound_lines = [f"_lo, _hi = float({ch_expr}.min()), float({ch_expr}.max())"]
+        else:
+            bound_lines = [f"_lo, _hi = np.percentile({ch_expr}, [{clip_percent}, {100.0 - clip_percent}])"]
+        return bound_lines + [
+            "if _hi <= _lo:",
+            f"    {out_var} = {ch_expr}.copy()",
+            "else:",
+            f"    _scaled = ({ch_expr}.astype(np.float32) - float(_lo)) * (255.0 / float(_hi - _lo))",
+            f"    {out_var} = np.clip(_scaled, 0.0, 255.0).astype(np.uint8)",
+        ]
+
+    code = [
+        f"if {var}.ndim == 2:",
+        *[f"    {line}" for line in _stretch_lines(var, "_al_out")],
+        f"    {var} = _al_out",
+        f"elif {var}.shape[2] == 1:",
+        *[f"    {line}" for line in _stretch_lines(f"{var}[:, :, 0]", "_al_out")],
+        f"    {var} = _al_out[:, :, np.newaxis]",
+        "else:",
+        f"    _al_bgr = {var}[:, :, :3]",
+    ]
+    if mode == "LUMINANCE":
+        code.extend(
+            [
+                "    _al_ycrcb = cv2.cvtColor(_al_bgr, cv2.COLOR_BGR2YCrCb)",
+                *[f"    {line}" for line in _stretch_lines("_al_ycrcb[:, :, 0]", "_al_y")],
+                "    _al_ycrcb[:, :, 0] = _al_y",
+                "    _al_out_bgr = cv2.cvtColor(_al_ycrcb, cv2.COLOR_YCrCb2BGR)",
+            ]
+        )
+    else:
+        code.extend(
+            [
+                "    _al_chs = []",
+                "    for _c in range(3):",
+                *[f"        {line}" for line in _stretch_lines("_al_bgr[:, :, _c]", "_al_ch")],
+                "        _al_chs.append(_al_ch)",
+                "    _al_out_bgr = cv2.merge(_al_chs)",
+            ]
+        )
+    code.extend(
+        [
+            f"    if {var}.shape[2] == 4:",
+            f"        {var} = np.dstack((_al_out_bgr, {var}[:, :, 3]))",
+            "    else:",
+            f"        {var} = _al_out_bgr",
+        ]
+    )
+    return code, True
+
+
 @register("restoration_shadowhighlight")
 def _shadow_highlight(params: dict, var: str) -> tuple[list[str], bool]:
     shadows = max(0.0, min(100.0, safe_float(params.get("shadows", 40.0), 40.0))) / 100.0
