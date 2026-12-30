@@ -1092,6 +1092,49 @@ def _nlm_denoising(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("filtering_cartoonize")
+def _cartoonize(params: dict, var: str) -> tuple[list[str], bool]:
+    bilateral_passes = max(1, min(5, safe_int(params.get("bilateralPasses", 2), 2)))
+    edge_block_size = max(3, min(15, safe_int(params.get("edgeBlockSize", 9), 9)))
+    if edge_block_size % 2 == 0:
+        edge_block_size = edge_block_size + 1 if edge_block_size < 15 else edge_block_size - 1
+    edge_c = max(1, min(15, safe_int(params.get("edgeC", 5), 5)))
+    median_ksize = max(3, min(9, safe_int(params.get("medianKsize", 5), 5)))
+    if median_ksize % 2 == 0:
+        median_ksize = median_ksize + 1 if median_ksize < 9 else median_ksize - 1
+
+    code = [
+        f"_has_alpha = {var}.ndim == 3 and {var}.shape[2] == 4",
+        f"_had_singleton = {var}.ndim == 3 and {var}.shape[2] == 1",
+        f"if {var}.ndim == 2:",
+        f"    _c_gray = {var}",
+        f"    _c_proc = np.ascontiguousarray({var})",
+        "elif _had_singleton:",
+        f"    _c_gray = {var}[:, :, 0]",
+        "    _c_proc = np.ascontiguousarray(_c_gray)",
+        "elif _has_alpha:",
+        f"    _c_proc = np.ascontiguousarray({var}[:, :, :3])",
+        "    _c_gray = cv2.cvtColor(_c_proc, cv2.COLOR_BGR2GRAY)",
+        "else:",
+        f"    _c_proc = np.ascontiguousarray({var})",
+        "    _c_gray = cv2.cvtColor(_c_proc, cv2.COLOR_BGR2GRAY)",
+        "_c_smooth = _c_proc",
+        f"for _ in range({bilateral_passes}):",
+        "    _c_smooth = cv2.bilateralFilter(_c_smooth, d=9, sigmaColor=75, sigmaSpace=75)",
+        f"_c_blur = cv2.medianBlur(_c_gray, {median_ksize})",
+        "_c_edges = cv2.adaptiveThreshold(",
+        f"    _c_blur, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, {edge_block_size}, {edge_c}",
+        ")",
+        "_c_out = cv2.bitwise_and(_c_smooth, _c_smooth, mask=_c_edges)",
+        "if _had_singleton:",
+        "    _c_out = _c_out[:, :, np.newaxis]",
+        "elif _has_alpha:",
+        f"    _c_out = np.dstack((_c_out, {var}[:, :, 3]))",
+        f"{var} = _c_out",
+    ]
+    return code, True
+
+
 @register("filtering_stylization")
 def _stylization(params: dict, var: str) -> tuple[list[str], bool]:
     mode = str(params.get("mode", "WATERCOLOR")).upper()

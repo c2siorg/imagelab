@@ -290,6 +290,26 @@ export const filteringBlocks = [
       "Removes image noise using Fast Non-Local Means (NLM) Denoising. Averages similar patches across a search window, preserving fine textures, patterns, and edges far better than Gaussian or Bilateral blurs.",
   },
   {
+    type: "filtering_cartoonize",
+    message0:
+      "Cartoonize %1 Bilateral passes %2 %3 Edge block size %4 %5 Edge contrast C %6 %7 Median kernel %8",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_number", name: "bilateralPasses", value: 2, min: 1, max: 5, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "edgeBlockSize", value: 9, min: 3, max: 15, precision: 2 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "edgeC", value: 5, min: 1, max: 15, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "medianKsize", value: 5, min: 3, max: 9, precision: 2 },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "filtering_style",
+    tooltip:
+      "Applies a cartoon / cel-shading effect by combining multi-pass bilateral color smoothing with adaptive ink edge outlines.",
+  },
+  {
     type: "filtering_stylization",
     message0:
       "Stylization %1 Effect mode %2 %3 Spatial sigma %4 %5 Range sigma %6 %7 Shade factor %8",
