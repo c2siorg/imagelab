@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import * as Blockly from "blockly";
 import {
   FilePlus,
+  BookOpen,
   Download,
   Undo2,
   Redo2,
@@ -23,7 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { usePipelineStore } from "../store/pipelineStore";
-import { exportPipelineAsPython } from "../api/pipeline";
+import { exportPipelineAsNotebook, exportPipelineAsPython } from "../api/pipeline";
 import { extractExecutableGraph } from "../hooks/usePipeline";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { useMultiSelect } from "../hooks/useMultiSelect";
@@ -103,6 +104,7 @@ export default function Toolbar({ workspace }: ToolbarProps) {
   // A parsed file waiting for the user to confirm replacing a non-empty workspace
   const [pendingImport, setPendingImport] = useState<PipelineFile | null>(null);
   const [isExportingPython, setIsExportingPython] = useState(false);
+  const [isExportingNotebook, setIsExportingNotebook] = useState(false);
 
   // ── Fallback single-click selection (used outside range-selection mode) ────
   const [selectedBlocks, setSelectedBlocks] = useState<Blockly.Block[]>([]);
@@ -230,6 +232,33 @@ export default function Toolbar({ workspace }: ToolbarProps) {
       `data:application/json;charset=utf-8,${encodeURIComponent(serializePipelineFile(file))}`,
       pipelineFileName(file.name),
     );
+  };
+
+  const handleExportNotebook = async () => {
+    if (!workspace) return;
+    try {
+      setIsExportingNotebook(true);
+      const graph = extractExecutableGraph(workspace);
+      const pipelineName = currentPipelineName || "pipeline";
+      const result = await exportPipelineAsNotebook({
+        graph,
+        pipeline_name: pipelineName,
+      });
+      if (result.unsupported_operators && result.unsupported_operators.length > 0) {
+        alert(
+          `Note: The following operators cannot be directly translated and were commented in the notebook: ${result.unsupported_operators.join(", ")}`,
+        );
+      }
+      const blob = new Blob([result.code], { type: "application/x-ipynb+json" });
+      const url = URL.createObjectURL(blob);
+      downloadHref(url, result.filename);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "Unknown error";
+      setError(`Failed to export Jupyter Notebook: ${reason}`);
+    } finally {
+      setIsExportingNotebook(false);
+    }
   };
 
   const handleExportPython = async () => {
@@ -442,6 +471,15 @@ export default function Toolbar({ workspace }: ToolbarProps) {
               title="Export Pipeline (.json)"
             >
               <FileDown size={16} />
+            </button>
+            <button
+              onClick={handleExportNotebook}
+              disabled={!workspace || isReadOnly || isExportingNotebook}
+              className={iconBtn}
+              title="Export as Jupyter Notebook (.ipynb)"
+              aria-label="Export as Jupyter Notebook (.ipynb)"
+            >
+              <BookOpen size={16} />
             </button>
             <button
               onClick={handleExportPython}
