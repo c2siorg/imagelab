@@ -78,6 +78,7 @@ from app.operators.geometric.resize_image import ResizeImage
 from app.operators.geometric.rotate_image import RotateImage
 from app.operators.geometric.scale_image import ScaleImage
 from app.operators.geometric.shear_image import ShearImage
+from app.operators.restoration.auto_levels import AutoLevels
 from app.operators.restoration.dehaze import Dehaze
 from app.operators.restoration.shadow_highlight import ShadowHighlight
 from app.operators.segmentation.connected_components import ConnectedComponents
@@ -215,6 +216,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "laplacian": FilteringLaplacian,
     "arithmetic_addweighted": ArithmeticAddWeighted,
     # Restoration
+    "restoration_autolevels": AutoLevels,
     "restoration_dehaze": Dehaze,
     "restoration_shadowhighlight": ShadowHighlight,
 }
