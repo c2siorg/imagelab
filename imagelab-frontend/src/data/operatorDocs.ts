@@ -324,7 +324,10 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     name: "Draw Text",
     description: "Renders fixed-size text strings over the image using OpenCV's built-in fonts.",
     parameters: [
-      { name: "Text", description: "String to render." },
+      {
+        name: "Text",
+        description: "String to render. Only English letters, digits and common keyboard symbols.",
+      },
       { name: "Origin", description: "Bottom-left corner of the text string in the image." },
       { name: "Font Scale", description: "Font size multiplier." },
     ],
