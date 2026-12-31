@@ -28,11 +28,12 @@ from sqlmodel import Session, select
 
 from app.database import get_db
 from app.models.persistence import Pipeline, PipelineShare, PipelineVersion
+from app.utils.request import reject_unpaired_surrogates
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/pipelines", tags=["pipelines"])
-share_router = APIRouter(prefix="/share", tags=["sharing"])
+router = APIRouter(prefix="/pipelines", tags=["pipelines"], dependencies=[Depends(reject_unpaired_surrogates)])
+share_router = APIRouter(prefix="/share", tags=["sharing"], dependencies=[Depends(reject_unpaired_surrogates)])
 
 
 # Request / Response schemas

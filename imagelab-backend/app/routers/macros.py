@@ -21,10 +21,11 @@ from app.database import get_db
 from app.models.graph import GraphCycleError, PipelineGraph
 from app.models.persistence import Pipeline, PipelineVersion
 from app.services.graph_engine import GraphTypeError, validate_macro_graph
+from app.utils.request import reject_unpaired_surrogates
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/v1/macros", tags=["macros"])
+router = APIRouter(prefix="/v1/macros", tags=["macros"], dependencies=[Depends(reject_unpaired_surrogates)])
 
 SessionDep = Annotated[Session, Depends(get_db)]
 
