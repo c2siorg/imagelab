@@ -71,6 +71,38 @@ uv run ruff format --check .
 uv run pytest
 ```
 
+## Adding an Operator
+
+An operator is a backend class plus a Blockly block. The two are linked by one type string, such as `blurring_stackblur`. The commit that added [Stack Blur](https://github.com/c2siorg/imagelab/commit/ab447a0) is a complete example.
+
+**Backend** (`imagelab-backend/`)
+
+1. Add a class that extends `BaseOperator` in `app/operators/<category>/` and implement `compute(image)`. Block fields arrive in `self.params`.
+2. Map the type string to the class in `app/operators/registry.py`.
+3. For the Python export, add a template with `@register("<type>")` in `app/services/python_exporter/templates.py` and a display name to `OPERATOR_NAMES` in `generator.py` next to it.
+4. Add tests in `tests/operators/<category>/`.
+
+**Frontend** (`imagelab-frontend/`)
+
+1. Define the block in `src/blocks/definitions/<category>.blocks.ts`. Its `type` is the type string, and its field names are the parameter names.
+2. Add it to the toolbox in `src/blocks/categories.ts`.
+3. Describe it in `src/data/operatorDocs.ts`.
+4. Add tests in `tests/blocks/`.
+
+If the operator changes the number of channels, or only accepts some, also update the channel metadata in the backend graph compiler and the frontend graph validation.
+
+To run only the tests you are working on:
+
+```bash
+# Backend
+cd imagelab-backend
+uv run pytest tests/operators/blurring/test_stack_blur.py
+
+# Frontend
+cd imagelab-frontend
+npm test -- tests/blocks/stackBlurBlock.test.ts
+```
+
 ## Code Style
 
 - **JavaScript/TypeScript:** We use ESLint and Prettier for linting and formatting. Run `npm run lint` where available to check your code.
