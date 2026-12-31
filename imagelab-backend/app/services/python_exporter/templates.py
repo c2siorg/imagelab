@@ -10,6 +10,7 @@ import cv2
 
 from app.operators.blurring.validation import MEDIAN_MAX_KERNEL_SIZE
 from app.operators.drawing import MAX_THICKNESS
+from app.operators.drawing.draw_text import validate_draw_text
 from app.utils.color import hex_to_bgr
 from app.utils.params import safe_bool, safe_float, safe_int
 
@@ -1301,7 +1302,7 @@ def _drawarrow(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("drawingoperations_drawtext")
 def _drawtext(params: dict, var: str) -> tuple[list[str], bool]:
-    text = str(params.get("draw_text", "Image Lab"))
+    text = validate_draw_text(str(params.get("draw_text", "Image Lab")))
     x = safe_int(params.get("starting_point_x", 0), 0)
     scale = max(0.1, safe_float(params.get("scale", 1.0), 1.0))
     color = _get_bgr_color(params)
