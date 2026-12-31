@@ -67,6 +67,7 @@ export default defineConfig({
   server: { port: 3100 },
   test: {
     include: ["tests/**/*.test.{ts,tsx}", "src/**/*.test.{ts,tsx}"],
+    setupFiles: ["./tests/setup.ts"],
     clearMocks: true,
     environment: "node", // explicit; per-file override via @vitest-environment jsdom for React component tests
   },
