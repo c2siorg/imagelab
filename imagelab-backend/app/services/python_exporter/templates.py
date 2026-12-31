@@ -3280,6 +3280,45 @@ def _add_weighted(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
+@register("arithmetic_difference")
+def _difference(params: dict, var: str) -> tuple[list[str], bool]:
+    # Same steps as ArithmeticDifference: match the second image's size, channels and dtype to the first,
+    # then take the absolute difference, keeping the first image's alpha channel.
+    code = [
+        "if second_image is None:",
+        '    raise ValueError("Difference with second image needs a second image: pass --second PATH")',
+        "_second = second_image",
+        f"if _second.shape[:2] != {var}.shape[:2]:",
+        f"    _second = cv2.resize(_second, ({var}.shape[1], {var}.shape[0]), interpolation=cv2.INTER_AREA)",
+        f"_ch = 1 if {var}.ndim == 2 else {var}.shape[2]",
+        "_ch2 = 1 if _second.ndim == 2 else _second.shape[2]",
+        "_codes = {",
+        "    (1, 3): cv2.COLOR_GRAY2BGR,",
+        "    (1, 4): cv2.COLOR_GRAY2BGRA,",
+        "    (3, 1): cv2.COLOR_BGR2GRAY,",
+        "    (3, 4): cv2.COLOR_BGR2BGRA,",
+        "    (4, 1): cv2.COLOR_BGRA2GRAY,",
+        "    (4, 3): cv2.COLOR_BGRA2BGR,",
+        "}",
+        "if (_ch2, _ch) in _codes:",
+        "    _second = cv2.cvtColor(_second, _codes[(_ch2, _ch)])",
+        f"if _second.ndim == 2 and {var}.ndim == 3:",
+        "    _second = _second[:, :, np.newaxis]",
+        f"elif _second.ndim == 3 and {var}.ndim == 2:",
+        "    _second = _second[:, :, 0]",
+        f"_second = _second.astype({var}.dtype, copy=False)",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    {var} = {var}.copy()",
+        f"    {var}[:, :, :3] = cv2.absdiff({var}[:, :, :3], _second[:, :, :3])",
+        "else:",
+        f"    _had_axis = {var}.ndim == 3",
+        f"    {var} = cv2.absdiff(np.ascontiguousarray({var}), np.ascontiguousarray(_second))",
+        f"    if _had_axis and {var}.ndim == 2:",
+        f"        {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
+
+
 @register("detection_blobdetection")
 def _blobdetection(params: dict, var: str) -> tuple[list[str], bool]:
     min_thresh = max(0.0, min(254.0, safe_float(params.get("min_threshold", 10.0), 10.0)))
