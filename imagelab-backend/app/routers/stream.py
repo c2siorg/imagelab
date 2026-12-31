@@ -38,12 +38,14 @@ async def stream_pipeline(websocket: WebSocket) -> None:
         await websocket.close(code=1013)
         return
 
-    _active_connections += 1
+    # Reserve the slot only after the handshake succeeds: a failed accept()
+    # must not leak a connection against MAX_STREAM_CONNECTIONS.
     await websocket.accept()
-    compile_cache: OrderedDict[tuple[str, int], list[PipelineStep]] = OrderedDict()
-    session_factory = websocket.app.dependency_overrides.get(get_db, get_db)
-
     try:
+        _active_connections += 1
+        compile_cache: OrderedDict[tuple[str, int], list[PipelineStep]] = OrderedDict()
+        session_factory = websocket.app.dependency_overrides.get(get_db, get_db)
+
         while True:
             message = await websocket.receive()
             if message.get("type") == "websocket.disconnect":

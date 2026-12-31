@@ -2,7 +2,10 @@ from collections import OrderedDict
 from unittest.mock import patch
 
 import numpy as np
+import pytest
+from fastapi import WebSocket
 
+import app.routers.stream as stream_module
 from app.models.graph import PipelineGraph
 from app.models.stream import StreamFrameRequest
 from app.services.stream_executor import execute_stream_frame
@@ -160,6 +163,28 @@ def test_stream_websocket_handles_binary_frame_without_crashing(client):
         ws.send_json({"image": b64, "pipeline": []})
         r_ok = ws.receive_json()
         assert r_ok["success"] is True
+
+
+def test_stream_websocket_does_not_leak_connection_counter_when_accept_fails(client, monkeypatch):
+    async def failing_accept(self):
+        raise RuntimeError("handshake aborted")
+
+    monkeypatch.setattr(WebSocket, "accept", failing_accept)
+    assert stream_module._active_connections == 0
+
+    with (
+        pytest.raises(Exception, match="handshake aborted"),
+        client.websocket_connect("/api/v1/pipeline/stream"),
+    ):
+        pass
+
+    assert stream_module._active_connections == 0
+
+    # A subsequent healthy connection still works (no leaked slot against the cap).
+    monkeypatch.undo()
+    with client.websocket_connect("/api/v1/pipeline/stream") as ws:
+        ws.send_json({"image": _jpeg_b64(16, 16), "pipeline": []})
+        assert ws.receive_json()["success"] is True
 
 
 def test_stream_executor_rejects_unsupported_format():
