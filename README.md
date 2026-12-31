@@ -81,7 +81,7 @@ imagelab/
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup, the checks to run before a pull request, and how to add an operator.
 
 ## Code of Conduct
 
