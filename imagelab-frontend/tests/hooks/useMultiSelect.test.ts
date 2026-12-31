@@ -284,6 +284,8 @@ describe("useMultiSelect", () => {
       move: { drag: true },
       renderer: "zelos",
       grid: { spacing: 20, length: 3, colour: "#ccc", snap: true },
+      // Disable Blockly's default remote sound fetches (blockly-demo.appspot.com).
+      sounds: false,
     });
     // Give jsdom a realistic 800x600 viewport so in-bounds clamping doesn't pull dragged blocks to (0, 0).
     vi.spyOn(realWs.getMetricsManager(), "getViewMetrics").mockReturnValue({
@@ -645,6 +647,8 @@ describe("useMultiSelect", () => {
       move: { drag: true },
       renderer: "zelos",
       grid: { spacing: 20, length: 3, colour: "#ccc", snap: true },
+      // Disable Blockly's default remote sound fetches (blockly-demo.appspot.com).
+      sounds: false,
     });
     vi.spyOn(realWs.getMetricsManager(), "getViewMetrics").mockReturnValue({
       left: 0,
@@ -763,6 +767,25 @@ describe("useMultiSelect", () => {
         SVGElement.prototype as SVGElement & { getComputedTextLength?: () => number }
       ).getComputedTextLength = prevTextLen;
       HTMLCanvasElement.prototype.getContext = prevGetContext;
+    }
+  });
+
+  it("injects a real Blockly workspace without making live network calls", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const container = document.createElement("div");
+      document.body.appendChild(container);
+      const ws = Blockly.inject(container, {
+        move: { drag: true },
+        renderer: "zelos",
+        grid: { spacing: 20, length: 3, colour: "#ccc", snap: true },
+        sounds: false,
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+      ws.dispose();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });
