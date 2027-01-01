@@ -194,6 +194,28 @@ def test_execution_inspect_supports_block_ids_with_slashes(client, png_b64):
     assert inspect.json()["block_id"] == "block/with/slash"
 
 
+def test_execution_inspect_does_not_double_decode_block_id(client, png_b64):
+    steps = [
+        {"type": "imageconversions_grayimage", "block_id": "a/b", "params": {}},
+        {"type": "imageconversions_invertimage", "block_id": "a%2Fb", "params": {}},
+    ]
+    r = client.post(
+        "/api/v1/pipeline/executions",
+        json={"image": png_b64, "image_format": "png", "pipeline": steps},
+    )
+    assert r.status_code == 200
+    execution_id = r.json()["execution_id"]
+
+    inspect = client.get(
+        f"/api/v1/pipeline/executions/{execution_id}/steps/inspect",
+        params={"block_id": "a%2Fb"},
+    )
+    assert inspect.status_code == 200
+    data = inspect.json()
+    assert data["block_id"] == "a%2Fb"
+    assert data["type"] == "imageconversions_invertimage"
+
+
 def test_pipeline_request_openapi_example_is_valid(client):
     """Ensure the Swagger UI example for PipelineRequest is valid and runnable."""
 

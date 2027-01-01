@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { executePipeline, PipelineApiError } from "../../src/api/pipeline";
+import { executePipeline, inspectPipelineStep, PipelineApiError } from "../../src/api/pipeline";
 import type { PipelineRequest } from "../../src/types/pipeline";
 
 const request: PipelineRequest = { image: "", image_format: "png", pipeline: [] };
@@ -50,5 +50,24 @@ describe("executePipeline error handling", () => {
     await expect(executePipeline(request)).rejects.toThrow(
       "Pipeline execution failed with status 400",
     );
+  });
+});
+
+describe("inspectPipelineStep URL encoding", () => {
+  it("encodes block_id exactly once with URLSearchParams", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ success: true }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await inspectPipelineStep("exec-1", "macro1:step%2Fb");
+
+    const calledUrl = String(fetchMock.mock.calls[0]?.[0]);
+    expect(calledUrl).toContain("/api/v1/pipeline/executions/exec-1/steps/inspect?");
+    const parsed = new URL(calledUrl);
+    expect(parsed.searchParams.get("block_id")).toBe("macro1:step%2Fb");
+    expect(calledUrl).not.toContain("%2525");
   });
 });
