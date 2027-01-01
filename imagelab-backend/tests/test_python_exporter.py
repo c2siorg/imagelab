@@ -1595,6 +1595,39 @@ def test_exported_process_image_matches_app_on_uint16_png(tmp_path, step_type):
     np.testing.assert_array_equal(result, expected)
 
 
+@pytest.mark.parametrize(
+    "image, step_type",
+    [
+        (np.array([[0, 0.25, 0.5, 1]], dtype=np.float32), None),
+        (np.array([[-2, 0, 4]], dtype=np.float64), None),
+        (np.array([[np.nan, 0.5, np.inf, 1, -np.inf]], dtype=np.float32), None),
+        (np.full((2, 2), np.nan, dtype=np.float32), None),
+        (np.array([[-100, 0, 100]], dtype=np.int16), None),
+        (np.full((2, 2), 40000, dtype=np.int32), None),
+        (np.linspace(0, 1, 1600, dtype=np.float32).reshape(40, 40), "thresholding_adaptivethreshold"),
+    ],
+)
+def test_exported_process_image_matches_app_on_tiff(tmp_path, image, step_type):
+    import base64
+
+    from app.utils.image import decode_base64_image
+
+    inp, out = tmp_path / "in.tiff", tmp_path / "out.png"
+    assert cv2.imwrite(str(inp), image)
+    expected = decode_base64_image(base64.b64encode(inp.read_bytes()).decode())
+    steps = []
+    if step_type:
+        steps.append(PipelineStep(type=step_type, params={}))
+        expected = OPERATOR_REGISTRY[step_type]({}).compute(expected)
+
+    code, unsupported = export_pipeline_to_python(steps, "TIFF decode")
+    assert unsupported == []
+    namespace: dict = {}
+    exec(compile(code, "<exported_script>", "exec"), namespace)
+    namespace["process_image"](str(inp), str(out))
+    np.testing.assert_array_equal(cv2.imread(str(out), cv2.IMREAD_UNCHANGED), expected)
+
+
 def test_templates_use_shared_safe_param_helpers():
     from app.services.python_exporter import templates
     from app.utils import params
