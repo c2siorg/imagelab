@@ -508,6 +508,10 @@ def _bilateral(params: dict, var: str) -> tuple[list[str], bool]:
     d = safe_int(params.get("filterSize", 5), 5)
     sigma_c = safe_float(params.get("sigmaColor", 75), 75.0)
     sigma_s = safe_float(params.get("sigmaSpace", 75), 75.0)
+    if sigma_c <= 0:
+        raise ValueError(f"'sigmaColor' must be a positive number, got {sigma_c}. Use a value greater than 0.")
+    if sigma_s <= 0:
+        raise ValueError(f"'sigmaSpace' must be a positive number, got {sigma_s}. Use a value greater than 0.")
     code = [
         f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
         f"    _bgr = {var}[:, :, :3]",

@@ -176,3 +176,15 @@ class TestBilateralFilterConsistencyWithOtherBlurring:
         # If validation does happen, we get ValueError
         with pytest.raises(ValueError):
             BilateralFilter({"filterSize": 0}).compute(image)
+
+
+class TestBilateralFilterExporterValidation:
+    """Verify the Python exporter rejects non-positive sigma values like runtime."""
+
+    @pytest.mark.parametrize("param", ["sigmaColor", "sigmaSpace"])
+    @pytest.mark.parametrize("bad_sigma", [0, 0.0, -5.0])
+    def test_exporter_rejects_non_positive_sigma(self, param, bad_sigma):
+        from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+        with pytest.raises(ValueError, match=param):
+            OPERATOR_TEMPLATES["filtering_bilateral"]({param: bad_sigma}, "img")
