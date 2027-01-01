@@ -232,3 +232,34 @@ def test_video_cancellation_stops_mid_video_and_cleans_temp_output(temp_jobs_dir
     assert any(frame > 0 for frame in progress_frames)
     assert not (job_dir / "outputs" / "clip_processed.mp4").exists()
     assert not (job_dir / "outputs" / ".clip_processed.tmp.mp4").exists()
+
+
+@pytest.mark.parametrize("status", ["completed", "failed", "cancelled"])
+def test_delete_finished_batch_job(client, temp_jobs_dir, status):
+    job_id = f"job-delete-{status}"
+    job_dir = temp_jobs_dir / job_id
+    _write_summary(job_dir, job_id, status=status)
+
+    response = client.delete(f"/api/v1/batch-jobs/{job_id}")
+
+    assert response.status_code == 204
+    assert not job_dir.exists()
+
+
+@pytest.mark.parametrize("status", ["pending", "processing"])
+def test_delete_active_batch_job_returns_409(client, temp_jobs_dir, status):
+    job_id = f"job-delete-active-{status}"
+    job_dir = temp_jobs_dir / job_id
+    _write_summary(job_dir, job_id, status=status)
+
+    response = client.delete(f"/api/v1/batch-jobs/{job_id}")
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Cancel the batch job before deleting it"
+    assert job_dir.exists()
+
+
+def test_delete_missing_batch_job_returns_404(client):
+    response = client.delete("/api/v1/batch-jobs/no-such-job")
+
+    assert response.status_code == 404

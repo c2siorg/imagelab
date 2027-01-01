@@ -27,3 +27,9 @@ Fetches the full-resolution image for one cached step. Pass `block_id` as a quer
 Full-resolution step images are cached in backend memory with a time-to-live and a maximum entry count. Clients should keep the thumbnails returned by the execution endpoint and request a full-resolution step image only when the user selects or expands that step.
 
 The legacy `/api/pipeline/execute` endpoint has been removed.
+
+## Deleting batch jobs
+
+`DELETE /api/v1/batch-jobs/{job_id}`
+
+Deletes a finished batch job and its input/output files. Active jobs must be cancelled first and return `409`; unknown jobs return `404`.
