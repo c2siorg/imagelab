@@ -3093,7 +3093,7 @@ def _smiledetection(params: dict, var: str) -> tuple[list[str], bool]:
 
 @register("detection_qrcodedetection")
 def _qrcodedetection(params: dict, var: str) -> tuple[list[str], bool]:
-    box_color = _get_bgr_color(params, default="#00e676")
+    box_color = _get_bgr_color(params, key="boxColor", default="#00e676")
     thickness = safe_int(params.get("thickness", 3), 3)
     thickness = max(1, min(10, thickness))
     draw_label_raw = params.get("drawLabel", True)
