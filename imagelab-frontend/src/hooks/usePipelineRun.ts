@@ -2,6 +2,7 @@ import { useState } from "react";
 import type * as Blockly from "blockly";
 import { executePipeline, PipelineApiError } from "../api/pipeline";
 import { usePipelineStore } from "../store/pipelineStore";
+import { getImageChannels } from "../utils/imageData";
 import { validatePipelineGraph, type ValidationWarning } from "../utils/validatePipelineGraph";
 import {
   clearActiveAbortController,
@@ -99,7 +100,8 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
   };
 
   const run = async () => {
-    if (!workspace || !usePipelineStore.getState().originalImage) return;
+    const { originalImage } = usePipelineStore.getState();
+    if (!workspace || !originalImage) return;
 
     const graph = extractExecutableGraph(workspace);
     if (graph.nodes.length === 0) {
@@ -109,7 +111,7 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
       return;
     }
 
-    const validationResult = validatePipelineGraph(graph, 3);
+    const validationResult = validatePipelineGraph(graph, getImageChannels(originalImage));
     if (!validationResult.valid && validationResult.warnings.length > 0) {
       setPendingGraph(graph);
       setWarnings(validationResult.warnings);

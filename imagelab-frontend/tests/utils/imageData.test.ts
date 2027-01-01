@@ -5,6 +5,7 @@ import {
   BlobReadError,
   blobToBase64,
   blobToDataUrl,
+  getImageChannels,
   getImageFormatFromMimeType,
 } from "../../src/utils/imageData";
 
@@ -120,5 +121,70 @@ describe("getImageFormatFromMimeType", () => {
 
   it("falls back to png for unsupported types like image/gif", () => {
     expect(getImageFormatFromMimeType("image/gif")).toBe("png");
+  });
+});
+
+describe("getImageChannels", () => {
+  // 1x1 images. The expected counts are what the backend's decode_base64_image returns for them.
+  it.each([
+    [
+      "grayscale PNG",
+      1,
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGOIAgAAXABb2LRWWgAAAABJRU5ErkJggg==",
+    ],
+    [
+      "grayscale PNG with alpha",
+      4,
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGOI+g8AAbYBWsz9fbMAAAAASUVORK5CYII=",
+    ],
+    [
+      "RGB PNG",
+      3,
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPgjDoBAAGbASwa85j0AAAAAElFTkSuQmCC",
+    ],
+    [
+      "RGBA PNG",
+      4,
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPgjDqRAgADKwGQaqMXQQAAAABJRU5ErkJggg==",
+    ],
+    [
+      "palette PNG",
+      3,
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEUJWsh9QPkJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+    ],
+    [
+      "palette PNG with transparency",
+      4,
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEUJWsh9QPkJAAAAAXRSTlMAQObYZgAAAApJREFUeJxjYAAAAAIAAUivpHEAAAAASUVORK5CYII=",
+    ],
+    [
+      "grayscale JPEG",
+      1,
+      "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AH//Z",
+    ],
+    [
+      "color JPEG",
+      3,
+      "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAL/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJAIX//Z",
+    ],
+    [
+      "lossy WebP",
+      3,
+      "UklGRjwAAABXRUJQVlA4IDAAAADwAQCdASoBAAEAAUAmJaACdLoB+AAETAAA/vKpf/2ln6Vj6Vj+KT/5+Z3bi/nMAAA=",
+    ],
+    [
+      "lossy WebP with alpha",
+      4,
+      "UklGRlgAAABXRUJQVlA4WAoAAAAQAAAAAAAAAAAAQUxQSAIAAAAAZFZQOCAwAAAA8AEAnQEqAQABAAFAJiWgAnS6AfgABEwAAP7yqX/9pZ+lY+lY/ik/+fmd24v5zAAA",
+    ],
+    ["lossless WebP", 3, "UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAdQrSYUuf+BiOh/AAA="],
+    ["lossless WebP with alpha", 4, "UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAEAdQrSYUuWSBiOh/AAA="],
+  ])("reads the header of a %s", (_name, channels, image) => {
+    expect(getImageChannels(image)).toBe(channels);
+  });
+
+  it("counts other formats and unreadable data as color", () => {
+    expect(getImageChannels(btoa("BM"))).toBe(3);
+    expect(getImageChannels("not base64")).toBe(3);
   });
 });
