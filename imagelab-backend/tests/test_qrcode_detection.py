@@ -208,3 +208,25 @@ def test_exported_qr_pipeline_runs_standalone(tmp_path, draw_label):
     expected = QRCodeDetection(params).compute(sample.copy())
     assert not np.array_equal(expected, sample)
     np.testing.assert_array_equal(cv2.imread(str(output_path)), expected)
+
+
+def test_exporter_respects_custom_box_color():
+    params = {
+        "thickness": 3,
+        "boxColor": "#ff0000",
+        "rgbcolors_input": "#0000ff",
+        "drawLabel": True,
+        "textColor": "#00ff00",
+    }
+    sample = _get_sample_qr()
+    expected = QRCodeDetection(params).compute(sample.copy())
+    assert not np.array_equal(expected, sample)
+
+    code, unsupported = export_pipeline_to_python([PipelineStep(type="detection_qrcodedetection", params=params)])
+    assert unsupported == []
+    assert "_color = (0, 0, 255)" in code
+
+    namespace: dict = {}
+    exec(code, namespace)
+    actual = namespace["run_pipeline"](sample.copy())
+    np.testing.assert_array_equal(actual, expected)
