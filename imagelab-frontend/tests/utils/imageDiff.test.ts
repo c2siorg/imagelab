@@ -2,10 +2,11 @@
  * @vitest-environment jsdom
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   computePixelDifference,
   mapNormalizedDiffToColor,
+  renderDiffToCanvas,
   type ColormapType,
 } from "../../src/utils/imageDiff";
 
@@ -210,6 +211,132 @@ describe("imageDiff Utility Suite", () => {
 
       // Amplified diff buffer should produce a higher grayscale value than standard
       expect(amplified.diffBuffer[0]).toBeGreaterThan(standard.diffBuffer[0]);
+    });
+  });
+
+  describe("renderDiffToCanvas", () => {
+    function stubCanvas2D(pixelsBySource: Map<unknown, Uint8ClampedArray>) {
+      const pixelsByCanvas = new WeakMap<HTMLCanvasElement, Uint8ClampedArray>();
+      const putImageData = vi.fn();
+      const getContext = vi
+        .spyOn(HTMLCanvasElement.prototype, "getContext")
+        .mockImplementation(function (this: HTMLCanvasElement) {
+          return {
+            drawImage: vi.fn((source: unknown) => {
+              pixelsByCanvas.set(this, pixelsBySource.get(source) ?? new Uint8ClampedArray(0));
+            }),
+            getImageData: vi.fn(() => ({
+              data: pixelsByCanvas.get(this) ?? new Uint8ClampedArray(0),
+            })),
+            createImageData: vi.fn((w: number, h: number) => ({
+              data: new Uint8ClampedArray(w * h * 4),
+              width: w,
+              height: h,
+            })),
+            putImageData,
+          } as unknown as CanvasRenderingContext2D;
+        });
+      return { getContext, putImageData };
+    }
+
+    it("uses naturalWidth and naturalHeight for hidden HTMLImageElement sources", () => {
+      const imgA = document.createElement("img");
+      const imgB = document.createElement("img");
+      imgA.className = "hidden";
+      imgB.className = "hidden";
+      Object.defineProperty(imgA, "naturalWidth", { value: 2 });
+      Object.defineProperty(imgA, "naturalHeight", { value: 1 });
+      Object.defineProperty(imgB, "naturalWidth", { value: 2 });
+      Object.defineProperty(imgB, "naturalHeight", { value: 1 });
+      // Verify the test models display:none images whose rendered width/height are 0.
+      expect(imgA.width).toBe(0);
+      expect(imgA.height).toBe(0);
+
+      const pixels = new Map<unknown, Uint8ClampedArray>([
+        [imgA, new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 255])],
+        [imgB, new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255])],
+      ]);
+      const { getContext, putImageData } = stubCanvas2D(pixels);
+      try {
+        const target = document.createElement("canvas");
+        const metrics = renderDiffToCanvas(imgA, imgB, target);
+
+        expect(metrics).not.toBeNull();
+        expect(metrics?.totalPixels).toBe(2);
+        expect(metrics?.alteredPixels).toBe(1);
+        expect(metrics?.alteredPercentage).toBe(50);
+        expect(target.width).toBe(2);
+        expect(target.height).toBe(1);
+        expect(putImageData).toHaveBeenCalledTimes(1);
+      } finally {
+        getContext.mockRestore();
+      }
+    });
+
+    it("uses naturalWidth and naturalHeight instead of CSS-scaled width/height", () => {
+      const imgA = document.createElement("img");
+      const imgB = document.createElement("img");
+      imgA.width = 1;
+      imgA.height = 1;
+      imgB.width = 1;
+      imgB.height = 1;
+      Object.defineProperty(imgA, "naturalWidth", { value: 4 });
+      Object.defineProperty(imgA, "naturalHeight", { value: 3 });
+      Object.defineProperty(imgB, "naturalWidth", { value: 4 });
+      Object.defineProperty(imgB, "naturalHeight", { value: 3 });
+
+      const pixels = new Map<unknown, Uint8ClampedArray>([
+        [imgA, new Uint8ClampedArray(4 * 3 * 4)],
+        [imgB, new Uint8ClampedArray(4 * 3 * 4)],
+      ]);
+      const { getContext } = stubCanvas2D(pixels);
+      try {
+        const target = document.createElement("canvas");
+        const metrics = renderDiffToCanvas(imgA, imgB, target);
+
+        expect(metrics?.totalPixels).toBe(12);
+        expect(target.width).toBe(4);
+        expect(target.height).toBe(3);
+      } finally {
+        getContext.mockRestore();
+      }
+    });
+
+    it("falls back to width and height for HTMLCanvasElement sources", () => {
+      const canvasA = document.createElement("canvas");
+      const canvasB = document.createElement("canvas");
+      canvasA.width = 3;
+      canvasA.height = 2;
+      canvasB.width = 3;
+      canvasB.height = 2;
+
+      const pixels = new Map<unknown, Uint8ClampedArray>([
+        [canvasA, new Uint8ClampedArray(3 * 2 * 4)],
+        [canvasB, new Uint8ClampedArray(3 * 2 * 4)],
+      ]);
+      const { getContext } = stubCanvas2D(pixels);
+      try {
+        const target = document.createElement("canvas");
+        const metrics = renderDiffToCanvas(canvasA, canvasB, target);
+
+        expect(metrics?.totalPixels).toBe(6);
+        expect(target.width).toBe(3);
+        expect(target.height).toBe(2);
+      } finally {
+        getContext.mockRestore();
+      }
+    });
+
+    it("returns null when an HTMLImageElement has not finished decoding", () => {
+      const imgA = document.createElement("img");
+      const imgB = document.createElement("img");
+      Object.defineProperty(imgA, "naturalWidth", { value: 0 });
+      Object.defineProperty(imgA, "naturalHeight", { value: 0 });
+      Object.defineProperty(imgB, "naturalWidth", { value: 2 });
+      Object.defineProperty(imgB, "naturalHeight", { value: 2 });
+
+      const target = document.createElement("canvas");
+      expect(renderDiffToCanvas(imgA, imgB, target)).toBeNull();
     });
   });
 });

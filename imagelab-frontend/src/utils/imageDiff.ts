@@ -225,6 +225,16 @@ export function computePixelDifference(
   };
 }
 
+function getSourceDimensions(source: HTMLImageElement | HTMLCanvasElement): {
+  width: number;
+  height: number;
+} {
+  if ("naturalWidth" in source) {
+    return { width: source.naturalWidth, height: source.naturalHeight };
+  }
+  return { width: source.width, height: source.height };
+}
+
 /**
  * Generates an SVG or HTML5 canvas representing the difference heatmap.
  *
@@ -240,8 +250,11 @@ export function renderDiffToCanvas(
   targetCanvas: HTMLCanvasElement,
   options?: PixelDiffOptions,
 ): PixelDiffMetrics | null {
-  const width = Math.min(imgA.width, imgB.width);
-  const height = Math.min(imgA.height, imgB.height);
+  // HTMLImageElement.width/height return 0 for display:none elements, so read intrinsic dimensions.
+  const dimA = getSourceDimensions(imgA);
+  const dimB = getSourceDimensions(imgB);
+  const width = Math.min(dimA.width, dimB.width);
+  const height = Math.min(dimA.height, dimB.height);
 
   if (width <= 0 || height <= 0) return null;
 
