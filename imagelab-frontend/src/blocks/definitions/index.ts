@@ -1,6 +1,8 @@
 import * as Blockly from "blockly";
 import { registerReadImageExtension } from "../extensions/readImageExtension";
+import { registerSecondImageExtension } from "../extensions/secondImageExtension";
 import { basicBlocks } from "./basic.blocks";
+import { arithmeticBlocks } from "./arithmetic.blocks";
 import { geometricBlocks } from "./geometric.blocks";
 import { conversionsBlocks, legacyConversionBlocks } from "./conversions.blocks";
 import { drawingBlocks } from "./drawing.blocks";
@@ -161,6 +163,7 @@ function registerRestoreDefaultsMenu() {
 
 export function registerAllBlocks() {
   registerReadImageExtension();
+  registerSecondImageExtension();
   registerOddKernelValidator();
   registerRestoreDefaultsMenu();
 
@@ -180,6 +183,7 @@ export function registerAllBlocks() {
     ...detectionBlocks,
     ...frequencyBlocks,
     ...restorationBlocks,
+    ...arithmeticBlocks,
   ];
 
   // Pre-compute defaults and attach the restore_defaults_menu extension before any block

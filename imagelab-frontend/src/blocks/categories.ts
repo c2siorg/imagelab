@@ -219,4 +219,10 @@ export const categories: CategoryInfo[] = [
       { type: "restoration_shadowhighlight", label: "Shadow / Highlight" },
     ],
   },
+  {
+    name: "Two Images",
+    icon: "Images",
+    colour: "#81C784",
+    blocks: [{ type: "arithmetic_difference", label: "Difference with Second Image" }],
+  },
 ];

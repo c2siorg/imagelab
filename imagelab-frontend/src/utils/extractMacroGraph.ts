@@ -11,6 +11,8 @@ const STATIC_FIELD_NAMES = new Set([
   "upload_button",
   "camera_button",
   "filename_label",
+  "second_upload_button",
+  "second_filename_label",
 ]);
 
 // Define helper types to avoid using 'any' while satisfying the linter
