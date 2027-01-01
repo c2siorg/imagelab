@@ -26,6 +26,7 @@ from app.utils.image import (
     encode_image_base64,
     harmonize_image_channels,
 )
+from app.utils.params import safe_float
 
 NOOP_TYPES = {"basic_readimage", "basic_writeimage", "border_for_all", "border_each_side"}
 THUMBNAIL_MAX_SIZE = 128
@@ -46,8 +47,9 @@ _EXECUTION_CACHE_LOCK = RLock()
 
 def _evaluate_condition(image: np.ndarray, params: dict) -> bool:
     metric_name = str(params.get("metric") or params.get("condition_metric") or "mean_brightness").lower()
-    comparator = str(params.get("comparator") or params.get("operator") or ">")
-    threshold = float(params.get("threshold", 0))
+    comparator_raw = str(params.get("comparator") or params.get("operator") or ">").strip()
+    comparator = "==" if comparator_raw == "=" else comparator_raw
+    threshold = safe_float(params.get("threshold", 0.0), 0.0)
 
     if metric_name == "width":
         val = float(image.shape[1])
@@ -103,23 +105,24 @@ def _run_sub_pipeline(steps: list[PipelineStep | dict], current_image: np.ndarra
 
 def _execute_macro_blend(step: PipelineStep, image: np.ndarray) -> np.ndarray:
     branches = dict(step.branches)
-    if "op1_branch" in step.params:
+    if "op1_branch" in step.params and "left" not in branches:
         branches["left"] = step.params["op1_branch"]
-    if "op2_branch" in step.params:
+    if "op2_branch" in step.params and "right" not in branches:
         branches["right"] = step.params["op2_branch"]
 
-    alpha = float(step.params.get("alpha", 0.5))
-    beta = float(step.params.get("beta", 1.0 - alpha))
+    alpha = safe_float(step.params.get("alpha", 0.5), 0.5)
+    beta = safe_float(step.params.get("beta", 1.0 - alpha), 1.0 - alpha)
+    gamma = safe_float(step.params.get("gamma", 0.0), 0.0)
     img1 = _run_sub_pipeline(branches.get("left", []), image)
     img2 = _run_sub_pipeline(branches.get("right", []), image)
-    return ArithmeticAddWeighted({"alpha": alpha, "beta": beta, "image2": img2}).compute(img1)
+    return ArithmeticAddWeighted({"alpha": alpha, "beta": beta, "gamma": gamma, "image2": img2}).compute(img1)
 
 
 def _execute_macro_if_else(step: PipelineStep, image: np.ndarray) -> np.ndarray:
     branches = dict(step.branches)
-    if "if_branch" in step.params:
+    if "if_branch" in step.params and "then" not in branches:
         branches["then"] = step.params["if_branch"]
-    if "else_branch" in step.params:
+    if "else_branch" in step.params and "else" not in branches:
         branches["else"] = step.params["else_branch"]
 
     step_with_branches = step.model_copy(update={"branches": branches})

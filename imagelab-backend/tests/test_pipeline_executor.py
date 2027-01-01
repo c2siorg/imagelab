@@ -469,3 +469,51 @@ def test_macro_blend_oversized_right_branch_caught_before_resize(monkeypatch):
     assert len(resp.step_results) == 1
     assert resp.step_results[0].block_id == "blend1"
     assert resp.step_results[0].success is False
+
+
+def test_macro_if_else_normalizes_equals_and_handles_null_threshold():
+    """'=' matches '==' and threshold=None falls back to 0.0, matching Python export."""
+    img = np.full((8, 8, 3), 100, dtype=np.uint8)
+    step = PipelineStep(
+        type="macro_if_else",
+        params={"metric": "mean_brightness", "comparator": " = ", "threshold": 100},
+        branches={
+            "then": [PipelineStep(type="imageconversions_invertimage")],
+            "else": [],
+        },
+    )
+    expected = InvertImage({}).compute(img)
+    np.testing.assert_array_equal(execute_pipeline_array(img, [step]), expected)
+
+    code, _ = export_pipeline_to_python([step])
+    script: dict = {}
+    exec(code, script)
+    np.testing.assert_array_equal(script["run_pipeline"](img.copy()), expected)
+
+    assert pipeline_executor._evaluate_condition(img, {"metric": "width", "comparator": ">", "threshold": None})
+    assert not pipeline_executor._evaluate_condition(img, {"metric": "width", "comparator": "<", "threshold": None})
+
+
+def test_macro_blend_applies_gamma_and_handles_null_weights():
+    """macro_blend forwards gamma (matching Python export) and tolerates None alpha/beta/gamma."""
+    img = np.full((8, 8, 3), 10, dtype=np.uint8)
+    step_gamma = PipelineStep(
+        type="macro_blend",
+        params={"alpha": 0.5, "beta": 0.5, "gamma": 20.0},
+        branches={"left": [], "right": []},
+    )
+    out = execute_pipeline_array(img, [step_gamma])
+    assert int(out[0, 0, 0]) == 30
+
+    code, _ = export_pipeline_to_python([step_gamma])
+    script: dict = {}
+    exec(code, script)
+    np.testing.assert_array_equal(script["run_pipeline"](img.copy()), out)
+
+    step_null = PipelineStep(
+        type="macro_blend",
+        params={"alpha": None, "beta": None, "gamma": None},
+        branches={"left": [], "right": []},
+    )
+    out_null = execute_pipeline_array(img, [step_null])
+    np.testing.assert_array_equal(out_null, img)
