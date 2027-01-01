@@ -1,7 +1,6 @@
 import time
 import uuid
 from threading import RLock
-from urllib.parse import unquote
 
 import cv2
 import numpy as np
@@ -344,8 +343,6 @@ def encode_thumbnail_base64(image: np.ndarray, fmt: str = "png") -> str:
 
 def inspect_step(execution_id: str, block_id: str):
     _evict_expired_executions()
-    # Decode URL-encoded block_id
-    decoded_block_id = unquote(block_id)
 
     with _EXECUTION_CACHE_LOCK:
         cached = _EXECUTION_CACHE.get(execution_id)
@@ -355,21 +352,17 @@ def inspect_step(execution_id: str, block_id: str):
         if not isinstance(steps, dict):
             return None
 
-        # Tier 1: Exact match with decoded ID
-        step = steps.get(decoded_block_id)
+        # Tier 1: Exact match (FastAPI already URL-decodes query params once)
+        step = steps.get(block_id)
 
-        # Tier 2: Exact match with original ID (if different)
-        if step is None and decoded_block_id != block_id:
-            step = steps.get(block_id)
-
-        # Tier 3: Fallback to leaf ID (last segment after colon)
-        if step is None and ":" in decoded_block_id:
-            leaf_id = decoded_block_id.split(":")[-1]
+        # Tier 2: Fallback to leaf ID (last segment after colon)
+        if step is None and ":" in block_id:
+            leaf_id = block_id.split(":")[-1]
             step = steps.get(leaf_id)
 
-        # Tier 4: Suffix match for namespaced IDs
+        # Tier 3: Suffix match for namespaced IDs
         if step is None:
-            matching_keys = [k for k in steps if k.endswith(f":{decoded_block_id}")]
+            matching_keys = [k for k in steps if k.endswith(f":{block_id}")]
             if matching_keys:
                 last_key = max(
                     matching_keys,

@@ -61,7 +61,7 @@ export async function inspectPipelineStep(
   executionId: string,
   blockId: string,
 ): Promise<StepInspectResponse> {
-  const params = new URLSearchParams({ block_id: encodeURIComponent(blockId) });
+  const params = new URLSearchParams({ block_id: blockId });
   const response = await fetch(
     `${API_URL}/api/v1/pipeline/executions/${encodeURIComponent(executionId)}/steps/inspect?${params.toString()}`,
   );
