@@ -109,3 +109,45 @@ def test_morphological_exporter_clamps_kernel_and_iteration(params: dict) -> Non
         scope["np"] = np
     exec("\n".join(lines), scope)
     assert scope["img"].shape == image.shape
+
+
+@pytest.mark.parametrize("morph_type", ["OPEN", "CLOSE", "GRADIENT", "TOPHAT", "BLACKHAT"])
+def test_morphological_iteration_matches_export(morph_type: str) -> None:
+    import cv2
+
+    from app.services.python_exporter.templates import OPERATOR_TEMPLATES
+
+    image = np.zeros((64, 64, 3), dtype=np.uint8)
+    cv2.rectangle(image, (12, 12), (52, 52), (200, 150, 80), -1)
+    cv2.circle(image, (32, 32), 10, (255, 255, 255), -1)
+    params = {"type": morph_type, "kernelSize": 5, "iteration": 3}
+
+    actual = Morphological(params).compute(image.copy())
+    lines, needs_np = OPERATOR_TEMPLATES["filtering_morphological"](params, "img")
+    scope = {"cv2": cv2, "img": image.copy()}
+    if needs_np:
+        scope["np"] = np
+    exec("\n".join(lines), scope)
+
+    np.testing.assert_array_equal(actual, scope["img"])
+
+
+def test_morphological_iteration_changes_gradient_output() -> None:
+    image = np.zeros((64, 64, 3), dtype=np.uint8)
+    image[12:52, 12:52] = 200
+
+    out_1 = Morphological({"type": "GRADIENT", "kernelSize": 5, "iteration": 1}).compute(image)
+    out_3 = Morphological({"type": "GRADIENT", "kernelSize": 5, "iteration": 3}).compute(image)
+
+    assert not np.array_equal(out_1, out_3)
+
+
+def test_morphological_rejects_excessive_iteration() -> None:
+    with pytest.raises(ValueError, match="iteration"):
+        Morphological({"type": "OPEN", "kernelSize": 5, "iteration": 101})
+
+
+@pytest.mark.parametrize("bad_iteration", [True, False, "abc", 2.5, None])
+def test_morphological_rejects_invalid_iteration_types(bad_iteration: object) -> None:
+    with pytest.raises(ValueError, match="iteration"):
+        Morphological({"type": "OPEN", "kernelSize": 5, "iteration": bad_iteration})
