@@ -13,6 +13,7 @@ import pytest
 from app.models.graph import GraphEdge, GraphNode, PipelineGraph
 from app.models.pipeline import PipelineStep
 from app.operators.registry import OPERATOR_REGISTRY, get_operator
+from app.services.graph_engine import compile_graph
 from app.services.pipeline_executor import execute_pipeline_array
 from app.services.python_exporter import (
     export_graph_to_python,
@@ -291,6 +292,40 @@ def test_api_export_python_graph_request(client):
     assert data["success"] is True
     assert data["filename"] == "graph_workflow.py"
     assert "cv2.blur" in data["code"]
+
+
+def _chain(*steps: tuple[str, dict]) -> dict:
+    nodes = [{"id": f"n{i}", "type": op, "params": params} for i, (op, params) in enumerate(steps)]
+    return {"nodes": nodes, "edges": [{"from": f"n{i}", "to": f"n{i + 1}"} for i in range(len(nodes) - 1)]}
+
+
+@pytest.mark.parametrize(
+    ("steps", "channels"),
+    [
+        ([("blurring_applyblur", {}), ("thresholding_otsuthreshold", {})], 1),
+        ([("thresholding_percentile", {}), ("imageconversions_grayimage", {})], 4),
+    ],
+    ids=["grayscale", "alpha"],
+)
+def test_api_export_accepts_pipeline_that_only_fits_other_image_types(client, steps, channels):
+    """A pipeline that runs on a grayscale or alpha image can also be exported."""
+    image = _gray_image() if channels == 1 else _bgra_image()
+    graph = _chain(*steps)
+
+    response = client.post(EXPORT_ENDPOINT, json={"graph": graph})
+
+    assert response.status_code == 200, response.json()
+    expected = execute_pipeline_array(image.copy(), compile_graph(PipelineGraph.model_validate(graph), None, channels))
+    np.testing.assert_array_equal(_run_exported_pipeline(response.json()["code"], image.copy()), expected)
+
+
+def test_api_export_rejects_pipeline_that_fits_no_image_type(client):
+    graph = _chain(("imageconversions_grayimage", {}), ("imageconversions_bgrtohsv", {}))
+
+    response = client.post(EXPORT_ENDPOINT, json={"graph": graph})
+
+    assert response.status_code == 400
+    assert "expected channels in [3, 4], got 1 channels" in response.json()["detail"]
 
 
 def test_api_export_python_missing_payload(client):
