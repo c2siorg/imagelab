@@ -1,4 +1,5 @@
 import asyncio
+import errno
 import io
 import json
 import os
@@ -835,6 +836,31 @@ async def test_batch_zip_is_complete_before_final_status_is_written(temp_jobs_di
     assert not os.path.exists(zip_path + ".tmp")
     with zipfile.ZipFile(zip_path) as zipf:
         assert json.loads(zipf.read("summary.json"))["status"] == "completed"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("failing_call", ["zipfile.ZipFile.write", "csv.writer"])
+async def test_batch_job_fails_when_zip_cannot_be_written(client, temp_jobs_dir, failing_call):
+    """A job whose ZIP is missing must not be reported as completed, even if files were processed."""
+    job_id = "a" * 32
+    job_dir = os.path.join(str(temp_jobs_dir), job_id)
+    inputs_dir = os.path.join(job_dir, "inputs")
+    os.makedirs(inputs_dir)
+    with open(os.path.join(inputs_dir, "img.png"), "wb") as f:
+        f.write(_make_png_bytes())
+    with open(os.path.join(inputs_dir, "broken.png"), "wb") as f:
+        f.write(b"not an image")
+
+    with patch(failing_call, side_effect=OSError(errno.ENOSPC, "No space left on device")):
+        await batch_executor.run_batch_job(job_id, ["img.png", "broken.png"], [], "png")
+
+    summary = client.get(f"/api/v1/batch-jobs/{job_id}").json()
+    assert summary["status"] == "failed"
+    assert summary["error"] == "Failed to create the results ZIP: [Errno 28] No space left on device"
+    assert summary["success_count"] == 1
+    assert summary["failure_count"] == 1
+    assert not os.path.exists(os.path.join(job_dir, "batch.zip"))
+    assert not os.path.exists(os.path.join(job_dir, "batch.zip.tmp"))
 
 
 # ---------------------------------------------------------------------------

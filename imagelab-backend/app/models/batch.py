@@ -24,6 +24,7 @@ class BatchJobSummary(BaseModel):
     current_filename: str | None = None
     current_frame: int = 0
     total_frames_estimate: int | None = None
+    error: str | None = None
 
 
 class BatchJobResponse(BaseModel):

@@ -88,6 +88,37 @@ describe("BatchProcessingModal status polling", () => {
     expect(getBatchJobStatus).toHaveBeenCalledTimes(3);
   });
 
+  it("shows a failed job without a download when the results ZIP was not created", async () => {
+    vi.mocked(getBatchJobStatus).mockResolvedValue({
+      ...processing,
+      status: "failed",
+      processed_files: 1,
+      success_count: 1,
+      error: "Failed to create the results ZIP: No space left on device",
+    });
+    await startBatch();
+    expect(screen.getByText("Batch Run Failed")).toBeTruthy();
+    expect(screen.getByText(/Failed to create the results ZIP/)).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Download ZIP" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("keeps the download available when every file in the batch failed", async () => {
+    vi.mocked(getBatchJobStatus).mockResolvedValue({
+      ...processing,
+      status: "failed",
+      processed_files: 1,
+      failure_count: 1,
+      error: null,
+    });
+    await startBatch();
+    expect(screen.getByText("Batch Run Completed with Failures")).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Download ZIP" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
   it("backs off repeated failures and stops retrying when closed", async () => {
     vi.mocked(getBatchJobStatus).mockRejectedValue(new Error("Status unavailable"));
     const onClose = vi.fn();
