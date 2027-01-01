@@ -469,3 +469,26 @@ def test_macro_blend_oversized_right_branch_caught_before_resize(monkeypatch):
     assert len(resp.step_results) == 1
     assert resp.step_results[0].block_id == "blend1"
     assert resp.step_results[0].success is False
+
+
+def test_macro_blend_forwards_gamma_to_match_export():
+    """_execute_macro_blend must forward gamma so execution matches Python export."""
+    from app.services.python_exporter.generator import export_pipeline_to_python
+
+    img = np.full((10, 10, 3), 50, dtype=np.uint8)
+    step = PipelineStep(
+        block_id="blend_gamma",
+        type="macro_blend",
+        params={"alpha": 0.5, "beta": 0.5, "gamma": 40},
+        branches={"left": [], "right": []},
+    )
+
+    app_out = pipeline_executor._execute_macro_blend(step, img.copy())
+    code, unsupported = export_pipeline_to_python([step])
+    assert unsupported == []
+    ns: dict = {}
+    exec(code, ns)
+    export_out = ns["run_pipeline"](img.copy())
+
+    np.testing.assert_array_equal(app_out, np.full((10, 10, 3), 90, dtype=np.uint8))
+    np.testing.assert_array_equal(app_out, export_out)
