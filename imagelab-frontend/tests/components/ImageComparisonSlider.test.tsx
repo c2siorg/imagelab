@@ -146,4 +146,48 @@ describe("ImageComparisonSlider Component", () => {
     fireEvent.click(blinkBtn);
     expect(blinkBtn.className).toContain("bg-amber-50");
   });
+
+  it("renders heatmap metrics when hidden comparison images report zero rendered dimensions", () => {
+    let callCount = 0;
+    const putImageData = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+      () =>
+        ({
+          drawImage: vi.fn(),
+          getImageData: vi.fn(() => {
+            callCount += 1;
+            return {
+              data: new Uint8ClampedArray(
+                callCount % 2 === 1 ? [0, 0, 0, 255] : [255, 255, 255, 255],
+              ),
+            };
+          }),
+          createImageData: vi.fn((w: number, h: number) => ({
+            data: new Uint8ClampedArray(w * h * 4),
+            width: w,
+            height: h,
+          })),
+          putImageData,
+        }) as unknown as CanvasRenderingContext2D,
+    );
+
+    const { container } = render(
+      <ImageComparisonSlider originalSrc={dummyBefore} processedSrc={dummyAfter} />,
+    );
+
+    const hiddenImgs = container.querySelectorAll("img.hidden");
+    expect(hiddenImgs.length).toBe(2);
+    for (const img of hiddenImgs) {
+      Object.defineProperty(img, "complete", { value: true });
+      Object.defineProperty(img, "naturalWidth", { value: 1 });
+      Object.defineProperty(img, "naturalHeight", { value: 1 });
+    }
+
+    fireEvent.click(screen.getByText("Diff"));
+
+    expect(putImageData).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("MAE: 255")).toBeTruthy();
+    expect(screen.getByText("Altered: 100%")).toBeTruthy();
+    expect(screen.getByText("Peak: 442")).toBeTruthy();
+  });
 });
