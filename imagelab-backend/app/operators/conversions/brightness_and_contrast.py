@@ -1,6 +1,7 @@
 import numpy as np
 
 from app.operators.base import BaseOperator
+from app.utils.params import safe_float, safe_int
 
 
 class BrightnessAndContrast(BaseOperator):
@@ -27,19 +28,8 @@ class BrightnessAndContrast(BaseOperator):
         """
         if image is None or not isinstance(image, np.ndarray) or image.size == 0:
             raise ValueError("BrightnessAndContrast.compute: received an invalid or empty image")
-        try:
-            brightness = int(self.params.get("brightnessValue", 0))
-        except (TypeError, ValueError):
-            brightness = 0
-        try:
-            contrast = float(self.params.get("contrastValue", 1.0))
-        except (TypeError, ValueError):
-            contrast = 1.0
-
-        # Ensure brightness and contrast values are within valid ranges
-        # Clamp to match frontend field_number constraints in conversions.blocks.ts
-        brightness = max(-100, min(100, brightness))
-        contrast = max(0.0, min(3.0, contrast))
+        brightness = safe_int(self.params.get("brightnessValue", 0), default=0, min_val=-100, max_val=100)
+        contrast = safe_float(self.params.get("contrastValue", 1.0), default=1.0, min_val=0.0, max_val=3.0)
 
         if image.ndim == 3 and image.shape[2] == 4:
             bgr = self._adjust(image[:, :, :3], brightness, contrast)
