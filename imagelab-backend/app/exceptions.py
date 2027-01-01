@@ -3,6 +3,8 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.config import get_settings
+
 logger = logging.getLogger(__name__)
 
 
@@ -57,6 +59,22 @@ async def app_exception_handler(request: Request, exc: AppException) -> JSONResp
     )
 
 
+def _cors_headers_for_request(request: Request) -> dict[str, str]:
+    origin = request.headers.get("origin")
+    if not origin:
+        return {}
+    allowed_origins = get_settings().cors_origins
+    if origin in allowed_origins:
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin",
+        }
+    if "*" in allowed_origins:
+        return {"Access-Control-Allow-Origin": "*"}
+    return {}
+
+
 async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.error(f"Global exception caught: {exc}", exc_info=True)
     return JSONResponse(
@@ -69,6 +87,7 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
             "image_format": None,
             "timings": None,
         },
+        headers=_cors_headers_for_request(request),
     )
 
 
