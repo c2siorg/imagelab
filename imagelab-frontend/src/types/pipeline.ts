@@ -16,6 +16,8 @@ export type PersistedPipelineJson = PipelineGraph | { steps: PipelineStep[] };
 export interface PipelineRequest {
   image: string;
   image_format: string;
+  /** Optional second image, for blocks such as Difference with Second Image. */
+  second_image?: string;
   graph?: PipelineGraph;
   /** Legacy API contract for already-saved linear pipelines. */
   pipeline?: PipelineStep[];

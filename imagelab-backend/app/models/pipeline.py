@@ -40,6 +40,13 @@ class PipelineRequest(BaseModel):
         default="png",
         description="Output image format (e.g. 'png', 'jpeg').",
     )
+    second_image: str | None = Field(
+        default=None,
+        description=(
+            "Optional raw base64-encoded second image, for blocks that use two images "
+            "(e.g. 'arithmetic_difference'). Decoded with the same checks as 'image'."
+        ),
+    )
     graph: PipelineGraph | None = Field(
         default=None,
         description="Optional node/edge pipeline graph. Provide either 'graph' or 'pipeline'.",

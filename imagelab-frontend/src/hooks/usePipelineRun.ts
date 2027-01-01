@@ -26,7 +26,15 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
 
   const executeGraph = async (graph: ExecutableGraph) => {
     const store = usePipelineStore.getState();
-    const { originalImage, imageFormat, setActiveStep, setError, setExecuting, setTiming } = store;
+    const {
+      originalImage,
+      imageFormat,
+      secondImage,
+      setActiveStep,
+      setError,
+      setExecuting,
+      setTiming,
+    } = store;
     if (!originalImage) return;
 
     const { controller, seq } = startPipelineRun();
@@ -47,6 +55,7 @@ export function usePipelineRun(workspace: Blockly.WorkspaceSvg | null) {
         {
           image: originalImage,
           image_format: imageFormat,
+          ...(secondImage ? { second_image: secondImage } : {}),
           graph,
         },
         controller.signal,

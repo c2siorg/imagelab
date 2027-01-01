@@ -72,7 +72,9 @@ def _evaluate_condition(image: np.ndarray, params: dict) -> bool:
     return val > threshold
 
 
-def _run_sub_pipeline(steps: list[PipelineStep | dict], current_image: np.ndarray) -> np.ndarray:
+def _run_sub_pipeline(
+    steps: list[PipelineStep | dict], current_image: np.ndarray, second_image: np.ndarray | None = None
+) -> np.ndarray:
     img = current_image.copy()
     for raw_s in steps:
         if isinstance(raw_s, PipelineStep):
@@ -91,7 +93,7 @@ def _run_sub_pipeline(steps: list[PipelineStep | dict], current_image: np.ndarra
             continue
 
         try:
-            img = _execute_step(s, img)
+            img = _execute_step(s, img, second_image)
         except ValueError as e:
             raise PipelineExecutionError(
                 step_id=s.block_id or s.type,
@@ -101,7 +103,7 @@ def _run_sub_pipeline(steps: list[PipelineStep | dict], current_image: np.ndarra
     return img
 
 
-def _execute_macro_blend(step: PipelineStep, image: np.ndarray) -> np.ndarray:
+def _execute_macro_blend(step: PipelineStep, image: np.ndarray, second_image: np.ndarray | None = None) -> np.ndarray:
     branches = dict(step.branches)
     if "op1_branch" in step.params:
         branches["left"] = step.params["op1_branch"]
@@ -110,12 +112,12 @@ def _execute_macro_blend(step: PipelineStep, image: np.ndarray) -> np.ndarray:
 
     alpha = float(step.params.get("alpha", 0.5))
     beta = float(step.params.get("beta", 1.0 - alpha))
-    img1 = _run_sub_pipeline(branches.get("left", []), image)
-    img2 = _run_sub_pipeline(branches.get("right", []), image)
+    img1 = _run_sub_pipeline(branches.get("left", []), image, second_image)
+    img2 = _run_sub_pipeline(branches.get("right", []), image, second_image)
     return ArithmeticAddWeighted({"alpha": alpha, "beta": beta, "image2": img2}).compute(img1)
 
 
-def _execute_macro_if_else(step: PipelineStep, image: np.ndarray) -> np.ndarray:
+def _execute_macro_if_else(step: PipelineStep, image: np.ndarray, second_image: np.ndarray | None = None) -> np.ndarray:
     branches = dict(step.branches)
     if "if_branch" in step.params:
         branches["then"] = step.params["if_branch"]
@@ -125,22 +127,30 @@ def _execute_macro_if_else(step: PipelineStep, image: np.ndarray) -> np.ndarray:
     step_with_branches = step.model_copy(update={"branches": branches})
     cond = _evaluate_condition(image, step_with_branches.params)
     selected = step_with_branches.branches.get("then", []) if cond else step_with_branches.branches.get("else", [])
-    return _run_sub_pipeline(selected, image)
+    return _run_sub_pipeline(selected, image, second_image)
 
 
-def _execute_step(step: PipelineStep, image: np.ndarray) -> np.ndarray:
-    """Execute a single pipeline step (macro or operator) on an image array."""
+def _execute_step(step: PipelineStep, image: np.ndarray, second_image: np.ndarray | None = None) -> np.ndarray:
+    """Execute a single pipeline step (macro or operator) on an image array.
+
+    second_image is the request's optional second image, handed only to operators that use it.
+    """
     if step.type in NOOP_TYPES:
         return image
     if step.type == "macro_blend":
-        image = _execute_macro_blend(step, image)
+        image = _execute_macro_blend(step, image, second_image)
     elif step.type == "macro_if_else":
-        image = _execute_macro_if_else(step, image)
+        image = _execute_macro_if_else(step, image, second_image)
     else:
         operator_cls = get_operator(step.type)
         if operator_cls is None:
             raise ValueError(f"Unknown operator '{step.type}'")
-        image = operator_cls(step.params).compute(image)
+        params = step.params
+        if operator_cls.uses_second_image:
+            if second_image is None:
+                raise ValueError("This block needs a second image, but the request has none.")
+            params = {**params, "second_image": second_image}
+        image = operator_cls(params).compute(image)
     check_memory_limit(image)
     return image
 
@@ -152,9 +162,15 @@ def execute_pipeline(request: PipelineRequest) -> PipelineResponse:
     step_results: list[StepResult] = []
     full_images: dict[str, dict[str, object]] = {}
 
+    which = "image"
     try:
         image = decode_base64_image(request.image)
         check_memory_limit(image)
+        second_image = None
+        if request.second_image:
+            which = "second image"
+            second_image = decode_base64_image(request.second_image)
+            check_memory_limit(second_image)
     except Exception as e:
         if isinstance(e, MemoryLimitExceededException):
             raise
@@ -162,7 +178,7 @@ def execute_pipeline(request: PipelineRequest) -> PipelineResponse:
         return PipelineResponse(
             success=False,
             execution_id=execution_id,
-            error=f"Failed to decode image: {e}",
+            error=f"Failed to decode {which}: {e}",
             step=0,
             timings=PipelineTimings(total_ms=(t_fail - t_start_total) * 1000, steps=step_timings),
             step_results=step_results,
@@ -174,7 +190,7 @@ def execute_pipeline(request: PipelineRequest) -> PipelineResponse:
 
         try:
             t_step_start = time.perf_counter()
-            image = _execute_step(step, image)
+            image = _execute_step(step, image, second_image)
             t_step_end = time.perf_counter()
             timing_ms = (t_step_end - t_step_start) * 1000
             step_timings.append(StepTiming(step=i + 1, operator_type=step.type, duration_ms=timing_ms))

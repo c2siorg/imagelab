@@ -330,7 +330,7 @@ def test_macro_blend_channel_depth_combinations(img1_shape, img2_shape):
     # Mock _run_sub_pipeline to return our respective channel images
     call_count = 0
 
-    def fake_sub_pipeline(branch, _image):
+    def fake_sub_pipeline(branch, _image, _second_image=None):
         nonlocal call_count
         call_count += 1
         return img1 if call_count == 1 else img2

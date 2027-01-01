@@ -1813,4 +1813,23 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     ],
     useCases: ["Balancing high-contrast backlit photos."],
   },
+
+  // --- Two Images ---
+  arithmetic_difference: {
+    name: "Difference with Second Image",
+    description:
+      "Takes the absolute difference between the image and a second image you upload on the block. Pixels that are the same in both become black, so only what changed stands out. The second image is resized and converted to the first image's size and channels, and a transparent image keeps its own alpha.",
+    parameters: [
+      {
+        name: "Second image",
+        description: "The image to compare with. Click the upload icon on the block to choose it.",
+      },
+    ],
+    formula: "dst(x, y) = |src1(x, y) - src2(x, y)|",
+    useCases: [
+      "Spotting what changed between two photos of the same scene.",
+      "Finding moving objects against a still background.",
+      "Checking how much a filter changed an image.",
+    ],
+  },
 };
