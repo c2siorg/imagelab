@@ -1,3 +1,5 @@
+import math
+
 import cv2
 import numpy as np
 
@@ -13,17 +15,24 @@ _INTERPOLATION_MAP: dict[str, int] = {
 }
 
 
+def _parse_dimension(val: object, default: int) -> int:
+    """Parse a finite dimension value, falling back to ``default`` on invalid/non-finite inputs."""
+    if isinstance(val, bool):
+        return default
+    try:
+        parsed = float(val)  # type: ignore[arg-type]
+        return int(round(parsed)) if math.isfinite(parsed) else default
+    except (ValueError, TypeError, OverflowError):
+        return default
+
+
 class ResizeImage(BaseOperator):
     def compute(self, image: np.ndarray) -> np.ndarray:
         # Default fallback to original dimensions if invalid or not set
         original_rows, original_cols = image.shape[:2]
 
-        try:
-            width = int(round(float(self.params.get("width", original_cols))))
-            height = int(round(float(self.params.get("height", original_rows))))
-        except (ValueError, TypeError):
-            width = original_cols
-            height = original_rows
+        width = _parse_dimension(self.params.get("width", original_cols), original_cols)
+        height = _parse_dimension(self.params.get("height", original_rows), original_rows)
 
         # Validate dimensions individually. Defaults to current length on that axis.
         if width < 1:
