@@ -232,3 +232,46 @@ def test_video_cancellation_stops_mid_video_and_cleans_temp_output(temp_jobs_dir
     assert any(frame > 0 for frame in progress_frames)
     assert not (job_dir / "outputs" / "clip_processed.mp4").exists()
     assert not (job_dir / "outputs" / ".clip_processed.tmp.mp4").exists()
+
+
+def test_list_batch_jobs_orders_newest_first_and_paginates(client, temp_jobs_dir):
+    _write_summary(temp_jobs_dir / "older", "older", status="completed", created_at=100.0)
+    _write_summary(temp_jobs_dir / "newest", "newest", status="failed", created_at=300.0)
+    _write_summary(temp_jobs_dir / "middle", "middle", status="processing", created_at=200.0)
+
+    response = client.get("/api/v1/batch-jobs?limit=2&offset=0")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 3
+    assert data["limit"] == 2
+    assert data["offset"] == 0
+    assert [item["job_id"] for item in data["items"]] == ["newest", "middle"]
+
+    second_page = client.get("/api/v1/batch-jobs?limit=2&offset=2").json()
+    assert [item["job_id"] for item in second_page["items"]] == ["older"]
+
+
+def test_list_batch_jobs_filters_by_status(client, temp_jobs_dir):
+    _write_summary(temp_jobs_dir / "done", "done", status="completed")
+    _write_summary(temp_jobs_dir / "failed", "failed", status="failed")
+    _write_summary(temp_jobs_dir / "active", "active", status="processing")
+
+    response = client.get("/api/v1/batch-jobs?status=failed")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 1
+    assert [item["job_id"] for item in data["items"]] == ["failed"]
+
+
+def test_list_batch_jobs_skips_incomplete_job_directories(client, temp_jobs_dir):
+    _write_summary(temp_jobs_dir / "valid", "valid", status="completed")
+    (temp_jobs_dir / "not-a-job").mkdir()
+    (temp_jobs_dir / "bad-json").mkdir()
+    (temp_jobs_dir / "bad-json" / "summary.json").write_text("not json", encoding="utf-8")
+
+    response = client.get("/api/v1/batch-jobs")
+
+    assert response.status_code == 200
+    assert [item["job_id"] for item in response.json()["items"]] == ["valid"]
