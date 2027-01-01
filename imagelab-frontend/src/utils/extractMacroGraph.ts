@@ -84,8 +84,9 @@ export function hasMacroCycle(macroId: string, selection: Blockly.Block[]): bool
 
 /**
  * Traverses sequentially downstream from `startBlock` to `endBlock` using
- * `.getNextBlock()`, capturing each intermediate stack block and any value-input
- * parameter blocks attached to each step.
+ * `.getNextBlock()`, returning only the stack blocks. Attached value blocks
+ * and statement branches are left for `extractMacroGraph` to fold into
+ * `params` and `branches`.
  *
  * @throws {Error} if `endBlock` is not reachable downstream from `startBlock`.
  */
@@ -100,25 +101,11 @@ export function getBlocksBetween(
   const result: Blockly.Block[] = [];
   const seen = new Set<string>();
 
-  const collectValueInputs = (block: Blockly.Block): void => {
-    if (!Array.isArray(block.inputList)) return;
-    for (const input of block.inputList) {
-      if ((input.type as number) !== INPUT_TYPE_VALUE) continue;
-      const attached = input.connection?.targetBlock ? input.connection.targetBlock() : null;
-      if (!attached || seen.has(attached.id)) continue;
-      seen.add(attached.id);
-      result.push(attached);
-      // Recursively collect nested value inputs on the attached parameter block
-      collectValueInputs(attached);
-    }
-  };
-
   let curr: Blockly.Block | null = startBlock;
   while (curr !== null) {
     if (!seen.has(curr.id)) {
       seen.add(curr.id);
       result.push(curr);
-      collectValueInputs(curr);
     }
 
     if (curr.id === endBlock.id) {
@@ -559,16 +546,6 @@ export function getSelectedBlocksFromBlock(startBlock: Blockly.Block): Blockly.B
     if (!collectedSet.has(curr.id)) {
       collectedSet.add(curr.id);
       result.push(curr);
-    }
-
-    if (Array.isArray(curr.inputList)) {
-      curr.inputList.forEach((input) => {
-        const target = input.connection?.targetBlock ? input.connection.targetBlock() : null;
-        if (target && !collectedSet.has(target.id)) {
-          collectedSet.add(target.id);
-          result.push(target);
-        }
-      });
     }
 
     curr = typeof curr.getNextBlock === "function" ? curr.getNextBlock() : null;
