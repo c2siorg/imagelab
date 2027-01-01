@@ -976,6 +976,28 @@ def test_cleanup_expired_batch_jobs(tmp_path):
     assert os.path.exists(str(mtime_active_dir))
 
 
+def test_cleanup_measures_age_from_last_update(tmp_path):
+    """A long batch that is still reporting progress is kept, however long ago it started."""
+    now = time.time()
+    ttl = 3600  # 1 hour
+
+    def make_job(job_id, updated_at):
+        job_dir = tmp_path / job_id
+        job_dir.mkdir()
+        summary = {"job_id": job_id, "created_at": now - 3 * ttl, "updated_at": updated_at}
+        (job_dir / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
+        return job_dir
+
+    active_dir = make_job("long_running_job", updated_at=now - 60)
+    stale_dir = make_job("stale_job", updated_at=now - 2 * ttl)
+
+    removed = batch_executor.cleanup_expired_batch_jobs(max_age_seconds=ttl, jobs_dir=str(tmp_path))
+
+    assert removed == 1
+    assert active_dir.exists()
+    assert not stale_dir.exists()
+
+
 def test_execute_pipeline_array_direct():
     """Verify execute_pipeline_array transforms raw numpy images directly with operators."""
     img = np.full((50, 50, 3), 100, dtype=np.uint8)

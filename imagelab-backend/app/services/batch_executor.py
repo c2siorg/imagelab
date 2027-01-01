@@ -364,8 +364,9 @@ BATCH_JOB_TTL_SECONDS = int(os.getenv("BATCH_JOB_TTL_SECONDS", str(2 * 3600)))  
 def cleanup_expired_batch_jobs(max_age_seconds: int = BATCH_JOB_TTL_SECONDS, jobs_dir: str = JOBS_DIR) -> int:
     """Evict expired batch job directories from disk.
 
-    Removes any job directory whose created_at timestamp or filesystem mtime
-    exceeds max_age_seconds. Returns the count of removed directories.
+    Removes any job directory that was last updated more than max_age_seconds
+    ago, going by updated_at, then created_at, then the filesystem mtime.
+    Returns the count of removed directories.
     """
     if not os.path.exists(jobs_dir):
         return 0
@@ -390,9 +391,10 @@ def cleanup_expired_batch_jobs(max_age_seconds: int = BATCH_JOB_TTL_SECONDS, job
             try:
                 with open(summary_path, encoding="utf-8") as f:
                     data = json.load(f)
-                    created_at = data.get("created_at")
-                    if isinstance(created_at, (int, float)):
-                        job_age = now - created_at
+                    # A running job keeps refreshing updated_at, so a long batch is not evicted midway.
+                    last_update = data.get("updated_at", data.get("created_at"))
+                    if isinstance(last_update, (int, float)):
+                        job_age = now - last_update
             except Exception:
                 pass
 
