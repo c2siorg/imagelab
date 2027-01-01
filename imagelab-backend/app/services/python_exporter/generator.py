@@ -12,7 +12,7 @@ from sqlmodel import Session
 from app.models.graph import PipelineGraph
 from app.models.pipeline import PipelineStep
 from app.operators.registry import resolve_operator_name
-from app.services.graph_engine import _coerce_graph, compile_graph
+from app.services.graph_engine import GraphTypeError, _coerce_graph, compile_graph
 from app.services.python_exporter.templates import (
     OPERATOR_TEMPLATES,
     safe_float,
@@ -506,10 +506,24 @@ if __name__ == "__main__":
     return full_code, unique_unsupported
 
 
+def _compile_for_any_image(graph: PipelineGraph, session: Session | None) -> list[PipelineStep]:
+    """Compile a graph that fits a color, grayscale or alpha image.
+
+    An export has no input image, so the graph is only invalid if it fits none of them.
+    The channel count is used for validation only and does not change the compiled steps.
+    """
+    color_error = None
+    for input_channels in (3, 1, 4):
+        try:
+            return compile_graph(graph, session=session, input_channels=input_channels)
+        except GraphTypeError as err:
+            color_error = color_error or err
+    raise color_error
+
+
 def export_graph_to_python(
     graph: PipelineGraph | dict[str, Any],
     session: Session | None = None,
-    input_channels: int = 3,
     pipeline_name: str = "ImageLab Pipeline",
     input_default: str = "input.jpg",
     output_default: str = "output.jpg",
@@ -517,7 +531,7 @@ def export_graph_to_python(
     """Compile graph to steps, then export to runnable Python script."""
     if isinstance(graph, dict):
         graph = _coerce_graph(graph)
-    steps = compile_graph(graph, session=session, input_channels=input_channels)
+    steps = _compile_for_any_image(graph, session)
     return export_pipeline_to_python(
         steps=steps,
         pipeline_name=pipeline_name,
