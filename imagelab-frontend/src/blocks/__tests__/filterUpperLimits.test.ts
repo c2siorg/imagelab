@@ -43,4 +43,13 @@ describe("Bilateral, Erosion and Dilation limits", () => {
   ])("raises %s %s below 1 to 1", (blockType, field) => {
     expect(setField(blockType, field, 0)).toBe(1);
   });
+
+  it.each(["sigmaColor", "sigmaSpace"])(
+    "raises Bilateral %s of 0 or below to a positive minimum",
+    (field) => {
+      expect(setField("filtering_bilateral", field, 0)).toBeGreaterThan(0);
+      expect(setField("filtering_bilateral", field, -5)).toBeGreaterThan(0);
+      expect(setField("filtering_bilateral", field, 0.1)).toBe(0.1);
+    },
+  );
 });
