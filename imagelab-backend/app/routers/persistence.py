@@ -20,7 +20,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, field_validator
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -217,10 +217,17 @@ def create_pipeline(body: PipelineCreate, session: SessionDep) -> VersionOut:
 @router.get(
     "/",
     response_model=list[PipelineOut],
-    summary="List all pipelines",
+    summary="List saved pipelines, optionally filtered by name",
 )
-def list_pipelines(session: SessionDep) -> list[PipelineOut]:
-    pipelines = session.exec(select(Pipeline).where(Pipeline.is_macro == False)).all()  # noqa: E712
+def list_pipelines(
+    session: SessionDep,
+    name: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
+) -> list[PipelineOut]:
+    query = select(Pipeline).where(Pipeline.is_macro == False)  # noqa: E712
+    if name is not None and name.strip():
+        escaped = name.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.where(Pipeline.name.ilike(f"%{escaped}%", escape="\\"))
+    pipelines = session.exec(query).all()
     return [PipelineOut.model_validate(p) for p in pipelines]
 
 

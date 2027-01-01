@@ -202,6 +202,22 @@ def test_list_pipelines(client):
     assert names == {"Alpha", "Beta"}
 
 
+def test_list_pipelines_search_is_case_insensitive_and_escapes_wildcards(client):
+    for name in ("Portrait Studio", "Landscape", "Portrait_BW"):
+        client.post(
+            "/api/pipelines/",
+            json={"name": name, "workspace_json": {}, "pipeline_json": {}, "change_note": "v1"},
+        )
+
+    res = client.get("/api/pipelines/?name=portrait")
+    assert res.status_code == 200
+    assert {p["name"] for p in res.json()} == {"Portrait Studio", "Portrait_BW"}
+
+    res = client.get("/api/pipelines/?name=%25")
+    assert res.status_code == 200
+    assert res.json() == []
+
+
 def test_pipeline_not_found_errors(client):
     missing_id = str(uuid.uuid4())
 
