@@ -635,19 +635,24 @@ async def run_batch_job(job_id: str, filenames: list[str], graph: PipelineGraph,
         job_dir = os.path.join(JOBS_DIR, job_id)
         zip_path = os.path.join(job_dir, "batch.zip")
         temp_path = os.path.join(job_dir, "batch.zip.tmp")
-        with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-            zipf.writestr("summary.json", json.dumps(summary, indent=2))
-            errors_path = os.path.join(job_dir, "errors.csv")
-            if os.path.exists(errors_path):
-                zipf.write(errors_path, "errors.csv")
-            outputs_dir = os.path.join(job_dir, "outputs")
-            if os.path.exists(outputs_dir):
-                for root, _, files in os.walk(outputs_dir):
-                    for file in files:
-                        file_path = os.path.join(root, file)
-                        arcname = os.path.join("outputs", file)
-                        zipf.write(file_path, arcname)
-        os.replace(temp_path, zip_path)
+        try:
+            with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+                zipf.writestr("summary.json", json.dumps(summary, indent=2))
+                errors_path = os.path.join(job_dir, "errors.csv")
+                if os.path.exists(errors_path):
+                    zipf.write(errors_path, "errors.csv")
+                outputs_dir = os.path.join(job_dir, "outputs")
+                if os.path.exists(outputs_dir):
+                    for root, _, files in os.walk(outputs_dir):
+                        for file in files:
+                            file_path = os.path.join(root, file)
+                            arcname = os.path.join("outputs", file)
+                            zipf.write(file_path, arcname)
+            os.replace(temp_path, zip_path)
+        except Exception:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+            raise
 
     # The download route serves batch.zip as soon as the status is final, so
     # publish that status only after the archive is complete.
@@ -655,5 +660,9 @@ async def run_batch_job(job_id: str, filenames: list[str], graph: PipelineGraph,
         if failure_count > 0:
             await asyncio.to_thread(write_errors)
         await asyncio.to_thread(create_zip_file)
+    except Exception as e:
+        logger.exception("Error creating the results ZIP for job %s", job_id)
+        summary["status"] = "failed"
+        summary["error"] = f"Failed to create the results ZIP: {e}"
     finally:
         await persist_summary()

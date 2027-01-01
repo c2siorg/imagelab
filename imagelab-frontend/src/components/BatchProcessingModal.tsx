@@ -105,7 +105,7 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
         const data = await getBatchJobStatus(jobId);
         if (cancelled) return;
         setSummary(data);
-        setError(null);
+        setError(data.error ?? null);
         retryDelay = STATUS_POLL_MS;
 
         if (
@@ -276,7 +276,10 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
     summary?.status === "failed" ||
     summary?.status === "cancelled";
   const isCancelled = summary?.status === "cancelled";
-  const canDownload = summary?.status === "completed" || summary?.status === "failed";
+  // "failed" alone means every file failed, and that batch still has a ZIP with errors.csv.
+  const hasJobError = Boolean(summary?.error);
+  const canDownload =
+    (summary?.status === "completed" || summary?.status === "failed") && !hasJobError;
   const progressPercent = summary
     ? Math.round((summary.processed_files / summary.total_files) * 100)
     : 0;
@@ -473,6 +476,8 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
                       <Loader2 size={16} className="text-indigo-500 animate-spin" />
                     ) : isCancelled ? (
                       <AlertCircle size={16} className="text-amber-500" />
+                    ) : hasJobError ? (
+                      <AlertCircle size={16} className="text-red-500" />
                     ) : summary.failure_count > 0 ? (
                       <AlertCircle size={16} className="text-amber-500" />
                     ) : (
@@ -487,9 +492,11 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
                             : "Processing Images..."
                         : isCancelled
                           ? "Batch Run Cancelled"
-                          : summary.failure_count > 0
-                            ? "Batch Run Completed with Failures"
-                            : "Batch Run Completed Successfully"}
+                          : hasJobError
+                            ? "Batch Run Failed"
+                            : summary.failure_count > 0
+                              ? "Batch Run Completed with Failures"
+                              : "Batch Run Completed Successfully"}
                     </span>
                   </div>
                   {summary.current_filename && (summary.current_frame ?? 0) > 0 && (
@@ -512,9 +519,11 @@ export default function BatchProcessingModal({ graph, onClose }: BatchProcessing
                     className={`h-full rounded-full transition-all duration-300 ${
                       !isFinished
                         ? "bg-gradient-to-r from-indigo-500 to-purple-500 animate-pulse"
-                        : isCancelled || summary.failure_count > 0
-                          ? "bg-amber-500"
-                          : "bg-emerald-500"
+                        : hasJobError
+                          ? "bg-red-500"
+                          : isCancelled || summary.failure_count > 0
+                            ? "bg-amber-500"
+                            : "bg-emerald-500"
                     }`}
                   />
                 </div>

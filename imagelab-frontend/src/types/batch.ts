@@ -19,6 +19,7 @@ export interface BatchJobSummary {
   current_filename?: string | null;
   current_frame?: number;
   total_frames_estimate?: number | null;
+  error?: string | null;
 }
 
 export interface BatchJobResponse {
