@@ -16,11 +16,15 @@ function isTypingInBlockly(): boolean {
   const active = document.activeElement;
   if (!active) return false;
   const tag = active.tagName.toLowerCase();
-  // Blockly uses <input> and <textarea> for field editors
-  if (tag === "input" || tag === "textarea") return true;
+  // Blockly uses <input> and <textarea> for field editors; ignore <select> too.
+  if (tag === "input" || tag === "textarea" || tag === "select") return true;
   // contenteditable divs used by some Blockly fields
   if ((active as HTMLElement).isContentEditable) return true;
   return false;
+}
+
+function isModalOpen(): boolean {
+  return document.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
 }
 
 export function useKeyboardShortcuts({
@@ -37,11 +41,14 @@ export function useKeyboardShortcuts({
     if (disabled) return;
 
     const handler = (e: KeyboardEvent) => {
+      if (isModalOpen()) return;
       const meta = e.ctrlKey || e.metaKey;
+      const isReadOnly = Boolean(workspace?.isReadOnly?.());
 
       // Delete/Backspace: remove multi-selected blocks, or the single selected Blockly block (not when typing)
       if ((e.key === "Delete" || e.key === "Backspace") && !isTypingInBlockly()) {
-        if (workspace && multiSelectedIds.length > 0) {
+        if (!workspace || isReadOnly) return;
+        if (multiSelectedIds.length > 0) {
           e.preventDefault();
           // Stop Blockly's injection-div shortcut handler from also deleting a focused-but-deselected block.
           e.stopPropagation();
@@ -50,7 +57,7 @@ export function useKeyboardShortcuts({
           try {
             for (const id of multiSelectedIds) {
               const block = workspace.getBlockById(id);
-              if (block && !block.isDeadOrDying?.()) {
+              if (block && !block.isDeadOrDying?.() && (block.isDeletable?.() ?? true)) {
                 block.dispose(true, true);
               }
             }
@@ -61,13 +68,15 @@ export function useKeyboardShortcuts({
           return;
         }
 
-        if (workspace) {
-          const selected = Blockly.common.getSelected();
-          if (selected && selected instanceof Blockly.BlockSvg) {
-            e.preventDefault();
-            selected.dispose(true, true);
-            return;
-          }
+        const selected = Blockly.common.getSelected();
+        if (
+          selected &&
+          selected instanceof Blockly.BlockSvg &&
+          (selected.isDeletable?.() ?? true)
+        ) {
+          e.preventDefault();
+          selected.dispose(true, true);
+          return;
         }
       }
 
@@ -89,7 +98,7 @@ export function useKeyboardShortcuts({
 
         case "z":
         case "Z":
-          if (!isTypingInBlockly()) {
+          if (!isReadOnly && !isTypingInBlockly()) {
             e.preventDefault();
             if (e.shiftKey) {
               onRedo();
@@ -101,7 +110,7 @@ export function useKeyboardShortcuts({
 
         case "y":
         case "Y":
-          if (!isTypingInBlockly()) {
+          if (!isReadOnly && !isTypingInBlockly()) {
             e.preventDefault();
             onRedo();
           }

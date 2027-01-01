@@ -314,7 +314,7 @@ export default function Toolbar({ workspace }: ToolbarProps) {
   // Shift+? opens the shortcuts modal
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (showSaveModal) return;
+      if (showSaveModal || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       if (e.key === "?" && e.shiftKey && !e.ctrlKey && !e.metaKey) {
         const target = e.target as HTMLElement;
         const isEditable =
