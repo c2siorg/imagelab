@@ -1014,6 +1014,26 @@ def _highpass(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("filtering_customkernel")
+def _custom_kernel(params: dict, var: str) -> tuple[list[str], bool]:
+    from app.operators.filtering.custom_kernel import resolve_custom_kernel
+
+    kernel, _, _, _ = resolve_custom_kernel(params)
+    kernel_list = kernel.tolist()
+    code = [
+        f"_ck_k = np.array({kernel_list!r}, dtype=np.float32)",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    _ck_f = cv2.filter2D({var}[:, :, :3], cv2.CV_32F, _ck_k)",
+        f"    {var} = np.dstack((np.clip(_ck_f, 0, 255).astype(np.uint8), {var}[:, :, 3]))",
+        f"elif {var}.ndim == 3 and {var}.shape[2] == 1:",
+        f"    _ck_f = cv2.filter2D({var}[:, :, 0], cv2.CV_32F, _ck_k)",
+        f"    {var} = np.clip(_ck_f, 0, 255).astype(np.uint8)[:, :, np.newaxis]",
+        "else:",
+        f"    {var} = np.clip(cv2.filter2D({var}, cv2.CV_32F, _ck_k), 0, 255).astype(np.uint8)",
+    ]
+    return code, True
+
+
 @register("filtering_lsd")
 def _lsd(params: dict, var: str) -> tuple[list[str], bool]:
     refine_str = str(params.get("refine", "STD")).upper()

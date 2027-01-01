@@ -449,4 +449,40 @@ export const filteringBlocks = [
     tooltip:
       "Extracts high-frequency edges and textures by subtracting a Gaussian low-pass blur. High-Pass Layer outputs centered detail around Bias (default 128); Detail Boost enhances micro-contrast directly on the source image.",
   },
+  {
+    type: "filtering_customkernel",
+    message0: "Custom 2D Kernel %1 Preset %2 %3 Size %4 %5 Kernel %6 %7 Normalize %8",
+    args0: [
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "preset",
+        options: [
+          ["Custom", "CUSTOM"],
+          ["Sharpen", "SHARPEN"],
+          ["Edge Detect", "EDGE"],
+          ["Emboss", "EMBOSS"],
+          ["Box Blur", "BOX"],
+        ],
+      },
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "size",
+        options: [
+          ["3x3", "3"],
+          ["5x5", "5"],
+        ],
+      },
+      { type: "input_dummy" },
+      { type: "field_input", name: "kernel", text: "0, -1, 0; -1, 5, -1; 0, -1, 0" },
+      { type: "input_dummy" },
+      { type: "field_checkbox", name: "normalize", checked: false },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "filtering_style",
+    tooltip:
+      "Applies a custom 3x3 or 5x5 2D convolution kernel via cv2.filter2D. Choose a preset (Sharpen, Edge Detect, Emboss, Box Blur) or enter semicolon-separated rows in Custom mode, with optional sum normalization.",
+  },
 ];
