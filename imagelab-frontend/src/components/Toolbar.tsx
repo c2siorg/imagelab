@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import * as Blockly from "blockly";
 import {
+  ChevronDown,
   FilePlus,
   Download,
   Undo2,
@@ -20,6 +21,7 @@ import {
   Grid3x3,
   FolderPlus,
   MousePointer2,
+  Wrench,
   X,
 } from "lucide-react";
 import { usePipelineStore } from "../store/pipelineStore";
@@ -103,6 +105,26 @@ export default function Toolbar({ workspace }: ToolbarProps) {
   // A parsed file waiting for the user to confirm replacing a non-empty workspace
   const [pendingImport, setPendingImport] = useState<PipelineFile | null>(null);
   const [isExportingPython, setIsExportingPython] = useState(false);
+  const [openMenu, setOpenMenu] = useState<"file" | "tools" | "export" | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenu(null);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openMenu]);
 
   // ── Fallback single-click selection (used outside range-selection mode) ────
   const [selectedBlocks, setSelectedBlocks] = useState<Blockly.Block[]>([]);
@@ -350,7 +372,6 @@ export default function Toolbar({ workspace }: ToolbarProps) {
 
   const iconBtn =
     "p-1.5 shrink-0 rounded cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors";
-  const separator = "w-px h-5 bg-gray-300 dark:bg-gray-600 mx-1";
 
   // Determine which blocks feed the Create Macro modal
   const macroSourceBlocks = rangeBlocks.length >= 2 ? rangeBlocks : selectedBlocks;
@@ -396,103 +417,356 @@ export default function Toolbar({ workspace }: ToolbarProps) {
           )}
         </div>
       )}
-      <div className="h-12 flex items-center gap-2 px-3 bg-slate-100/90 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800/80 flex-shrink-0">
-        {/* Scrollable action strip: keeps the row single-line on narrow windows.
-            Labels collapse to icons below xl, and anything still too wide scrolls
-            instead of wrapping or being clipped. */}
-        <div className="toolbar-scroll flex items-center gap-2 flex-1 min-w-0">
-          <div className="flex items-center gap-0.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 shadow-2xs shrink-0">
-            <button onClick={handleNew} disabled={isReadOnly} className={iconBtn} title="New">
-              <FilePlus size={16} />
-            </button>
+      <div className="h-12 flex items-center justify-between gap-2 px-3 bg-slate-100/90 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800/80 flex-shrink-0">
+        <input
+          ref={importInputRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={handleImportFile}
+          className="hidden"
+          aria-label="Import pipeline file"
+        />
+
+        <div ref={menuContainerRef} className="flex items-center gap-2 min-w-0">
+          {/* File Menu */}
+          <div className="relative">
             <button
-              onClick={handleDownload}
-              disabled={!processedImage}
-              className={iconBtn}
-              title={`Download (${mod}S)`}
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === "file" ? null : "file"))}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === "file"}
             >
-              <Download size={16} />
+              <FolderOpen size={14} className="text-indigo-500" />
+              <span>File</span>
+              {workspaceDirty && <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full" />}
+              <ChevronDown size={13} className="text-slate-400" />
             </button>
+            {openMenu === "file" && (
+              <div
+                role="menu"
+                aria-label="File menu"
+                className="absolute left-0 top-full mt-1.5 w-56 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 z-50 text-xs"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    handleNew();
+                  }}
+                  disabled={isReadOnly}
+                  title="New"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <FilePlus size={14} className="text-slate-400" />
+                  <span>New Workspace</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShowSaveModal(true);
+                  }}
+                  disabled={!workspace || isReadOnly}
+                  title="Save Pipeline"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <Save size={14} className="text-slate-400" />
+                  <span>Save Pipeline</span>
+                  {workspaceDirty && (
+                    <span className="ml-auto text-[10px] font-semibold text-indigo-500">
+                      Unsaved
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShowLoadModal(true);
+                  }}
+                  disabled={!workspace || isReadOnly}
+                  title="Load Pipeline"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <FolderOpen size={14} className="text-slate-400" />
+                  <span>Open Saved Pipeline</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    importInputRef.current?.click();
+                  }}
+                  disabled={!workspace || isReadOnly}
+                  title="Import Pipeline (.json)"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <FileUp size={14} className="text-slate-400" />
+                  <span>Import JSON</span>
+                </button>
+                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShowVersionModal(true);
+                  }}
+                  disabled={!currentPipelineId || isReadOnly}
+                  title="Version History"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <History size={14} className="text-slate-400" />
+                  <span>Version History</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShowExecutionHistoryModal(true);
+                  }}
+                  title="Execution History"
+                  aria-label="Execution History"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <Clock size={14} className="text-slate-400" />
+                  <span>Execution History</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Tools Menu */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === "tools" ? null : "tools"))}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === "tools"}
+            >
+              <Wrench size={14} className="text-violet-500" />
+              <span>Tools</span>
+              <ChevronDown size={13} className="text-slate-400" />
+            </button>
+            {openMenu === "tools" && (
+              <div
+                role="menu"
+                aria-label="Tools menu"
+                className="absolute left-0 top-full mt-1.5 w-60 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 z-50 text-xs"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShowBatchModal(true);
+                  }}
+                  disabled={isExecuting || blockCount === 0 || isReadOnly}
+                  title="Batch Run"
+                  aria-label="Batch Run"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <Layers size={14} className="text-indigo-500" />
+                  <div>
+                    <div className="font-medium">Batch Run</div>
+                    <div className="text-[10px] text-slate-400">Process multiple photos/videos</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShowSweepModal(true);
+                  }}
+                  disabled={isExecuting || blockCount === 0 || isReadOnly || !originalImage}
+                  title="Compare Variants"
+                  aria-label="Compare Variants"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <Grid3x3 size={14} className="text-indigo-500" />
+                  <div>
+                    <div className="font-medium">Compare Variants</div>
+                    <div className="text-[10px] text-slate-400">Sweep block settings in a grid</div>
+                  </div>
+                </button>
+                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  id="btn-select-macro-range"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    if (selectionPhase === "idle") {
+                      setRangeBlocks([]);
+                      setRangeError(null);
+                      setSelectionPhase("selecting");
+                    } else {
+                      resetSelectionState();
+                    }
+                  }}
+                  disabled={isReadOnly || (selectionPhase === "idle" && blockCount === 0)}
+                  title="2-click range selection: click start block then end block"
+                  aria-label={selectionPhase === "idle" ? "Select Range" : "Cancel Selection"}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <MousePointer2 size={14} className="text-violet-500" />
+                  <span>
+                    {selectionPhase === "idle" ? "Select Range for Macro" : "Cancel Selection"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  id="btn-create-macro"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShowCreateMacroModal(true);
+                  }}
+                  disabled={!canCreateMacro}
+                  title={
+                    rangeBlocks.length >= 2
+                      ? `Create macro from ${rangeBlocks.length} selected blocks`
+                      : "Create Macro from selected workspace blocks"
+                  }
+                  aria-label="Create Macro"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <FolderPlus size={14} className="text-emerald-500" />
+                  <span>Create Macro</span>
+                </button>
+                <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShowShareModal(true);
+                  }}
+                  disabled={!workspace || isReadOnly}
+                  title="Share Pipeline"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <Share2 size={14} className="text-slate-400" />
+                  <span>Share Pipeline</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    setShowShortcutsModal(true);
+                  }}
+                  title="Keyboard Shortcuts (⇧?)"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <Keyboard size={14} className="text-slate-400" />
+                  <span>Keyboard Shortcuts</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Export Menu */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === "export" ? null : "export"))}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              aria-haspopup="menu"
+              aria-expanded={openMenu === "export"}
+            >
+              <Download size={14} className="text-emerald-500" />
+              <span>Export</span>
+              <ChevronDown size={13} className="text-slate-400" />
+            </button>
+            {openMenu === "export" && (
+              <div
+                role="menu"
+                aria-label="Export menu"
+                className="absolute left-0 top-full mt-1.5 w-60 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 z-50 text-xs"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    handleDownload();
+                  }}
+                  disabled={!processedImage}
+                  title={`Download (${mod}S)`}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <Download size={14} className="text-emerald-500" />
+                  <span className="flex-1">Download Image</span>
+                  <span className="text-[10px] text-slate-400 font-mono">{mod}S</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    void handleExportPython();
+                  }}
+                  disabled={!workspace || isReadOnly || isExportingPython}
+                  title="Export as Python Script (.py)"
+                  aria-label="Export as Python Script (.py)"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  {isExportingPython ? (
+                    <Loader2 size={14} className="animate-spin text-indigo-500" />
+                  ) : (
+                    <FileCode size={14} className="text-indigo-500" />
+                  )}
+                  <span>Export Python Script (.py)</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpenMenu(null);
+                    handleExport();
+                  }}
+                  disabled={!workspace || isReadOnly}
+                  title="Export Pipeline (.json)"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <FileDown size={14} className="text-slate-400" />
+                  <span>Export Pipeline (.json)</span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-0.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 shadow-2xs shrink-0">
             <button
-              onClick={() => setShowSaveModal(true)}
-              disabled={!workspace || isReadOnly}
-              className={`${iconBtn} relative`}
-              title="Save Pipeline"
+              onClick={handleUndo}
+              disabled={isReadOnly}
+              className={iconBtn}
+              title={`Undo (${mod}Z)`}
             >
-              <Save size={16} />
-              {workspaceDirty && (
-                <span className="absolute top-1 right-1 w-1.5 h-1.5 bg-indigo-500 rounded-full" />
-              )}
+              <Undo2 size={15} />
             </button>
             <button
-              onClick={() => setShowLoadModal(true)}
-              disabled={!workspace || isReadOnly}
+              onClick={handleRedo}
+              disabled={isReadOnly}
               className={iconBtn}
-              title="Load Pipeline"
+              title={`Redo (${mod}Y or ${mod}⇧Z)`}
             >
-              <FolderOpen size={16} />
-            </button>
-            <button
-              onClick={handleExport}
-              disabled={!workspace || isReadOnly}
-              className={iconBtn}
-              title="Export Pipeline (.json)"
-            >
-              <FileDown size={16} />
-            </button>
-            <button
-              onClick={handleExportPython}
-              disabled={!workspace || isReadOnly || isExportingPython}
-              className={iconBtn}
-              title="Export as Python Script (.py)"
-              aria-label="Export as Python Script (.py)"
-            >
-              {isExportingPython ? (
-                <Loader2 size={16} className="animate-spin" />
-              ) : (
-                <FileCode size={16} />
-              )}
-            </button>
-            <button
-              onClick={() => importInputRef.current?.click()}
-              disabled={!workspace || isReadOnly}
-              className={iconBtn}
-              title="Import Pipeline (.json)"
-            >
-              <FileUp size={16} />
-            </button>
-            <input
-              ref={importInputRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleImportFile}
-              className="hidden"
-              aria-label="Import pipeline file"
-            />
-            <button
-              onClick={() => setShowVersionModal(true)}
-              disabled={!currentPipelineId || isReadOnly}
-              className={iconBtn}
-              title="Version History"
-            >
-              <History size={16} />
-            </button>
-            <button
-              onClick={() => setShowExecutionHistoryModal(true)}
-              className={iconBtn}
-              title="Execution History"
-              aria-label="Execution History"
-            >
-              <Clock size={16} />
+              <Redo2 size={15} />
             </button>
           </div>
 
           {currentPipelineId && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1 shrink-0 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
-              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[120px]">
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 shrink-0 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs">
+              <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate max-w-[140px]">
                 {currentPipelineName}
               </span>
               <span className="text-[9px] px-1.5 py-0.5 rounded-full font-extrabold bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
@@ -504,115 +778,22 @@ export default function Toolbar({ workspace }: ToolbarProps) {
             </div>
           )}
 
-          <div className="flex items-center gap-0.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 shadow-2xs shrink-0">
-            <button
-              onClick={handleUndo}
-              disabled={isReadOnly}
-              className={iconBtn}
-              title={`Undo (${mod}Z)`}
-            >
-              <Undo2 size={16} />
-            </button>
-            <button
-              onClick={handleRedo}
-              disabled={isReadOnly}
-              className={iconBtn}
-              title={`Redo (${mod}Y or ${mod}⇧Z)`}
-            >
-              <Redo2 size={16} />
-            </button>
-          </div>
-
-          <div className="flex items-center gap-0.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-0.5 shadow-2xs shrink-0">
-            <button
-              onClick={() => setShowShareModal(true)}
-              disabled={!workspace || isReadOnly}
-              className={iconBtn}
-              title="Share Pipeline"
-            >
-              <Share2 size={16} />
-            </button>
-
-            <button
-              onClick={() => setShowShortcutsModal(true)}
-              className={iconBtn}
-              title="Keyboard Shortcuts (⇧?)"
-            >
-              <Keyboard size={16} />
-            </button>
-          </div>
-
-          <button
-            onClick={() => setShowBatchModal(true)}
-            disabled={isExecuting || blockCount === 0 || isReadOnly}
-            className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900 border border-indigo-200/80 dark:border-indigo-800/70 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-2xs cursor-pointer"
-            title="Batch Run"
-            aria-label="Batch Run"
-          >
-            <Layers size={16} />
-            <span className="hidden xl:inline">Batch Run</span>
-          </button>
-
-          <button
-            onClick={() => setShowSweepModal(true)}
-            disabled={isExecuting || blockCount === 0 || isReadOnly || !originalImage}
-            className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-white dark:bg-slate-900 border border-indigo-200/80 dark:border-indigo-800/70 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-2xs cursor-pointer"
-            title="Compare Variants"
-            aria-label="Compare Variants"
-          >
-            <Grid3x3 size={16} />
-            <span className="hidden xl:inline">Compare Variants</span>
-          </button>
-
-          {/* ── Macro range selection controls ─────────────────────────────── */}
-          <div className={separator} />
-
-          {/* "Select Macro Range" toggle button */}
-          {selectionPhase === "idle" ? (
-            <button
-              id="btn-select-macro-range"
-              onClick={() => {
-                setRangeBlocks([]);
-                setRangeError(null);
-                setSelectionPhase("selecting");
-              }}
-              disabled={isReadOnly || blockCount === 0}
-              className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold text-violet-700 dark:text-violet-300 bg-white dark:bg-slate-900 border border-violet-200/80 dark:border-violet-800/70 hover:bg-violet-50 dark:hover:bg-violet-950/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-2xs cursor-pointer"
-              title="2-click range selection: click start block then end block"
-              aria-label="Select Range"
-            >
-              <MousePointer2 size={16} />
-              <span className="hidden xl:inline">Select Range</span>
-            </button>
-          ) : (
+          {selectionPhase !== "idle" && (
             <button
               id="btn-cancel-macro-selection"
               onClick={resetSelectionState}
-              className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3 py-1 rounded-md text-sm font-medium text-orange-600 dark:text-orange-400 border border-orange-300 dark:border-orange-700 bg-orange-50 dark:bg-orange-950/30 hover:bg-orange-100 dark:hover:bg-orange-950/50 animate-pulse transition-colors"
+              className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3 py-1 rounded-md text-xs font-medium text-orange-600 dark:text-orange-400 border border-orange-300 dark:border-orange-700 bg-orange-50 dark:bg-orange-950/30 animate-pulse cursor-pointer"
               title="Cancel range selection"
               aria-label="Cancel Selection"
             >
-              <X size={16} />
-              <span className="hidden xl:inline">Cancel Selection</span>
+              <X size={14} />
+              <span>Cancel Selection</span>
             </button>
           )}
+        </div>
 
-          <button
-            id="btn-create-macro"
-            onClick={() => setShowCreateMacroModal(true)}
-            disabled={!canCreateMacro}
-            className="flex items-center gap-1.5 shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-800/70 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-2xs cursor-pointer"
-            title={
-              rangeBlocks.length >= 2
-                ? `Create macro from ${rangeBlocks.length} selected blocks`
-                : "Create Macro from selected workspace blocks"
-            }
-            aria-label="Create Macro"
-          >
-            <FolderPlus size={16} />
-            <span className="hidden xl:inline">Create Macro</span>
-          </button>
-
+        {/* Primary CTA + Stats */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={handleRun}
             disabled={isExecuting || !originalImage}
@@ -622,62 +803,62 @@ export default function Toolbar({ workspace }: ToolbarProps) {
             {isExecuting ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
             <span>{isExecuting ? "Running..." : "Run"}</span>
           </button>
+
+          {/* Live Statistics Display */}
+          {blockCount > 0 && (
+            <div className="relative group cursor-help pl-2.5 flex items-center shrink-0 border-l border-slate-200 dark:border-slate-700 ml-1">
+              <div className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 whitespace-nowrap">
+                <span className="font-semibold text-xs text-slate-700 dark:text-slate-200">
+                  {blockCount} {blockCount === 1 ? "block" : "blocks"}
+                </span>
+                <span
+                  className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] uppercase font-bold tracking-wide ${
+                    complexity === "High"
+                      ? "bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400"
+                      : complexity === "Medium"
+                        ? "bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400"
+                        : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
+                  }`}
+                >
+                  {complexity} Complexity
+                </span>
+              </div>
+
+              <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-3 z-50 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200">
+                <div className="font-semibold text-xs text-gray-800 dark:text-gray-200 mb-2 border-b border-gray-100 dark:border-gray-700 pb-1.5 uppercase tracking-wider">
+                  Block Breakdown
+                </div>
+                <div className="space-y-1.5">
+                  {Object.entries(categoryCounts)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([cat, count]) => (
+                      <div
+                        key={cat}
+                        className="flex justify-between items-center text-xs text-gray-600 dark:text-gray-300"
+                      >
+                        <span className="truncate pr-2">{cat}</span>
+                        <span className="font-medium bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded text-[10px]">
+                          {count}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+                <div className="mt-2.5 pt-2 border-t border-gray-100 dark:border-gray-700 flex justify-between items-center text-gray-500 dark:text-gray-400 text-[10px] uppercase">
+                  <span>Unique Types</span>
+                  <span className="font-bold text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">
+                    {uniqueBlockTypes}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex justify-between items-center text-gray-500 dark:text-gray-400 text-[10px] uppercase">
+                  <span>Pipeline Steps</span>
+                  <span className="font-bold text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">
+                    {pipelineStepCount ?? "—"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-
-        {/* Live Statistics Display */}
-        {blockCount > 0 && (
-          <div className="relative group cursor-help pl-2.5 flex items-center shrink-0 border-l border-slate-200 dark:border-slate-700 ml-1">
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 whitespace-nowrap">
-              <span className="font-semibold text-xs text-slate-700 dark:text-slate-200">
-                {blockCount} {blockCount === 1 ? "block" : "blocks"}
-              </span>
-              <span
-                className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] uppercase font-bold tracking-wide ${
-                  complexity === "High"
-                    ? "bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400"
-                    : complexity === "Medium"
-                      ? "bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400"
-                      : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
-                }`}
-              >
-                {complexity} Complexity
-              </span>
-            </div>
-
-            <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl p-3 z-50 opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200">
-              <div className="font-semibold text-xs text-gray-800 dark:text-gray-200 mb-2 border-b border-gray-100 dark:border-gray-700 pb-1.5 uppercase tracking-wider">
-                Block Breakdown
-              </div>
-              <div className="space-y-1.5">
-                {Object.entries(categoryCounts)
-                  .sort((a, b) => b[1] - a[1])
-                  .map(([cat, count]) => (
-                    <div
-                      key={cat}
-                      className="flex justify-between items-center text-xs text-gray-600 dark:text-gray-300"
-                    >
-                      <span className="truncate pr-2">{cat}</span>
-                      <span className="font-medium bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded text-[10px]">
-                        {count}
-                      </span>
-                    </div>
-                  ))}
-              </div>
-              <div className="mt-2.5 pt-2 border-t border-gray-100 dark:border-gray-700 flex justify-between items-center text-gray-500 dark:text-gray-400 text-[10px] uppercase">
-                <span>Unique Types</span>
-                <span className="font-bold text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">
-                  {uniqueBlockTypes}
-                </span>
-              </div>
-              <div className="mt-1.5 flex justify-between items-center text-gray-500 dark:text-gray-400 text-[10px] uppercase">
-                <span>Pipeline Steps</span>
-                <span className="font-bold text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 rounded">
-                  {pipelineStepCount ?? "—"}
-                </span>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       {showShareModal && (

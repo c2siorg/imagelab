@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as Blockly from "blockly";
 import { setupBlocklyFields } from "../../src/blockly-setup";
 import { registerAllBlocks } from "../../src/blocks/definitions";
@@ -66,6 +66,7 @@ describe("Toolbar pipeline export", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<Toolbar workspace={toolbarWorkspace()} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
     fireEvent.click(screen.getByTitle(EXPORT_TITLE));
 
     expect(click).toHaveBeenCalledTimes(1);
@@ -92,6 +93,7 @@ describe("Toolbar pipeline export", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(<Toolbar workspace={toolbarWorkspace()} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
     fireEvent.click(screen.getByTitle(EXPORT_TITLE));
 
     const link = click.mock.instances[0] as unknown as HTMLAnchorElement;
@@ -114,6 +116,7 @@ describe("Toolbar Python script export", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     render(<Toolbar workspace={toolbarWorkspace()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
     fireEvent.click(screen.getByTitle(EXPORT_PYTHON_TITLE));
 
     await waitFor(() => expect(exportSpy).toHaveBeenCalledTimes(1));
@@ -135,6 +138,7 @@ describe("Toolbar Python script export", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     render(<Toolbar workspace={toolbarWorkspace()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
     fireEvent.click(screen.getByTitle(EXPORT_PYTHON_TITLE));
 
     await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
@@ -301,45 +305,49 @@ describe("Toolbar pipeline import", () => {
     usePipelineStore.setState({ isReadOnly: true });
     render(<Toolbar workspace={toolbarWorkspace()} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
     expect(screen.getByTitle(EXPORT_TITLE)).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "File" }));
     expect(screen.getByTitle(IMPORT_TITLE)).toHaveProperty("disabled", true);
   });
 });
 
-describe("Toolbar narrow-window layout", () => {
-  // Tagged actions carry a visible label that used to wrap onto a second line
-  // between ~900px and ~1024px (issue #502).
-  const TAGGED_ACTION_LABELS = ["Batch Run", "Select Range", "Create Macro"];
-
-  it("collapses tagged action labels to icons and never wraps them", () => {
-    render(<Toolbar workspace={toolbarWorkspace()} />);
-
-    for (const label of TAGGED_ACTION_LABELS) {
-      const button = screen.getByRole("button", { name: label });
-      expect(button.className).toContain("whitespace-nowrap");
-      expect(button.className).toContain("shrink-0");
-
-      const text = within(button).getByText(label);
-      expect(text.className).toContain("hidden");
-      expect(text.className).toContain("xl:inline");
-    }
-
-    const run = screen.getByRole("button", { name: "Run" });
-    expect(run.className).toContain("whitespace-nowrap");
-    expect(run.className).toContain("shrink-0");
-  });
-
-  it("keeps the block/complexity badge outside the scrolling action strip", () => {
+describe("Toolbar grouped menus", () => {
+  it("opens File, Tools, and Export menus and closes them on Escape or outside click", () => {
     usePipelineStore.setState({ blockCount: 2, complexity: "Low" });
     render(<Toolbar workspace={toolbarWorkspace()} />);
 
-    const strip = document.querySelector(".toolbar-scroll");
-    expect(strip).not.toBeNull();
+    const fileBtn = screen.getByRole("button", { name: "File" });
+    const toolsBtn = screen.getByRole("button", { name: "Tools" });
+    const exportBtn = screen.getByRole("button", { name: "Export" });
 
-    const badge = screen.getByText("2 blocks");
-    expect(strip!.contains(badge)).toBe(false);
+    expect(fileBtn.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(fileBtn);
+    expect(fileBtn.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("menu", { name: "File menu" })).toBeDefined();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu", { name: "File menu" })).toBeNull();
+
+    fireEvent.click(toolsBtn);
+    expect(screen.getByRole("menu", { name: "Tools menu" })).toBeDefined();
+    expect(screen.getByRole("menuitem", { name: "Batch Run" })).toBeDefined();
+    expect(screen.getByRole("menuitem", { name: "Compare Variants" })).toBeDefined();
+    expect(screen.getByRole("menuitem", { name: "Create Macro" })).toBeDefined();
+
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("menu", { name: "Tools menu" })).toBeNull();
+
+    fireEvent.click(exportBtn);
+    expect(screen.getByRole("menu", { name: "Export menu" })).toBeDefined();
+    expect(screen.getByTitle(EXPORT_TITLE)).toBeDefined();
+    expect(screen.getByTitle(EXPORT_PYTHON_TITLE)).toBeDefined();
+
+    // Run button and stats badge stay visible outside any dropdown
+    const run = screen.getByRole("button", { name: "Run" });
+    expect(run.className).toContain("whitespace-nowrap");
+    expect(screen.getByText("2 blocks")).toBeDefined();
     expect(screen.getByText(/low complexity/i)).toBeDefined();
-    expect(badge.closest(".shrink-0")).not.toBeNull();
   });
 });
 
@@ -392,7 +400,8 @@ describe("Toolbar macro range picker and multi-select coexistence", () => {
     expect(svgRoot2.classList.contains("imagelab-multi-selected")).toBe(true);
 
     // Entering Select Range mode clears multi-select and blocks new selections
-    fireEvent.click(screen.getByRole("button", { name: "Select Range" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tools" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Select Range" }));
     expect(screen.getByText(/Click the START block on the canvas/)).toBeDefined();
     expect(svgRoot1.classList.contains("imagelab-multi-selected")).toBe(false);
     expect(svgRoot2.classList.contains("imagelab-multi-selected")).toBe(false);
@@ -405,6 +414,7 @@ describe("Toolbar macro range picker and multi-select coexistence", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel Selection" }));
     expect(screen.queryByText(/Click the START block on the canvas/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Select Range" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Tools" }));
+    expect(screen.getByRole("menuitem", { name: "Select Range" })).toBeDefined();
   });
 });
