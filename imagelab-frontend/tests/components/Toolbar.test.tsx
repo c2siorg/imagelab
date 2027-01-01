@@ -408,3 +408,18 @@ describe("Toolbar macro range picker and multi-select coexistence", () => {
     expect(screen.getByRole("button", { name: "Select Range" })).toBeDefined();
   });
 });
+
+describe("Toolbar keyboard shortcut guards", () => {
+  it("does not open the shortcuts modal on Shift+? while another dialog is open", () => {
+    const existing = document.createElement("div");
+    existing.setAttribute("role", "dialog");
+    document.body.appendChild(existing);
+    try {
+      render(<Toolbar workspace={toolbarWorkspace()} />);
+      fireEvent.keyDown(window, { key: "?", shiftKey: true });
+      expect(screen.queryByText("Keyboard Shortcuts")).toBeNull();
+    } finally {
+      existing.remove();
+    }
+  });
+});
