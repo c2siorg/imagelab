@@ -473,6 +473,17 @@ def process_image(input_path: str, output_path: str) -> None:
     # Scale 16-bit values (0-65535) down to 8-bit to match decode_base64_image.
     if image.dtype.name == "uint16":
         image = cv2.convertScaleAbs(image, alpha=1 / 257)
+    elif image.dtype.name != "uint8":
+        # Match ImageLab's _scale_to_8bit for float and signed TIFFs.
+        if image.dtype.kind == "f":
+            finite = (image > -float("inf")) & (image < float("inf"))
+            if not finite.all():
+                image[~finite] = image[finite].min() if finite.any() else 0
+        low, high = float(image.min()), float(image.max())
+        if image.dtype.kind == "f" and low >= 0 and high <= 1:
+            low, high = 0.0, 1.0
+        scale = 255 / (high - low) if high > low else 0
+        image = cv2.convertScaleAbs(image, alpha=scale, beta=-low * scale)
 
     result = run_pipeline(image)
 
