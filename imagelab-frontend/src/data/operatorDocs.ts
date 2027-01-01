@@ -1158,6 +1158,32 @@ export const operatorDocs: Record<string, OperatorDoc> = {
   },
 
   // --- Augmentation ---
+  augmentation_chromaticaberration: {
+    name: "Chromatic Aberration",
+    description:
+      "Simulates lateral optical chromatic aberration (RGB color fringing) by translating the Red channel by (+shiftX, +shiftY) and the Blue channel by (-shiftX, -shiftY) while keeping Green centered.",
+    parameters: [
+      {
+        name: "Horizontal Shift",
+        description:
+          "Horizontal pixel displacement for Red (+shiftX) and Blue (-shiftX). Range: -30 to 30. Default: 5.",
+      },
+      {
+        name: "Vertical Shift",
+        description:
+          "Vertical pixel displacement for Red (+shiftY) and Blue (-shiftY). Range: -30 to 30. Default: 0.",
+      },
+      {
+        name: "Border",
+        description:
+          "Pixel extrapolation mode at image boundaries: Replicate, Reflect, or Black (Constant).",
+      },
+    ],
+    useCases: [
+      "Simulating lens dispersion artifacts for robust computer-vision data augmentation.",
+      "Creating stylized retro/VHS and anamorphic RGB split effects.",
+    ],
+  },
   augmentation_vignette: {
     name: "Vignette Filter",
     description:

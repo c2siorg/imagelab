@@ -84,6 +84,31 @@ export const augmentationBlocks = [
       "Applies a radial vignette optical falloff effect to the image - Simulates natural camera lens shading by smoothly decreasing peripheral brightness toward the image edges using separable 2D Gaussian kernels. The radius controls the relative size of the central unshaded region (0.1 to 2.0), and intensity controls the darkening strength at the periphery (0 for unchanged to 1 for maximum darkening). Useful for photographic styling and simulating optical distortions.",
   },
   {
+    type: "augmentation_chromaticaberration",
+    message0: "Chromatic Aberration %1 Horizontal shift %2 %3 Vertical shift %4 %5 Border %6",
+    args0: [
+      { type: "input_dummy" },
+      { type: "field_number", name: "shiftX", value: 5, min: -30, max: 30, precision: 1 },
+      { type: "input_dummy" },
+      { type: "field_number", name: "shiftY", value: 0, min: -30, max: 30, precision: 1 },
+      { type: "input_dummy" },
+      {
+        type: "field_dropdown",
+        name: "borderMode",
+        options: [
+          ["Replicate", "REPLICATE"],
+          ["Reflect", "REFLECT"],
+          ["Black (Constant)", "CONSTANT"],
+        ],
+      },
+    ],
+    previousStatement: null,
+    nextStatement: null,
+    style: "augmentation_style",
+    tooltip:
+      "Simulates optical chromatic aberration by shifting the Red and Blue channels in opposite directions while keeping Green centered.",
+  },
+  {
     type: "augmentation_motionblur",
     message0: "Apply Motion Blur %1 Kernel size %2 %3 Angle (deg) %4",
     args0: [

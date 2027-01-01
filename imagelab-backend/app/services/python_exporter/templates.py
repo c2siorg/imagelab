@@ -2364,6 +2364,36 @@ def _sepia(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("augmentation_chromaticaberration")
+def _chromatic_aberration(params: dict, var: str) -> tuple[list[str], bool]:
+    shift_x = max(-30, min(30, safe_int(params.get("shiftX", 5), 5)))
+    shift_y = max(-30, min(30, safe_int(params.get("shiftY", 0), 0)))
+    border_key = str(params.get("borderMode", "REPLICATE")).upper()
+    border_expr = {
+        "REPLICATE": "cv2.BORDER_REPLICATE",
+        "REFLECT": "cv2.BORDER_REFLECT_101",
+        "CONSTANT": "cv2.BORDER_CONSTANT",
+    }.get(border_key, "cv2.BORDER_REPLICATE")
+
+    if shift_x == 0 and shift_y == 0:
+        return [f"{var} = {var}.copy()"], False
+
+    code = [
+        f"if {var}.ndim == 2 or {var}.shape[2] == 1:",
+        f"    {var} = {var}.copy()",
+        "else:",
+        f"    _ca_h, _ca_w = {var}.shape[:2]",
+        f"    _ca_mb = np.float32([[1, 0, {-shift_x}], [0, 1, {-shift_y}]])",
+        f"    _ca_mr = np.float32([[1, 0, {shift_x}], [0, 1, {shift_y}]])",
+        f"    _ca_b = cv2.warpAffine({var}[:, :, 0], _ca_mb, (_ca_w, _ca_h), borderMode={border_expr})",
+        f"    _ca_g = {var}[:, :, 1].copy()",
+        f"    _ca_r = cv2.warpAffine({var}[:, :, 2], _ca_mr, (_ca_w, _ca_h), borderMode={border_expr})",
+        "    _ca_bgr = cv2.merge([_ca_b, _ca_g, _ca_r])",
+        f"    {var} = np.dstack((_ca_bgr, {var}[:, :, 3])) if {var}.shape[2] == 4 else _ca_bgr",
+    ]
+    return code, True
+
+
 @register("augmentation_vignette")
 def _vignette(params: dict, var: str) -> tuple[list[str], bool]:
     radius = max(0.1, min(2.0, safe_float(params.get("radius", 0.8), 0.8)))

@@ -69,6 +69,7 @@ export const categories: CategoryInfo[] = [
       { type: "augmentation_saltpeppernoise", label: "Salt & Pepper Noise" },
       { type: "augmentation_sepiafilter", label: "Sepia Filter" },
       { type: "augmentation_vignette", label: "Vignette Filter" },
+      { type: "augmentation_chromaticaberration", label: "Chromatic Aberration" },
       { type: "augmentation_motionblur", label: "Motion Blur" },
       { type: "augmentation_cutout", label: "Cutout" },
       { type: "augmentation_lensdistortion", label: "Lens Distortion" },
