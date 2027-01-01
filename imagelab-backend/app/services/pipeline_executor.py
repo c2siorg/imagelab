@@ -110,9 +110,10 @@ def _execute_macro_blend(step: PipelineStep, image: np.ndarray) -> np.ndarray:
 
     alpha = float(step.params.get("alpha", 0.5))
     beta = float(step.params.get("beta", 1.0 - alpha))
+    gamma = float(step.params.get("gamma", 0.0))
     img1 = _run_sub_pipeline(branches.get("left", []), image)
     img2 = _run_sub_pipeline(branches.get("right", []), image)
-    return ArithmeticAddWeighted({"alpha": alpha, "beta": beta, "image2": img2}).compute(img1)
+    return ArithmeticAddWeighted({"alpha": alpha, "beta": beta, "gamma": gamma, "image2": img2}).compute(img1)
 
 
 def _execute_macro_if_else(step: PipelineStep, image: np.ndarray) -> np.ndarray:
