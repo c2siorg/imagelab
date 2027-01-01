@@ -257,4 +257,34 @@ describe("CanvasRoiAnnotator Component", () => {
     expect(mockCropBlock.setFieldValue).toHaveBeenCalledWith("120", "x2");
     expect(mockCropBlock.setFieldValue).toHaveBeenCalledWith("160", "y2");
   });
+
+  it("refuses to mutate blocks and disables Apply to Block in read-only mode", () => {
+    const mockCropBlock = {
+      type: "geometric_cropimage",
+      setFieldValue: vi.fn(),
+    };
+    const mockWorkspace = {
+      isReadOnly: () => true,
+      getAllBlocks: vi.fn().mockReturnValue([mockCropBlock]),
+    } as unknown as Blockly.WorkspaceSvg;
+
+    render(
+      <CanvasRoiAnnotator
+        imageSrc={dummyImageSrc}
+        naturalWidth={800}
+        naturalHeight={600}
+        initialBox={{ x1: 10, y1: 20, x2: 110, y2: 140 }}
+        workspace={mockWorkspace}
+      />,
+    );
+
+    const applyBtn = screen.getByRole("button", { name: "Apply to Block" });
+    expect((applyBtn as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(applyBtn);
+    expect(mockCropBlock.setFieldValue).not.toHaveBeenCalled();
+
+    // Read-only copy action remains available.
+    fireEvent.click(screen.getByTitle("Copy coordinates JSON to clipboard"));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledTimes(1);
+  });
 });

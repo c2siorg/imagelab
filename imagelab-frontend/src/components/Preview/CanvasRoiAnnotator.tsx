@@ -28,6 +28,7 @@ export interface CanvasRoiAnnotatorProps {
   naturalWidth?: number;
   naturalHeight?: number;
   workspace?: Blockly.WorkspaceSvg | null;
+  readOnly?: boolean;
   initialBox?: BoundingBox | null;
   onBoxChange?: (box: BoundingBox | null) => void;
   onClose?: () => void;
@@ -56,6 +57,7 @@ export default function CanvasRoiAnnotator({
   naturalWidth = 640,
   naturalHeight = 480,
   workspace = null,
+  readOnly,
   initialBox = null,
   onBoxChange,
   onClose,
@@ -147,8 +149,10 @@ export default function CanvasRoiAnnotator({
     return () => window.clearTimeout(timer);
   }, [feedbackStatus]);
 
+  const isReadOnly = readOnly ?? Boolean(workspace?.isReadOnly?.());
+
   const handleApplyToBlock = () => {
-    if (!roiBox) return;
+    if (!roiBox || isReadOnly) return;
     const result = applyRoiToBlock(workspace);
     if (result.success) {
       setFeedbackStatus("Applied!");
@@ -258,8 +262,13 @@ export default function CanvasRoiAnnotator({
               <button
                 type="button"
                 onClick={handleApplyToBlock}
-                className="h-5.5 px-2 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-[10px] shadow-xs cursor-pointer flex items-center gap-1 transition-colors"
-                title="Apply coordinates to selected or workspace Crop/Draw block"
+                disabled={isReadOnly}
+                className="h-5.5 px-2 rounded bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium text-[10px] shadow-xs cursor-pointer flex items-center gap-1 transition-colors"
+                title={
+                  isReadOnly
+                    ? "Cannot modify blocks in a read-only shared pipeline"
+                    : "Apply coordinates to selected or workspace Crop/Draw block"
+                }
               >
                 <Check size={11} />
                 {feedbackStatus === "Applied!" ? "Applied!" : "Apply to Block"}

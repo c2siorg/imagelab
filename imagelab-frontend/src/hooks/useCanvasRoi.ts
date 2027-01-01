@@ -244,6 +244,13 @@ export function useCanvasRoi({
         return { success: false, message: "Workspace not initialized" };
       }
 
+      if (workspace.isReadOnly?.()) {
+        return {
+          success: false,
+          message: "Cannot modify blocks in a read-only shared pipeline",
+        };
+      }
+
       // Check if a block is currently selected in Blockly
       let selectedBlock: Blockly.BlockSvg | null = null;
       try {
