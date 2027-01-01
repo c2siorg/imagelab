@@ -43,12 +43,13 @@ export default function LoadPipelineModal({ workspace, onClose }: LoadPipelineMo
   }, []);
 
   useEffect(() => {
+    if (showLoadConfirm || showDeleteConfirm) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
+  }, [onClose, showLoadConfirm, showDeleteConfirm]);
 
   const handleLoad = async (pipeline: Pipeline) => {
     if (!workspace) return;

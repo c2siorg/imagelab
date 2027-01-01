@@ -44,12 +44,13 @@ export default function VersionHistoryModal({ workspace, onClose }: VersionHisto
   }, [fetchVersions]);
 
   useEffect(() => {
+    if (showRestoreConfirm) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
-  }, [onClose]);
+  }, [onClose, showRestoreConfirm]);
 
   const handleRestore = async (version: VersionSummary) => {
     if (!workspace || !currentPipelineId) return;

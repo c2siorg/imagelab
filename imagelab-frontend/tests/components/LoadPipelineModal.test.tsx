@@ -163,4 +163,37 @@ describe("LoadPipelineModal share context handling", () => {
     expect(state.currentPipelineId).toBe("pipe-a");
     expect(state.shareToken).toBe("token-a");
   });
+
+  it("closes only the load confirmation dialog when Escape is pressed", async () => {
+    workspace.newBlock("blurring_applygaussianblur", "blur-1");
+    vi.spyOn(persistenceApi, "listPipelines").mockResolvedValue([pipelineA]);
+    const onClose = vi.fn();
+
+    render(<LoadPipelineModal workspace={modalWorkspace()} onClose={onClose} />);
+    await screen.findByText("Pipeline A");
+    fireEvent.click(screen.getByRole("button", { name: "Load" }));
+    expect(screen.getByText("Replace Workspace")).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByText("Replace Workspace")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Once the confirmation is closed, Escape dismisses LoadPipelineModal normally.
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes only the delete confirmation dialog when Escape is pressed", async () => {
+    vi.spyOn(persistenceApi, "listPipelines").mockResolvedValue([pipelineA]);
+    const onClose = vi.fn();
+
+    render(<LoadPipelineModal workspace={modalWorkspace()} onClose={onClose} />);
+    await screen.findByText("Pipeline A");
+    fireEvent.click(screen.getByTitle("Delete pipeline"));
+    expect(screen.getByText("Delete Pipeline")).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByText("Delete Pipeline")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
