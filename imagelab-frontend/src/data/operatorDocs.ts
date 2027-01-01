@@ -840,6 +840,39 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Removing uneven illumination before OCR or thresholding.",
     ],
   },
+  filtering_customkernel: {
+    name: "Custom 2D Kernel",
+    description:
+      "Convolves the image with a user-defined 3x3 or 5x5 matrix or built-in preset (Sharpen, Edge Detect, Emboss, Box Blur) using OpenCV's filter2D.",
+    parameters: [
+      {
+        name: "Preset",
+        description:
+          "Selects a built-in kernel (Sharpen, Edge Detect, Emboss, Box Blur) or Custom to use the manual Kernel matrix.",
+      },
+      {
+        name: "Size",
+        description:
+          "Kernel dimensions for presets (3x3 or 5x5). Custom matrices may also be 3x3 or 5x5.",
+      },
+      {
+        name: "Kernel",
+        description:
+          "Semicolon-separated rows of numeric weights used when Preset is Custom (e.g. '0, -1, 0; -1, 5, -1; 0, -1, 0').",
+      },
+      {
+        name: "Normalize",
+        description:
+          "Divides the kernel by its element sum when non-zero to preserve overall brightness.",
+      },
+    ],
+    formula: "I_{out}(x, y) = \\text{clip}\\big((I * K)(x, y),\\; 0,\\; 255\\big)",
+    useCases: [
+      "Teaching how 2D spatial convolution weights affect sharpening, blurring, and edge responses.",
+      "Prototyping custom directional edge detectors or embossing masks before exporting Python code.",
+      "Experimenting with kernel normalization to observe brightness conservation vs amplification.",
+    ],
+  },
 
   // --- Thresholding ---
   thresholding_adaptivethreshold: {
