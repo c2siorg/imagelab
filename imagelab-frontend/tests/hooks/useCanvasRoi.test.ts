@@ -76,4 +76,23 @@ describe("useCanvasRoi with a locked aspect ratio", () => {
 
     expect(result.current.roiBox).toEqual(expected);
   });
+
+  it("refuses to apply ROI coordinates to a read-only workspace", () => {
+    const mockBlock = {
+      type: "geometric_cropimage",
+      setFieldValue: () => {
+        throw new Error("setFieldValue should not be called on a read-only workspace");
+      },
+    };
+    const workspace = {
+      isReadOnly: () => true,
+      getAllBlocks: () => [mockBlock],
+    } as unknown as import("blockly").WorkspaceSvg;
+
+    const { result } = setup(1, { x1: 10, y1: 20, x2: 110, y2: 120 });
+    const outcome = result.current.applyRoiToBlock(workspace);
+
+    expect(outcome.success).toBe(false);
+    expect(outcome.message).toMatch(/read-only/i);
+  });
 });

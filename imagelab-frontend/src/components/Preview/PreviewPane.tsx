@@ -303,6 +303,7 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
               <CanvasRoiAnnotator
                 imageSrc={originalSrc}
                 workspace={workspace}
+                readOnly={isReadOnly}
                 onClose={() => setIsRoiActive(false)}
               />
             ) : (
