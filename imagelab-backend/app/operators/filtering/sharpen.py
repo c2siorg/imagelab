@@ -2,6 +2,7 @@ import cv2
 import numpy as np
 
 from app.operators.base import BaseOperator
+from app.utils.params import safe_float
 
 
 class Sharpen(BaseOperator):
@@ -9,12 +10,7 @@ class Sharpen(BaseOperator):
         if image is None or not isinstance(image, np.ndarray) or image.size == 0:
             raise ValueError("Sharpen.compute: received an invalid or empty image")
 
-        try:
-            strength = float(self.params.get("strength", 1.0))
-        except (TypeError, ValueError):
-            strength = 1.0
-        # Clamp strength to [0.0, 2.0]
-        strength = max(0.0, min(2.0, strength))
+        strength = safe_float(self.params.get("strength", 1.0), default=1.0, min_val=0.0, max_val=2.0)
 
         # Standard sharpening kernel
         kernel = np.array([[0, -1, 0], [-1, 5, -1], [0, -1, 0]], dtype=np.float32)
