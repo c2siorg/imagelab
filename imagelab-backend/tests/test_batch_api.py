@@ -60,6 +60,35 @@ def test_create_batch_job_missing_files(client):
     assert r.json()["detail"] == "No files uploaded"
 
 
+def test_create_batch_job_rejects_unsupported_image_format_before_saving(client, temp_jobs_dir):
+    ok, png = cv2.imencode(".png", np.zeros((8, 8, 3), dtype=np.uint8))
+    assert ok
+    with patch.object(batch_router, "run_batch_job") as worker:
+        response = client.post(
+            "/api/v1/batch-jobs",
+            data={"pipeline": "[]", "image_format": "gif"},
+            files={"files": ("photo.png", png.tobytes(), "image/png")},
+        )
+
+    assert response.status_code == 400
+    assert "gif" in response.json()["detail"]
+    assert list(temp_jobs_dir.iterdir()) == []
+    worker.assert_not_called()
+
+
+@pytest.mark.parametrize(("filename", "fmt"), [("photo.png", "JPG"), ("photo.png", "TIF"), ("clip.mp4", "gif")])
+def test_batch_accepts_image_aliases_and_ignores_format_for_video(client, filename, fmt):
+    with patch.object(batch_router, "run_batch_job") as worker:
+        response = client.post(
+            "/api/v1/batch-jobs",
+            data={"pipeline": "[]", "image_format": fmt},
+            files={"files": (filename, b"input")},
+        )
+
+    assert response.status_code == 200
+    worker.assert_called_once()
+
+
 def test_create_batch_job_rejects_video_upload_over_size_limit(client, temp_jobs_dir, monkeypatch):
     monkeypatch.setattr(batch_router, "MAX_VIDEO_UPLOAD_BYTES", 4)
     response = client.post(
