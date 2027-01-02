@@ -1,5 +1,5 @@
 import * as Blockly from "blockly";
-import { blobToBase64, getImageFormatFromMimeType } from "../../utils/imageData";
+import { readImageBlob } from "../../utils/imageData";
 import { usePipelineStore } from "../../store/pipelineStore";
 
 const workspacesBeingTornDown = new WeakSet<Blockly.Workspace>();
@@ -28,10 +28,9 @@ function initReadImageBlock(block: Blockly.Block) {
     const file = fileInput.files?.[0];
     if (!file) return;
 
-    const format = getImageFormatFromMimeType(file.type);
-    blobToBase64(file)
-      .then((base64) => {
-        if (base64) usePipelineStore.getState().setOriginalImage(base64, format, file.name);
+    readImageBlob(file)
+      .then(({ image, format }) => {
+        if (image) usePipelineStore.getState().setOriginalImage(image, format, file.name);
       })
       .catch(() => console.error("Failed to read image file"));
 

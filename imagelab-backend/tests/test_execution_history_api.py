@@ -79,6 +79,13 @@ def test_execution_that_raises_is_recorded(client: TestClient, sample_image_b64:
     assert [step["success"] for step in history["step_results"]] == [True, False]
 
 
+def test_conversion_without_steps_is_not_recorded(client: TestClient, sample_image_b64: str):
+    execution = _execute(client, sample_image_b64, [])
+    assert execution.status_code == 200
+    assert execution.json()["success"] is True
+    assert client.get(HISTORY_URL).json()["total"] == 0
+
+
 def test_history_is_paginated_and_can_filter_by_success(client: TestClient, sample_image_b64: str):
     first_id = _execute(client, sample_image_b64, [GRAY_STEP]).json()["execution_id"]
     _execute(client, sample_image_b64, [GRAY_STEP])

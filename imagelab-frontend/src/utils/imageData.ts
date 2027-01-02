@@ -1,3 +1,6 @@
+import { executePipeline } from "../api/pipeline";
+import { getCurrentImageSeq, startImageRead } from "./pipelineCancellation";
+
 export class BlobReadError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
@@ -44,4 +47,33 @@ export function getImageFormatFromMimeType(type: string | undefined): string {
   if (!format || !SUPPORTED_IMAGE_FORMATS.has(format)) return "png";
 
   return format;
+}
+
+// Chrome and Firefox cannot show these formats in an <img>.
+const NON_DISPLAYABLE_FORMATS = new Set(["tiff", "tif"]);
+
+async function convertToPng(image: string): Promise<string | null> {
+  try {
+    const response = await executePipeline({ image, image_format: "png", pipeline: [] });
+    return (response.success && response.image) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads an uploaded image as bare base64 with its format. A TIFF is converted to
+ * PNG by the backend so every preview can show it; the pipeline decodes the same
+ * pixels from the PNG. If the conversion fails, the TIFF is kept as it is.
+ *
+ * `image` is empty when another image was set, cleared or picked in the meantime.
+ */
+export async function readImageBlob(blob: Blob): Promise<{ image: string; format: string }> {
+  const seq = startImageRead();
+  const format = getImageFormatFromMimeType(blob.type);
+  const image = await blobToBase64(blob);
+  const png = image && NON_DISPLAYABLE_FORMATS.has(format) ? await convertToPng(image) : null;
+
+  if (seq !== getCurrentImageSeq()) return { image: "", format };
+  return png ? { image: png, format: "png" } : { image, format };
 }

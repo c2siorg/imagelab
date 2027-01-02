@@ -2,6 +2,9 @@
 // change aborts any previous in-flight run and discards stale responses.
 let activeAbortController: AbortController | null = null;
 let executionSeq = 0;
+// Changes with every new, cleared or pending image, so an upload that is still
+// being read can tell that a newer image change has replaced it.
+let imageSeq = 0;
 
 export function startPipelineRun(): { controller: AbortController; seq: number } {
   activeAbortController?.abort();
@@ -25,4 +28,14 @@ export function cancelActivePipelineRun(): void {
   activeAbortController?.abort();
   activeAbortController = null;
   executionSeq += 1;
+  imageSeq += 1;
+}
+
+export function startImageRead(): number {
+  imageSeq += 1;
+  return imageSeq;
+}
+
+export function getCurrentImageSeq(): number {
+  return imageSeq;
 }
