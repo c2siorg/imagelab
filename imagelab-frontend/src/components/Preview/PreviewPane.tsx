@@ -17,7 +17,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { usePipelineStore } from "../../store/pipelineStore";
-import { blobToBase64, getImageFormatFromMimeType } from "../../utils/imageData";
+import { readImageBlob } from "../../utils/imageData";
 import { exportImageWithFormat, type ExportImageFormat } from "../../utils/download";
 import CanvasRoiAnnotator from "./CanvasRoiAnnotator";
 import ImageComparisonModal from "./ImageComparisonModal";
@@ -203,9 +203,9 @@ export default function PreviewPane({ workspace = null }: PreviewPaneProps) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    blobToBase64(file)
-      .then((base64) => {
-        if (base64) setOriginalImage(base64, getImageFormatFromMimeType(file.type), file.name);
+    readImageBlob(file)
+      .then(({ image, format }) => {
+        if (image) setOriginalImage(image, format, file.name);
       })
       .catch(() => console.error("Failed to read image file"));
     event.target.value = "";

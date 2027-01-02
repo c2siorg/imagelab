@@ -30,6 +30,9 @@ def record_pipeline_execution(
     """
     if not response.execution_id:
         return
+    # The frontend sends an empty pipeline to convert an upload to PNG, which is not a run
+    if request.graph is None and not request.pipeline:
+        return
 
     record = PipelineExecution(
         execution_id=response.execution_id,

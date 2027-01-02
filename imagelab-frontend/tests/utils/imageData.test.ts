@@ -6,7 +6,9 @@ import {
   blobToBase64,
   blobToDataUrl,
   getImageFormatFromMimeType,
+  readImageBlob,
 } from "../../src/utils/imageData";
+import { usePipelineStore } from "../../src/store/pipelineStore";
 
 function createFileReaderEvent(type: string): ProgressEvent<FileReader> {
   return new ProgressEvent(type) as ProgressEvent<FileReader>;
@@ -120,5 +122,97 @@ describe("getImageFormatFromMimeType", () => {
 
   it("falls back to png for unsupported types like image/gif", () => {
     expect(getImageFormatFromMimeType("image/gif")).toBe("png");
+  });
+});
+
+describe("readImageBlob", () => {
+  function mockFetch(response: unknown) {
+    const fetchMock =
+      response instanceof Error
+        ? vi.fn().mockRejectedValue(response)
+        : vi.fn().mockResolvedValue(response);
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns a PNG as it is without calling the backend", async () => {
+    const fetchMock = mockFetch(new Error("unexpected"));
+
+    await expect(readImageBlob(new Blob(["png"], { type: "image/png" }))).resolves.toEqual({
+      image: "cG5n",
+      format: "png",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("converts a TIFF to PNG so the browser can show it", async () => {
+    const fetchMock = mockFetch({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ success: true, execution_id: "x", image: "UE5HIQ==" }),
+    });
+
+    await expect(readImageBlob(new Blob(["tiff"], { type: "image/tiff" }))).resolves.toEqual({
+      image: "UE5HIQ==",
+      format: "png",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      image: "dGlmZg==",
+      image_format: "png",
+      pipeline: [],
+    });
+  });
+
+  it("keeps the TIFF when the backend is unreachable", async () => {
+    mockFetch(new TypeError("Failed to fetch"));
+
+    await expect(readImageBlob(new Blob(["tiff"], { type: "image/tiff" }))).resolves.toEqual({
+      image: "dGlmZg==",
+      format: "tiff",
+    });
+  });
+
+  it("keeps the TIFF when the backend cannot convert it", async () => {
+    mockFetch({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          success: false,
+          execution_id: "x",
+          error: "Could not decode image data",
+        }),
+    });
+
+    await expect(readImageBlob(new Blob(["tiff"], { type: "image/tiff" }))).resolves.toEqual({
+      image: "dGlmZg==",
+      format: "tiff",
+    });
+  });
+
+  it.each([
+    ["another upload", () => void readImageBlob(new Blob(["png"], { type: "image/png" }))],
+    ["a new image", () => usePipelineStore.getState().setOriginalImage("bmV3", "png")],
+    ["a cleared image", () => usePipelineStore.getState().clearImage()],
+  ])("drops a TIFF that finishes converting after %s", async (_name, change) => {
+    let finish: (response: unknown) => void = () => {};
+    const fetchMock = vi.fn(() => new Promise((resolve) => (finish = resolve)));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = readImageBlob(new Blob(["tiff"], { type: "image/tiff" }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    change();
+    finish({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ success: true, execution_id: "x", image: "UE5HIQ==" }),
+    });
+
+    expect((await pending).image).toBe("");
   });
 });
