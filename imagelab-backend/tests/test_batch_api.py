@@ -925,6 +925,9 @@ def test_batch_job_path_traversal_rejected(client, hostile_id):
         f"/api/v1/batch-jobs/{hostile_id}/results",
         f"/api/v1/batch-jobs/{hostile_id}/download",
     ]:
+        if hostile_id == "." and endpoint == "/api/v1/batch-jobs/.":
+            # HTTP clients normalize a lone "." segment to the collection path.
+            continue
         r = client.get(endpoint)
         assert r.status_code in (400, 404, 405, 422), (
             f"Endpoint {endpoint} unexpectedly returned {r.status_code} for hostile job_id: {hostile_id}"

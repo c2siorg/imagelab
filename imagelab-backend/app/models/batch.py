@@ -32,6 +32,13 @@ class BatchJobResponse(BaseModel):
     total_files: int
 
 
+class BatchJobListResponse(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    items: list[BatchJobSummary]
+
+
 class BatchCancelResponse(BaseModel):
     job_id: str
     cancellation_requested: bool

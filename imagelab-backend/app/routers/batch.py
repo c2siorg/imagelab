@@ -1,15 +1,21 @@
 import asyncio
 import json
 import os
+import re
 import shutil
 import time
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Path, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Path, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import TypeAdapter
 
-from app.models.batch import BatchCancelResponse, BatchJobResponse, BatchJobSummary
+from app.models.batch import (
+    BatchCancelResponse,
+    BatchJobListResponse,
+    BatchJobResponse,
+    BatchJobSummary,
+)
 from app.models.graph import PipelineGraph
 from app.models.pipeline import PipelineStep
 from app.services.batch_executor import (
@@ -34,6 +40,15 @@ def _resolve_job_dir(job_id: str) -> str:
     if not job_dir.startswith(jobs_root + os.sep) and job_dir != jobs_root:
         raise HTTPException(status_code=400, detail="Invalid job ID path")
     return job_dir
+
+
+def _read_job_summary(job_dir: str) -> BatchJobSummary | None:
+    summary_path = os.path.join(job_dir, "summary.json")
+    try:
+        with open(summary_path, encoding="utf-8") as f:
+            return BatchJobSummary(**json.load(f))
+    except (OSError, ValueError, TypeError):
+        return None
 
 
 @router.post("/v1/batch-jobs", response_model=BatchJobResponse)
@@ -165,6 +180,38 @@ async def create_batch_job(
     background_tasks.add_task(run_batch_job, job_id, filenames, pipeline_graph, image_format)
 
     return BatchJobResponse(job_id=job_id, status="pending", total_files=len(filenames))
+
+
+@router.get("/v1/batch-jobs", response_model=BatchJobListResponse)
+def list_batch_jobs(
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    status: Annotated[
+        Literal["pending", "processing", "completed", "failed", "cancelled"] | None,
+        Query(),
+    ] = None,
+):
+    """List batch jobs, newest first, with optional status filtering."""
+    jobs: list[BatchJobSummary] = []
+    if os.path.isdir(JOBS_DIR):
+        for entry in os.listdir(JOBS_DIR):
+            if not re.fullmatch(JOB_ID_REGEX, entry):
+                continue
+            job_dir = os.path.join(JOBS_DIR, entry)
+            if not os.path.isdir(job_dir):
+                continue
+            summary = _read_job_summary(job_dir)
+            if summary is None or (status is not None and summary.status != status):
+                continue
+            jobs.append(summary)
+
+    jobs.sort(key=lambda job: job.created_at, reverse=True)
+    return BatchJobListResponse(
+        total=len(jobs),
+        limit=limit,
+        offset=offset,
+        items=jobs[offset : offset + limit],
+    )
 
 
 @router.post("/v1/batch-jobs/{job_id}/cancel", status_code=202, response_model=BatchCancelResponse)
