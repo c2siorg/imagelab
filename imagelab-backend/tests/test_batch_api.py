@@ -596,10 +596,17 @@ async def test_video_acquires_video_slot_before_general_worker_slot(monkeypatch)
         def __init__(self, name):
             self.name = name
 
-        async def __aenter__(self):
+        async def acquire(self):
             entered.append(self.name)
 
+        def release(self):
+            return None
+
+        async def __aenter__(self):
+            await self.acquire()
+
         async def __aexit__(self, exc_type, exc, traceback):
+            self.release()
             return False
 
     monkeypatch.setattr(batch_executor, "video_semaphore", RecordingSemaphore("video"))

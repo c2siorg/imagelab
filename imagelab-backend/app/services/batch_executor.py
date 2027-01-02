@@ -121,24 +121,28 @@ def request_batch_cancellation(job_id: str) -> None:
 
 @contextlib.asynccontextmanager
 async def _acquire_batch_slot(slot: asyncio.Semaphore | LoopBoundSemaphore, job_id: str):
-    """Acquire a shared batch slot while polling for cancellation.
+    """Acquire a shared batch slot while watching for cancellation.
 
-    A queued file must not wait behind a long-running file from another job
-    forever: cancellation should be noticed even if every slot is occupied.
+    The acquire is a single long-lived task, so waiting files stay in FIFO order
+    instead of dropping to the back of the queue on every timeout. The task is
+    cancelled only when this job's cancellation marker is present.
     """
-    if not hasattr(slot, "acquire") or not hasattr(slot, "release"):
-        # Tests and custom callers may provide a plain async context manager.
-        async with slot:
-            yield True
-        return
-
     acquired = False
-    while not acquired and not is_cancel_requested(job_id):
+    acquire_task: asyncio.Task[None] | None = None
+    if not is_cancel_requested(job_id):
+        acquire_task = asyncio.create_task(slot.acquire())
         try:
-            await asyncio.wait_for(slot.acquire(), timeout=0.1)
-            acquired = True
-        except TimeoutError:
-            continue
+            while not is_cancel_requested(job_id):
+                done, _ = await asyncio.wait({acquire_task}, timeout=0.1)
+                if acquire_task in done:
+                    acquire_task.result()
+                    acquired = True
+                    break
+        finally:
+            if not acquire_task.done():
+                acquire_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await acquire_task
     try:
         yield acquired
     finally:

@@ -155,6 +155,27 @@ async def test_queued_image_notices_cancellation_while_slots_are_busy(temp_jobs_
 
 
 @pytest.mark.anyio
+async def test_batch_slot_waiters_keep_submission_order(temp_jobs_dir):
+    slot = asyncio.Semaphore(1)
+    await slot.acquire()
+    acquired_order = []
+
+    async def wait_for_slot(name: str) -> None:
+        async with batch_executor._acquire_batch_slot(slot, "job-fifo") as acquired:
+            if acquired:
+                acquired_order.append(name)
+
+    first = asyncio.create_task(wait_for_slot("first"))
+    await asyncio.sleep(0.05)
+    second = asyncio.create_task(wait_for_slot("second"))
+    await asyncio.sleep(0.05)
+    slot.release()
+
+    await asyncio.wait_for(asyncio.gather(first, second), timeout=2.0)
+    assert acquired_order == ["first", "second"]
+
+
+@pytest.mark.anyio
 async def test_run_batch_job_skips_queued_files_after_real_cancellation(temp_jobs_dir, monkeypatch):
     job_id = "job-real-mid-cancel"
     job_dir = temp_jobs_dir / job_id
