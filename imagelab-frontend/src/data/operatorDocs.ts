@@ -1813,4 +1813,49 @@ export const operatorDocs: Record<string, OperatorDoc> = {
     ],
     useCases: ["Balancing high-contrast backlit photos."],
   },
+
+  // --- Two Images ---
+  arithmetic_difference: {
+    name: "Difference with Second Image",
+    description:
+      "Takes the absolute difference between the image and a second image you upload on the block. Pixels that are the same in both become black, so only what changed stands out. The second image is resized and converted to the first image's size and channels, and a transparent image keeps its own alpha.",
+    parameters: [
+      {
+        name: "Second image",
+        description: "The image to compare with. Click the upload icon on the block to choose it.",
+      },
+    ],
+    formula: "dst(x, y) = |src1(x, y) - src2(x, y)|",
+    useCases: [
+      "Spotting what changed between two photos of the same scene.",
+      "Finding moving objects against a still background.",
+      "Checking how much a filter changed an image.",
+    ],
+  },
+  detection_templatematch: {
+    name: "Template Matching",
+    description:
+      "Slides a small image (the template) over the image and, at every position, scores how alike the two are. The best position gets a box if its score reaches the threshold; otherwise the image is left unchanged. Both are compared in grayscale, and a gray image becomes colour so the box can be drawn.",
+    parameters: [
+      {
+        name: "Template",
+        description:
+          "The small image to look for, uploaded on the block. It must not be bigger than the image or a single flat colour.",
+      },
+      {
+        name: "Threshold",
+        description:
+          "How alike the best place must be, from 0 to 1 (1 = identical). Lower it to accept weaker matches.",
+      },
+      { name: "Box color", description: "Colour of the box drawn around the match." },
+      { name: "Thickness", description: "Line thickness of the box in pixels, from 1 to 10." },
+    ],
+    formula:
+      "R(x, y) = normalized correlation of the template T with the image patch at (x, y) (TM_CCOEFF_NORMED)",
+    useCases: [
+      "Finding a logo, icon or button on a screenshot.",
+      "Locating a part on a photo of a circuit board or product.",
+      "Learning how computer vision searches for a pattern.",
+    ],
+  },
 };

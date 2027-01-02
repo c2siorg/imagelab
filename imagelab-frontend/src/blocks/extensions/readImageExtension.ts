@@ -8,6 +8,10 @@ export function markWorkspaceTearingDown(workspace: Blockly.Workspace) {
   workspacesBeingTornDown.add(workspace);
 }
 
+export function isWorkspaceTearingDown(workspace: Blockly.Workspace): boolean {
+  return workspacesBeingTornDown.has(workspace);
+}
+
 function setFilenameLabel(block: Blockly.Block, value: string) {
   const label = block.getField("filename_label");
   if (label) label.setValue(value);

@@ -3280,6 +3280,83 @@ def _add_weighted(params: dict, var: str) -> tuple[list[str], bool]:
     return code, False
 
 
+@register("arithmetic_difference")
+def _difference(params: dict, var: str) -> tuple[list[str], bool]:
+    # Same steps as ArithmeticDifference: match the second image's size, channels and dtype to the first,
+    # then take the absolute difference, keeping the first image's alpha channel.
+    code = [
+        "if second_image is None:",
+        '    raise ValueError("Difference with second image needs a second image: pass --second PATH")',
+        "_second = second_image",
+        f"if _second.shape[:2] != {var}.shape[:2]:",
+        f"    _second = cv2.resize(_second, ({var}.shape[1], {var}.shape[0]), interpolation=cv2.INTER_AREA)",
+        f"_ch = 1 if {var}.ndim == 2 else {var}.shape[2]",
+        "_ch2 = 1 if _second.ndim == 2 else _second.shape[2]",
+        "_codes = {",
+        "    (1, 3): cv2.COLOR_GRAY2BGR,",
+        "    (1, 4): cv2.COLOR_GRAY2BGRA,",
+        "    (3, 1): cv2.COLOR_BGR2GRAY,",
+        "    (3, 4): cv2.COLOR_BGR2BGRA,",
+        "    (4, 1): cv2.COLOR_BGRA2GRAY,",
+        "    (4, 3): cv2.COLOR_BGRA2BGR,",
+        "}",
+        "if (_ch2, _ch) in _codes:",
+        "    _second = cv2.cvtColor(_second, _codes[(_ch2, _ch)])",
+        f"if _second.ndim == 2 and {var}.ndim == 3:",
+        "    _second = _second[:, :, np.newaxis]",
+        f"elif _second.ndim == 3 and {var}.ndim == 2:",
+        "    _second = _second[:, :, 0]",
+        f"_second = _second.astype({var}.dtype, copy=False)",
+        f"if {var}.ndim == 3 and {var}.shape[2] == 4:",
+        f"    {var} = {var}.copy()",
+        f"    {var}[:, :, :3] = cv2.absdiff({var}[:, :, :3], _second[:, :, :3])",
+        "else:",
+        f"    _had_axis = {var}.ndim == 3",
+        f"    {var} = cv2.absdiff(np.ascontiguousarray({var}), np.ascontiguousarray(_second))",
+        f"    if _had_axis and {var}.ndim == 2:",
+        f"        {var} = {var}[:, :, np.newaxis]",
+    ]
+    return code, True
+
+
+@register("detection_templatematch")
+def _templatematch(params: dict, var: str) -> tuple[list[str], bool]:
+    # Same steps as TemplateMatching: compare in one-channel float32, box the best match if it reaches the threshold
+    threshold = safe_float(params.get("threshold", 0.8), 0.8)
+    color = _get_bgr_color(params, default="#00ff00")
+    thickness = safe_int(params.get("thickness", 2), 2)
+    code = [
+        "if second_image is None:",
+        '    raise ValueError("Template matching needs a second image (the template): pass --second PATH")',
+        "def _to_gray_float(img):",
+        "    img = img.astype(np.float32)",
+        "    if img.ndim == 3 and img.shape[2] == 1:",
+        "        return img[:, :, 0]",
+        "    if img.ndim == 3:",
+        "        return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY if img.shape[2] == 3 else cv2.COLOR_BGRA2GRAY)",
+        "    return img",
+        f"_gray = _to_gray_float({var})",
+        "_template = _to_gray_float(second_image)",
+        "_th, _tw = _template.shape",
+        "if _th > _gray.shape[0] or _tw > _gray.shape[1]:",
+        '    raise ValueError("The template must not be bigger than the image")',
+        "if _template.min() == _template.max():",
+        '    raise ValueError("The template is a single flat colour, so there is no pattern to look for")',
+        "_scores = cv2.matchTemplate(_gray, _template, cv2.TM_CCOEFF_NORMED)",
+        "_, _best, _, (_x, _y) = cv2.minMaxLoc(_scores)",
+        f"if _best >= {threshold}:",
+        f"    if {var}.ndim == 2:",
+        f"        {var} = cv2.merge([{var}, {var}, {var}])",
+        f"    elif {var}.shape[2] == 1:",
+        f"        {var} = cv2.merge([{var}[:, :, 0]] * 3)",
+        "    else:",
+        f"        {var} = {var}.copy()",
+        "    " + _draw_color_line(color, var),
+        f"    cv2.rectangle({var}, (_x, _y), (_x + _tw, _y + _th), _color, {thickness})",
+    ]
+    return code, True
+
+
 @register("detection_blobdetection")
 def _blobdetection(params: dict, var: str) -> tuple[list[str], bool]:
     min_thresh = max(0.0, min(254.0, safe_float(params.get("min_threshold", 10.0), 10.0)))

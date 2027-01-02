@@ -17,6 +17,9 @@ interface PipelineState {
   originalImage: string | null;
   imageFormat: string;
   imageFilename: string | null;
+  /** Second image for blocks such as Difference with Second Image. Kept in memory only. */
+  secondImage: string | null;
+  secondImageFilename: string | null;
   processedImage: string | null;
   executionId: string | null;
   stepResults: StepResult[];
@@ -63,6 +66,8 @@ interface PipelineState {
   complexity: "Low" | "Medium" | "High";
   getStepResultByBlockId: (blockId: string) => StepResult | undefined;
   setOriginalImage: (image: string, format: string, filename?: string | null) => void;
+  setSecondImage: (image: string, filename: string | null) => void;
+  clearSecondImage: () => void;
   setProcessedImage: (image: string | null) => void;
   setPreviewImage: (image: string | null) => void;
   setExecutionId: (executionId: string | null) => void;
@@ -100,6 +105,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
   originalImage: null,
   imageFormat: "png",
   imageFilename: null,
+  secondImage: null,
+  secondImageFilename: null,
   processedImage: null,
   executionId: null,
   stepResults: [],
@@ -197,6 +204,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       timings: null,
     });
   },
+  setSecondImage: (image, filename) => set({ secondImage: image, secondImageFilename: filename }),
+  clearSecondImage: () => set({ secondImage: null, secondImageFilename: null }),
   setProcessedImage: (image) => set({ processedImage: image, error: null, errorStep: null }),
   setPreviewImage: (image) => set({ processedImage: image }),
   setExecutionId: (executionId) => set({ executionId }),
@@ -313,6 +322,8 @@ export const usePipelineStore = create<PipelineState>((set, get) => ({
       originalImage: null,
       imageFormat: "png",
       imageFilename: null,
+      secondImage: null,
+      secondImageFilename: null,
       processedImage: null,
       executionId: null,
       stepResults: [],
