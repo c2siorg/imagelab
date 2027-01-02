@@ -22,6 +22,7 @@ from app.services.batch_executor import (
     run_batch_job,
     write_summary_atomic,
 )
+from app.utils.image import SUPPORTED_FORMATS
 
 router = APIRouter()
 JOB_ID_REGEX = r"^[a-zA-Z0-9_-]+$"
@@ -74,6 +75,15 @@ async def create_batch_job(
             pipeline_graph = PipelineGraph.model_validate(raw_pipeline)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Invalid pipeline JSON: {str(e)}") from e
+
+    # Video-only jobs always write MP4, regardless of the image format.
+    if image_format.lower() not in SUPPORTED_FORMATS and any(
+        upload.filename and not is_video_filename(upload.filename) for upload in files
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported image format: {image_format!r}. Supported: {sorted(SUPPORTED_FORMATS)}",
+        )
 
     job_id = os.urandom(16).hex()
     job_dir = os.path.join(JOBS_DIR, job_id)
