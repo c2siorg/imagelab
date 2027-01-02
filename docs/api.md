@@ -27,3 +27,9 @@ Fetches the full-resolution image for one cached step. Pass `block_id` as a quer
 Full-resolution step images are cached in backend memory with a time-to-live and a maximum entry count. Clients should keep the thumbnails returned by the execution endpoint and request a full-resolution step image only when the user selects or expands that step.
 
 The legacy `/api/pipeline/execute` endpoint has been removed.
+
+## Saved pipeline listing
+
+`GET /api/pipelines/?name=portrait`
+
+Lists saved pipelines. The optional `name` query performs a case-insensitive substring match. Literal `%` and `_` characters in the search term are treated as text.
