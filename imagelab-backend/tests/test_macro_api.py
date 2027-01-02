@@ -342,3 +342,20 @@ def test_macro_delete_ignores_null_params_and_branches(client: TestClient, sessi
 
     del_res = client.delete(f"/api/v1/macros/{macro_id}")
     assert del_res.status_code == 204
+
+
+def test_list_macros_search_is_case_insensitive(client: TestClient):
+    for name in ("Blur Macro", "Sharpen Macro", "Blur_BW"):
+        response = client.post(
+            "/api/v1/macros",
+            json={"name": name, "pipeline_json": {"nodes": [], "edges": []}},
+        )
+        assert response.status_code == 201, response.text
+
+    response = client.get("/api/v1/macros?name=blur")
+    assert response.status_code == 200
+    assert {macro["name"] for macro in response.json()} == {"Blur Macro", "Blur_BW"}
+
+    response = client.get("/api/v1/macros?name=%25")
+    assert response.status_code == 200
+    assert response.json() == []
