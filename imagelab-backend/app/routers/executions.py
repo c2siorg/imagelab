@@ -58,11 +58,14 @@ def list_executions(
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
     success: bool | None = None,
+    image_format: Annotated[str | None, Query(min_length=1, max_length=20)] = None,
 ):
     """List persisted pipeline execution records, newest first."""
     filters = []
     if success is not None:
         filters.append(PipelineExecution.success == success)
+    if image_format is not None:
+        filters.append(func.lower(PipelineExecution.image_format) == image_format.strip().lower())
 
     total_query = select(func.count()).select_from(PipelineExecution)
     history_query = select(PipelineExecution)

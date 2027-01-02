@@ -27,3 +27,9 @@ Fetches the full-resolution image for one cached step. Pass `block_id` as a quer
 Full-resolution step images are cached in backend memory with a time-to-live and a maximum entry count. Clients should keep the thumbnails returned by the execution endpoint and request a full-resolution step image only when the user selects or expands that step.
 
 The legacy `/api/pipeline/execute` endpoint has been removed.
+
+## Execution history
+
+`GET /api/v1/executions?success=true&image_format=png&limit=20&offset=0`
+
+Lists persisted execution records newest first. `success` and `image_format` are optional filters; `limit` is capped at 100.

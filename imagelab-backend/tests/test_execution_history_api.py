@@ -5,10 +5,10 @@ HISTORY_URL = "/api/v1/executions"
 GRAY_STEP = {"type": "imageconversions_grayimage", "block_id": "gray-block", "params": {}}
 
 
-def _execute(client: TestClient, image_b64: str, steps: list[dict]):
+def _execute(client: TestClient, image_b64: str, steps: list[dict], image_format: str = "png"):
     return client.post(
         EXECUTE_URL,
-        json={"image": image_b64, "image_format": "png", "pipeline": steps},
+        json={"image": image_b64, "image_format": image_format, "pipeline": steps},
     )
 
 
@@ -105,6 +105,19 @@ def test_history_is_paginated_and_can_filter_by_success(client: TestClient, samp
     successful_ids = {item["execution_id"] for item in successful.json()["items"]}
     assert first_id in successful_ids
     assert failed_id not in successful_ids
+
+
+def test_history_can_filter_by_image_format(client: TestClient, sample_image_b64: str):
+    png_id = _execute(client, sample_image_b64, [GRAY_STEP], image_format="png").json()["execution_id"]
+    jpeg_id = _execute(client, sample_image_b64, [GRAY_STEP], image_format="jpeg").json()["execution_id"]
+
+    response = client.get(HISTORY_URL, params={"image_format": "JPEG"})
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 1
+    assert data["items"][0]["execution_id"] == jpeg_id
+    assert png_id != jpeg_id
 
 
 def test_execution_history_can_be_deleted(client: TestClient, sample_image_b64: str):
