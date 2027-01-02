@@ -3319,6 +3319,44 @@ def _difference(params: dict, var: str) -> tuple[list[str], bool]:
     return code, True
 
 
+@register("detection_templatematch")
+def _templatematch(params: dict, var: str) -> tuple[list[str], bool]:
+    # Same steps as TemplateMatching: compare in one-channel float32, box the best match if it reaches the threshold
+    threshold = safe_float(params.get("threshold", 0.8), 0.8)
+    color = _get_bgr_color(params, default="#00ff00")
+    thickness = safe_int(params.get("thickness", 2), 2)
+    code = [
+        "if second_image is None:",
+        '    raise ValueError("Template matching needs a second image (the template): pass --second PATH")',
+        "def _to_gray_float(img):",
+        "    img = img.astype(np.float32)",
+        "    if img.ndim == 3 and img.shape[2] == 1:",
+        "        return img[:, :, 0]",
+        "    if img.ndim == 3:",
+        "        return cv2.cvtColor(img, cv2.COLOR_BGR2GRAY if img.shape[2] == 3 else cv2.COLOR_BGRA2GRAY)",
+        "    return img",
+        f"_gray = _to_gray_float({var})",
+        "_template = _to_gray_float(second_image)",
+        "_th, _tw = _template.shape",
+        "if _th > _gray.shape[0] or _tw > _gray.shape[1]:",
+        '    raise ValueError("The template must not be bigger than the image")',
+        "if _template.min() == _template.max():",
+        '    raise ValueError("The template is a single flat colour, so there is no pattern to look for")',
+        "_scores = cv2.matchTemplate(_gray, _template, cv2.TM_CCOEFF_NORMED)",
+        "_, _best, _, (_x, _y) = cv2.minMaxLoc(_scores)",
+        f"if _best >= {threshold}:",
+        f"    if {var}.ndim == 2:",
+        f"        {var} = cv2.merge([{var}, {var}, {var}])",
+        f"    elif {var}.shape[2] == 1:",
+        f"        {var} = cv2.merge([{var}[:, :, 0]] * 3)",
+        "    else:",
+        f"        {var} = {var}.copy()",
+        "    " + _draw_color_line(color, var),
+        f"    cv2.rectangle({var}, (_x, _y), (_x + _tw, _y + _th), _color, {thickness})",
+    ]
+    return code, True
+
+
 @register("detection_blobdetection")
 def _blobdetection(params: dict, var: str) -> tuple[list[str], bool]:
     min_thresh = max(0.0, min(254.0, safe_float(params.get("min_threshold", 10.0), 10.0)))

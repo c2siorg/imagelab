@@ -117,6 +117,7 @@ OPERATOR_NAMES: dict[str, str] = {
     "detection_eyedetection": "Eye Detection (Haar Cascade)",
     "detection_smiledetection": "Smile Detection (Haar Cascade)",
     "detection_facedetection": "Face Detection (Haar Cascade)",
+    "detection_templatematch": "Template Matching",
     "arithmetic_addweighted": "Blend / Add Weighted",
     "arithmetic_difference": "Difference with Second Image",
     "macro_blend": "Blend Branches",
@@ -557,7 +558,7 @@ def _with_second_input(process_func: str, main_func: str) -> tuple[str, str]:
     main_func = main_func.replace(
         "    args = parser.parse_args()\n\n    process_image(args.input, args.output)\n",
         "    parser.add_argument(\n"
-        '        "-s", "--second", default=None, help="Path to the second image (for Difference with Second Image)"\n'
+        '        "-s", "--second", default=None, help="Path to the second image, for blocks that use two images"\n'
         "    )\n"
         "    args = parser.parse_args()\n\n    process_image(args.input, args.output, args.second)\n",
     )

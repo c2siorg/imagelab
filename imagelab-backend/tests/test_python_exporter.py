@@ -1772,6 +1772,8 @@ PARITY_IMAGES = {
 
 # These also need the request's second image; they have their own parity test below.
 SECOND_IMAGE_OPERATORS = {name for name, operator in OPERATOR_REGISTRY.items() if operator.uses_second_image}
+# Template matching needs a template smaller than the image, so it has its own parity test below
+TEMPLATE_MATCHING = "detection_templatematch"
 
 
 @pytest.mark.parametrize("kind", PARITY_IMAGES)
@@ -1792,7 +1794,7 @@ def test_every_exported_operator_matches_the_app(op_type, kind):
 
 @pytest.mark.parametrize("second_kind", [*PARITY_IMAGES, "bigger"])
 @pytest.mark.parametrize("kind", PARITY_IMAGES)
-@pytest.mark.parametrize("op_type", sorted(SECOND_IMAGE_OPERATORS))
+@pytest.mark.parametrize("op_type", sorted(SECOND_IMAGE_OPERATORS - {TEMPLATE_MATCHING}))
 def test_every_second_image_operator_matches_the_app(op_type, kind, second_kind):
     """The exported script matches the app for every pair of first and second image kinds."""
     code, unsupported = export_pipeline_to_python([PipelineStep(type=op_type)])
@@ -1807,6 +1809,28 @@ def test_every_second_image_operator_matches_the_app(op_type, kind, second_kind)
     namespace: dict = {}
     exec(compile(code, "<exported_script>", "exec"), namespace)
     result = namespace["run_pipeline"](image.copy(), second.copy())
+
+    assert result.shape == expected.shape
+    np.testing.assert_array_equal(result, expected)
+
+
+@pytest.mark.parametrize("piece", ["found", "not_found"])
+@pytest.mark.parametrize("template_kind", PARITY_IMAGES)
+@pytest.mark.parametrize("kind", PARITY_IMAGES)
+def test_template_matching_export_matches_the_app(kind, template_kind, piece):
+    """The exported script boxes the same place as the app, or leaves the image alone like it."""
+    params = {"threshold": 0.9, "rgbcolors_input": "#ff0000", "thickness": 1}
+    code, unsupported = export_pipeline_to_python([PipelineStep(type=TEMPLATE_MATCHING, params=params)])
+    assert unsupported == []
+    image = PARITY_IMAGES[kind]()
+    # A piece of the image is found; a piece of the rotated image is not
+    source = PARITY_IMAGES[template_kind]()
+    template = (source if piece == "found" else np.rot90(source))[4:14, 2:16].copy()
+    expected = OPERATOR_REGISTRY[TEMPLATE_MATCHING]({**params, "second_image": template.copy()}).compute(image.copy())
+
+    namespace: dict = {}
+    exec(compile(code, "<exported_script>", "exec"), namespace)
+    result = namespace["run_pipeline"](image.copy(), template.copy())
 
     assert result.shape == expected.shape
     np.testing.assert_array_equal(result, expected)

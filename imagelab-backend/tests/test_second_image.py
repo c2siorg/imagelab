@@ -148,3 +148,21 @@ def test_scripts_without_a_second_image_block_have_no_second_input():
     assert "--second" not in code
     assert "def read_image" not in code
     assert "def run_pipeline(image: np.ndarray) -> np.ndarray:" in code or "def run_pipeline(image):" in code
+
+
+def test_template_matching_boxes_the_template_through_the_api(client):
+    scene = np.random.default_rng(0).integers(0, 256, (40, 60, 3), dtype=np.uint8)
+    template = scene[10:25, 30:50].copy()
+    graph = _graph("basic_readimage", "detection_templatematch", "basic_writeimage")
+    graph["nodes"][1]["params"] = {"thickness": 1}
+
+    response = client.post(
+        EXECUTE_URL,
+        json={"image": _b64(scene), "second_image": _b64(template), "image_format": "png", "graph": graph},
+    )
+
+    body = response.json()
+    assert body["success"] is True, body.get("error")
+    result = _decode(body["image"])
+    assert tuple(result[10, 30]) == (0, 255, 0)
+    np.testing.assert_array_equal(result[12:22, 32:48], scene[12:22, 32:48])

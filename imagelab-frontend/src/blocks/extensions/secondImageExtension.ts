@@ -4,7 +4,7 @@ import { usePipelineStore } from "../../store/pipelineStore";
 import { isWorkspaceTearingDown } from "./readImageExtension";
 
 /** Blocks that use the pipeline's second image. They share one second image. */
-export const SECOND_IMAGE_BLOCK_TYPES = ["arithmetic_difference"];
+export const SECOND_IMAGE_BLOCK_TYPES = ["arithmetic_difference", "detection_templatematch"];
 
 function initSecondImageBlock(block: Blockly.Block) {
   if (block.workspace.options?.readOnly && !usePipelineStore.getState().isReadOnly) return;

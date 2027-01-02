@@ -41,6 +41,7 @@ from app.operators.detection.face_detection import FaceDetection
 from app.operators.detection.orb_detection import OrbDetection
 from app.operators.detection.qrcode_detection import QRCodeDetection
 from app.operators.detection.smile_detection import SmileDetection
+from app.operators.detection.template_matching import TemplateMatching
 from app.operators.drawing.draw_arrow_line import DrawArrowLine
 from app.operators.drawing.draw_circle import DrawCircle
 from app.operators.drawing.draw_ellipse import DrawEllipse
@@ -186,6 +187,7 @@ OPERATOR_REGISTRY: dict[str, type[BaseOperator]] = {
     "detection_orb": OrbDetection,
     "detection_qrcodedetection": QRCodeDetection,
     "detection_smiledetection": SmileDetection,
+    "detection_templatematch": TemplateMatching,
     # Thresholding
     "thresholding_applythreshold": ApplyThreshold,
     "thresholding_adaptivethreshold": AdaptiveThreshold,

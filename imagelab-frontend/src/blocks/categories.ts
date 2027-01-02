@@ -223,6 +223,9 @@ export const categories: CategoryInfo[] = [
     name: "Two Images",
     icon: "Images",
     colour: "#81C784",
-    blocks: [{ type: "arithmetic_difference", label: "Difference with Second Image" }],
+    blocks: [
+      { type: "arithmetic_difference", label: "Difference with Second Image" },
+      { type: "detection_templatematch", label: "Template Matching" },
+    ],
   },
 ];

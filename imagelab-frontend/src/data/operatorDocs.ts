@@ -1832,4 +1832,30 @@ export const operatorDocs: Record<string, OperatorDoc> = {
       "Checking how much a filter changed an image.",
     ],
   },
+  detection_templatematch: {
+    name: "Template Matching",
+    description:
+      "Slides a small image (the template) over the image and, at every position, scores how alike the two are. The best position gets a box if its score reaches the threshold; otherwise the image is left unchanged. Both are compared in grayscale, and a gray image becomes colour so the box can be drawn.",
+    parameters: [
+      {
+        name: "Template",
+        description:
+          "The small image to look for, uploaded on the block. It must not be bigger than the image or a single flat colour.",
+      },
+      {
+        name: "Threshold",
+        description:
+          "How alike the best place must be, from 0 to 1 (1 = identical). Lower it to accept weaker matches.",
+      },
+      { name: "Box color", description: "Colour of the box drawn around the match." },
+      { name: "Thickness", description: "Line thickness of the box in pixels, from 1 to 10." },
+    ],
+    formula:
+      "R(x, y) = normalized correlation of the template T with the image patch at (x, y) (TM_CCOEFF_NORMED)",
+    useCases: [
+      "Finding a logo, icon or button on a screenshot.",
+      "Locating a part on a photo of a circuit board or product.",
+      "Learning how computer vision searches for a pattern.",
+    ],
+  },
 };
