@@ -6,7 +6,7 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Path, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import TypeAdapter
 
 from app.models.batch import BatchCancelResponse, BatchJobResponse, BatchJobSummary
@@ -191,6 +191,29 @@ def cancel_batch_job(
     except OSError as e:
         raise HTTPException(status_code=500, detail=f"Failed to request cancellation: {str(e)}") from e
     return BatchCancelResponse(job_id=job_id, cancellation_requested=True)
+
+
+@router.delete("/v1/batch-jobs/{job_id}", status_code=204)
+def delete_batch_job(
+    job_id: Annotated[str, Path(pattern=JOB_ID_REGEX, description="32-hex character batch job ID")],
+):
+    """Delete a finished batch job and its uploaded/processed files."""
+    job_dir = _resolve_job_dir(job_id)
+    summary_path = os.path.join(job_dir, "summary.json")
+    if not os.path.exists(summary_path):
+        raise HTTPException(status_code=404, detail="Batch job not found")
+
+    try:
+        with open(summary_path, encoding="utf-8") as f:
+            status = json.load(f).get("status")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to read job state: {str(e)}") from e
+
+    if status in ("pending", "processing"):
+        raise HTTPException(status_code=409, detail="Cancel the batch job before deleting it")
+
+    shutil.rmtree(job_dir)
+    return Response(status_code=204)
 
 
 @router.get("/v1/batch-jobs/{job_id}", response_model=BatchJobSummary)
