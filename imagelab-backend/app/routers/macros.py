@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -156,10 +156,22 @@ def _validate_macro_payload(session: Session, pipeline_json: dict[str, Any], mac
 # Endpoints
 
 
-@router.get("", response_model=list[MacroVersionOut], summary="List all macros")
-@router.get("/", response_model=list[MacroVersionOut], summary="List all macros", include_in_schema=False)
-def list_macros(session: SessionDep) -> list[MacroVersionOut]:
-    macros = session.exec(select(Pipeline).where(Pipeline.is_macro == True)).all()  # noqa: E712
+@router.get("", response_model=list[MacroVersionOut], summary="List macros with optional name filter")
+@router.get(
+    "/",
+    response_model=list[MacroVersionOut],
+    summary="List macros with optional name filter",
+    include_in_schema=False,
+)
+def list_macros(
+    session: SessionDep,
+    name: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
+) -> list[MacroVersionOut]:
+    query = select(Pipeline).where(Pipeline.is_macro == True)  # noqa: E712
+    if name is not None and name.strip():
+        escaped = name.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        query = query.where(Pipeline.name.ilike(f"%{escaped}%", escape="\\"))
+    macros = session.exec(query).all()
     result = []
     for macro in macros:
         version = session.exec(
